@@ -16,10 +16,14 @@ rejects a component selected on the wrong server role.
 ## Opening the ready-to-use workspace
 
 Use [Start-Development.ps1](../Start-Development.ps1) or double-click its `.cmd`
-companion on the laptop. The launcher prepares VS Code/SSH and opens a generated
+companion on the laptop. The launcher uses its isolated Oakestra editor and opens a generated
 workspace containing only this host role's profiles. Its selected component/mode
 comes first on initial open. The canonical `.code-workspace` beside this guide
 retains all roles and remains usable for manual selection. See [launcher options](06-launchers.md).
+
+Laptop setup is cached after its first successful run. Opening a workspace only
+checks existing tools and writes the ignored workspace; it does not install tools
+or restart services. F5 reuses the prepared server toolchains and dependency caches.
 
 ## What F5 does
 

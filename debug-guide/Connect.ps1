@@ -5,7 +5,8 @@ param(
     [ValidateSet('Debug','Release')]
     [string]$Mode = 'Debug',
     [string]$Component,
+    [switch]$RepairSetup,
     [switch]$NoOpen
 )
 $ErrorActionPreference = 'Stop'
-& (Join-Path (Split-Path $PSScriptRoot -Parent) 'Start-Development.ps1') -HostAlias $HostAlias -Mode $Mode -Component $Component -NoOpen:$NoOpen
+& (Join-Path (Split-Path $PSScriptRoot -Parent) 'Start-Development.ps1') -HostAlias $HostAlias -Mode $Mode -Component $Component -NoOpen:$NoOpen -RepairSetup:$RepairSetup

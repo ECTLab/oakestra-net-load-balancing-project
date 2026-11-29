@@ -7,7 +7,9 @@ The code lives on the Linux servers. VS Code on the laptop edits it through
 
 Double-click **[Start-Development.cmd](../Start-Development.cmd)** in this project's
 root folder. Choose a server, enter its SSH password and let VS Code connect.
-The launcher configures the laptop and opens a workspace for that server's role.
+The launcher opens an Oakestra-only VS Code environment and a workspace for that
+server's role. Your normal VS Code settings are unchanged. Setup runs once; later
+launches reuse the installed tools and cached environment.
 You do not need to edit VS Code or SSH configuration files.
 
 For a direct PowerShell launch from this repository:

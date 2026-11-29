@@ -9,7 +9,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -Hos
 Use **Ctrl+Shift+B** for the default tmux smoke run, or **Terminal > Run Task**
 for its start/status/attach/stop tasks. The custom commands below work in its remote terminal.
 
-Connect with `ssh oak-loadgen` and enter the root password. The runner is also
+Connect through the launcher and enter the root password. The runner is also
 available from this project's remote VS Code terminal:
 
 ```bash

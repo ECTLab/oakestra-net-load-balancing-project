@@ -1,4 +1,5 @@
-# Merge this into ~/.ssh/config (Windows: $env:USERPROFILE\.ssh\config).
+# Reference entries for the isolated Oakestra SSH config, not ~/.ssh/config.
+# Setup-VSCode.ps1 generates it under %LOCALAPPDATA%/Oakestra/VSCode/SSH/config.
 # No passwords or private keys belong in this file or in Git.
 Host oak-root
     HostName 172.16.10.254

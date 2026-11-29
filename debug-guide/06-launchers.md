@@ -1,117 +1,132 @@
-# Windows launchers and automatic VS Code setup
+# Project-only VS Code launchers
 
-## Normal start
+## Start coding
 
-Run **[Start-Development.cmd](../Start-Development.cmd)** from this repository's
-root folder. It invokes [Start-Development.ps1](../Start-Development.ps1) using
-Windows PowerShell with an execution-policy override for that process only.
-It does not change the machine's PowerShell execution policy.
+Double-click [Start-Development.cmd](../Start-Development.cmd) in this repository's
+root. Choose a server, enter its password and let VS Code open the remote project.
+Save your changes, set a breakpoint and press **F5**. Select **Release (no breakpoints)**
+for ordinary execution. Stop Debug with **Shift+F5** to restore source Release.
 
-The launcher shows the eight lab servers. Choose the server containing the code
-you want to edit. Press Enter for the root. It then:
-
-1. Checks VS Code/OpenSSH, installs missing editor extensions and merges laptop settings.
-2. Configures the lab SSH aliases and already-verified public host keys.
-3. Uses password SSH to check the selected server and create its ignored workspace.
-4. Opens that workspace through VS Code Remote SSH.
-
-The preparation step does not rebuild, restart or reset Oakestra. **F5** performs
-deployment. Initial SSH preparation, VS Code login and the F5 multi-host task can
-each ask for the password. No password is stored or placed on the command line.
-The first Remote SSH connection installs the configured remote editor extensions.
-
-## PowerShell options
-
-Run these commands from this project's root on the laptop:
-
-```powershell
-# Choose a host interactively.
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1
-
-# Open the root, ready for Debug.
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-root
-
-# Edit cluster A.
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-cluster-a
-
-# Edit the first worker in cluster B.
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-worker-b1
-
-# Open with the selected component's ordinary Release profile first.
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-root -Mode Release
-
-# Choose a specific component owned by this project and host role.
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-root -Component root_service_manager
-
-# Check/prepare a server workspace without opening another VS Code window.
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-root -NoOpen
-
-# Open the Load Generator; use its tmux tasks rather than F5.
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-loadgen
-```
-
-Use `oak-cluster-b`, `oak-worker-a1`, `oak-worker-a2` or `oak-worker-b2` similarly.
-All component names and source entry points are in [the workflow](02-debug-workflow.md).
-[Connect.ps1](Connect.ps1) remains a compatible entry point and accepts the same
-host/mode/component options.
-
-## Workspace selection
-
-[prepare-workspace.py](scripts/prepare-workspace.py) reads this project's canonical
-workspace and component manifests. It writes a generated workspace on the selected
-server under:
+The launcher uses a dedicated Oakestra editor environment shared only by these two
+project launchers. Its settings, SSH configuration and extension directory live in:
 
 ```text
-/opt/oakestra-dev/oakestra-net-load-balancing-project/debug-guide/.runtime/workspaces/Debug-root_service_manager.code-workspace
+%LOCALAPPDATA%\Oakestra\VSCode\
+  UserData\User\settings.json
+  Extensions\
+  SSH\config
+  SSH\known_hosts
+  setup.json
 ```
 
-The filename changes with the selected component and Debug/Release mode. The
-workspace's source folder points at this project's actual remote checkout. Only
-profiles belonging to that host role appear; the selected component/mode comes
-first on initial open. Other components of the same role remain selectable.
-The normal F5 peer preparation and post-Debug Release restoration are retained.
-Opening a workspace does not automatically run its first profile.
+VS Code is launched with explicit `--user-data-dir` and `--extensions-dir` paths.
+Your normal VS Code user settings, extensions directory and unrelated projects
+are not modified by Setup or Start. Python/Go/debugger settings are also kept in
+the generated remote project workspace. A normal VS Code profile alone would not
+isolate application-scoped Remote SSH settings, so a separate user-data directory
+is used here.
 
-Interpreter paths, Go tools/module workspace, terminal working directory and window
-title are configured. Legacy core Python components use their existing isolated
-editor environments when selected. Missing server tools/editor environments cause
-a clear preflight error rather than opening an unusable workspace; recovery is in
-[the workflow](02-debug-workflow.md#editor-support-and-command-line-use).
+## One-time setup and daily use
 
-The Load Generator workspace has **tmux load start/status/attach/stop** tasks.
-**Ctrl+Shift+B** starts the default 60-second, 5-RPS documentation-endpoint smoke
-run. Use **Terminal > Run Task** for the other actions, or use the customizable
-commands in [the load guide](03-load-generator.md). This default is not an
-application load-balancing benchmark.
+The laptop is already prepared. On a new laptop, the first launch automatically
+runs [Setup-VSCode.ps1](Setup-VSCode.ps1) once. It reuses installed extension files
+when available and installs only missing extensions into the isolated directory.
+It writes the project SSH config and verified public host keys there. SSH remains
+password-based; no password is stored and no login key is installed.
 
-## What Setup changes
+After setup, **Start reads the saved setup record and skips setup/installation**.
+It only checks the selected server, generates its workspace and opens VS Code.
+It does not invoke apt, pip, UV, Go tool installation or a platform installer.
+The server tools/editor environments prepared for this lab are reused.
 
-[Setup-VSCode.ps1](Setup-VSCode.ps1) is run automatically by the launcher. To repeat
-only laptop configuration:
+The first VS Code connection to a host may install VS Code Server and its remote
+extensions. They remain cached on that host. Later connections reuse them; a VS Code
+version change may require its matching server version once. Extension automatic
+updates are off in the isolated environment; update deliberately when required.
+
+Server downloads are configured to happen on the laptop and transfer over SSH
+(`remote.SSH.localServerDownload: always`), avoiding a stalled direct download
+from the lab host. This setting exists only in the isolated Oakestra editor.
+
+F5 builds/deploys application source using the existing toolchains and Docker
+cache. Recompiling your edited source is expected. Python image dependencies use
+cached Docker layers; changing requirements or clearing caches can require a new
+dependency build. Routine runs do not reinstall the server tools.
+
+To repair only the isolated laptop environment explicitly:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\debug-guide\Setup-VSCode.ps1
 ```
 
-It installs missing Remote SSH, Go, Python, Python Debugger and Pylance extensions;
-sets the lab hosts' remote platform to Linux; enables the login terminal; and
-configures those language extensions for automatic remote installation. Existing
-unrelated settings values and SSH host entries are retained. Settings JSONC
-comments/trailing commas are accepted; settings are rewritten as ordinary JSON.
-Changed editor/SSH files are backed up outside Git under:
+Or pass `-RepairSetup` to the normal launcher. Changes to Setup itself invalidate
+its saved setup hash, so a new setup version is applied once. Nothing is written
+to the normal `%APPDATA%\Code\User\settings.json` or `~/.ssh/config` by these scripts.
+Changed isolated settings/config files have private backups under
+`%LOCALAPPDATA%\Oakestra\EditorBackups\`.
 
-```text
-%LOCALAPPDATA%\Oakestra\EditorBackups\
+## Direct launch options
+
+Run from this repository on the laptop:
+
+```powershell
+# Interactive server selection.
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1
+
+# Root Debug, cluster A Debug, or worker B1 Debug.
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-root
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-cluster-a
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-worker-b1
+
+# Select ordinary Release as the first profile.
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-root -Mode Release
+
+# Select a particular component owned by this project and host role.
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-root -Component root_service_manager
+
+# Preflight without opening another VS Code window.
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-root -NoOpen
+
+# Open the Load Generator's editing/tmux workspace.
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-loadgen
 ```
 
-The generated `~/.ssh/oakestra-hosts.conf` is included first in the SSH config.
-Aliases use root and password authentication, with public-key login disabled.
-Pinned public host keys are merged into `known_hosts`; a conflicting saved key
-stops setup. An existing VS Code `remote.SSH.configFile` setting is honored.
-No SSH daemon settings, passwords or application data are changed. Running Setup
-again with the same settings leaves those files unchanged.
+Other aliases are listed in [the host guide](01-laptop-and-hosts.md); components
+are listed in [the workflow](02-debug-workflow.md). [Connect.ps1](Connect.ps1)
+forwards the same options. SSH preflight, VS Code login and the F5 peer-deployment
+task can each prompt for the password. These are authentication prompts, not setup.
 
-## References
+## Generated workspace
 
-- [VS Code Remote SSH and default remote extensions](https://code.visualstudio.com/docs/remote/ssh)
-- [VS Code command-line options](https://code.visualstudio.com/docs/configure/command-line)
+[prepare-workspace.py](scripts/prepare-workspace.py) creates an ignored file such as:
+
+```text
+/opt/oakestra-dev/oakestra-net-load-balancing-project/debug-guide/.runtime/workspaces/Debug-root_service_manager.code-workspace
+```
+
+Only components belonging to that host role appear. The chosen component/mode is
+first on initial open. VS Code remembers a later profile choice; check its name
+before F5. Opening the workspace does not automatically run a service. Source
+changes are not copied between hosts; use Git for shared changes.
+
+On the Load Generator, **Ctrl+Shift+B** starts the default tmux documentation-endpoint
+smoke load; **Terminal > Run Task** offers status/attach/stop. Custom application
+traffic is described in [the load guide](03-load-generator.md).
+
+References: [VS Code isolated CLI environments](https://code.visualstudio.com/docs/configure/command-line#advanced-cli-options),
+[Remote SSH](https://code.visualstudio.com/docs/remote/ssh).
+
+## If a connection stops at “Downloading with wget”
+
+`Installing to /root/.vscode-server` is the initial VS Code Server bootstrap.
+The wget/BusyBox capability messages are informational. An empty archive with
+no active installer means that download did not complete. The configured local
+download path lets the laptop fetch the matching version and transfer it through
+SSH instead of waiting for the server's outbound internet access.
+
+Open the project with `Start-Development.cmd` so it uses the isolated settings.
+Enter the SSH password in that window. Do not delete the existing server cache
+or reinstall Go, Python, Delve or Oakestra to fix a failed VS Code download.
+VS Code Server and its remote extensions are reused after the first successful
+connection. Microsoft lists the download endpoints and local-transfer behavior
+in [the Remote Development FAQ](https://code.visualstudio.com/docs/remote/faq#what-are-the-connectivity-requirements-for-vs-code-server).

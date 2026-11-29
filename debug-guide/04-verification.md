@@ -29,7 +29,16 @@ was also exercised without a debugger.
 ## Other checks
 
 - Windows PowerShell 5.1 parsed the launch/setup scripts. Both projects' laptop
-  setup scripts ran successfully; repeating setup left the editor/SSH files unchanged.
+  isolated setup scripts ran successfully; repeating setup left their editor/SSH files
+  unchanged. The normal VS Code settings file was unchanged by isolated setup/start.
+- Daily launch reused its saved setup record and skipped installation. The launcher
+  opened VS Code with separate user-data/extension paths; server preflight invokes
+  no package installers.
+- Connection troubleshooting found an empty CLI archive on cluster A. Its CLI
+  download request timed out while the laptop reached the same endpoint with HTTP
+  200. The isolated editor now always downloads server payloads locally and
+  transfers them over SSH. A completed GUI bootstrap still requires the user's
+  password entry/reconnection; this is separate from the tested backend DAP checks.
 - Role-specific workspace preparation passed for all eight hosts: 58 generated
   workspaces across the two projects, covering every host/component/mode combination.
   Profile roles, first Debug/Release selection and source-folder paths were checked.

@@ -5,11 +5,23 @@ param(
     [ValidateSet('Debug','Release')]
     [string]$Mode = 'Debug',
     [string]$Component,
+    [switch]$RepairSetup,
     [switch]$NoOpen
 )
 $ErrorActionPreference = 'Stop'
 $guide = Join-Path $PSScriptRoot 'debug-guide'
-$setup = & (Join-Path $guide 'Setup-VSCode.ps1')
+$setupScript = Join-Path $guide 'Setup-VSCode.ps1'
+$statePath = Join-Path $env:LOCALAPPDATA 'Oakestra\VSCode\setup.json'
+$setup = $null
+if (-not $RepairSetup -and (Test-Path -LiteralPath $statePath)) {
+    $candidate = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+    if ($candidate.Version -eq 2 -and $candidate.SetupHash -eq (Get-FileHash -LiteralPath $setupScript -Algorithm SHA256).Hash) {
+        $required = @($candidate.CodePath,$candidate.SshPath,$candidate.SshConfig,(Join-Path $candidate.UserDataPath 'User\settings.json'),$candidate.ExtensionsPath)
+        if (-not @($required | Where-Object { -not $_ -or -not (Test-Path -LiteralPath $_) }).Count) { $setup = $candidate }
+    }
+}
+if (-not $setup) { $setup = & $setupScript }
+else { Write-Host 'Using the prepared Oakestra-only editor. No setup or installation is running.' }
 $servers = Get-Content -LiteralPath (Join-Path $guide 'servers.json') -Raw | ConvertFrom-Json
 if (-not $HostAlias) {
     Write-Host "`nChoose the server whose source you want to edit:"
@@ -47,7 +59,7 @@ Write-Host "`nPreparing $HostAlias ($($server.ip)). Enter its SSH password when 
 if ($LASTEXITCODE -ne 0) { throw 'Remote workspace preparation failed. VS Code was not opened.' }
 $workspace = "$remoteRoot/debug-guide/.runtime/workspaces/$Mode-$Component.code-workspace"
 if ($NoOpen) { Write-Host "Ready: $HostAlias $workspace"; return }
-& $setup.CodePath --new-window --remote "ssh-remote+$HostAlias" $workspace
+& $setup.CodePath --user-data-dir $setup.UserDataPath --extensions-dir $setup.ExtensionsPath --new-window --remote "ssh-remote+$HostAlias" $workspace
 if ($LASTEXITCODE -ne 0) { throw "VS Code returned $LASTEXITCODE" }
 if ($server.role -eq 'loadgen') {
     Write-Host "Opened $HostAlias. Use Ctrl+Shift+B for the default tmux smoke load, or Terminal > Run Task for status/attach/stop." -ForegroundColor Green

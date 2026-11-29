@@ -1,17 +1,17 @@
 # Laptop and server setup
 
-## Installed on this Windows laptop
+## Dedicated editor environment
 
-VS Code, OpenSSH client, Remote SSH, Go, Python and Python Debugger extensions.
-Remote SSH default extensions include Go, Python and Python Debugger, so VS Code
-installs them in the remote extension host when you first connect. If VS Code asks
-for the server platform, select **Linux**. Trust only your own checkout when prompted.
+VS Code and Windows OpenSSH are reused. The Oakestra launchers use an isolated
+editor settings/extension directory under `%LOCALAPPDATA%\Oakestra\VSCode\`.
+Normal VS Code user settings and other projects are unchanged. Missing extensions
+are prepared once; subsequent launches skip setup. Remote extensions and server
+toolchains are retained between sessions. See [setup and caching](06-launchers.md).
 
-SSH aliases are defined in `C:\Users\USER\.ssh\oakestra-hosts.conf`, included
-by the SSH config selected in VS Code (normally `C:\Users\USER\.ssh\config`). The [example](ssh-hosts.conf.example) documents
-the same configuration. Each connection prompts for the root password; no SSH
-key is required. Keep host-key verification enabled. A changed key needs checking
-before replacing its saved entry.
+The isolated SSH config is `%LOCALAPPDATA%\Oakestra\VSCode\SSH\config`.
+It contains these lab aliases and password-only root authentication. Its separate
+`known_hosts` file contains the verified public server keys. A conflicting key
+stops setup until the fingerprint is checked. No SSH password is saved.
 
 | Alias | Address | Role |
 |---|---|---|
@@ -37,7 +37,8 @@ The launcher configures the laptop and opens a role-specific workspace. See
 [launcher options](06-launchers.md). It creates workspaces on the server under
 `debug-guide/.runtime/workspaces/`; those generated files stay outside Git.
 
-Alternatively, use **Remote-SSH: Connect to Host**, select an alias, enter the
+Inside the isolated Oakestra VS Code window, you can also use
+**Remote-SSH: Connect to Host**, select an alias, enter the
 password and choose **File > Open Workspace from File**:
 
 ```text
@@ -64,7 +65,11 @@ authenticate GitHub. Push from the laptop after fetching your changes, or config
 your own GitHub authentication on the server; do not embed a PAT in an origin URL.
 Do not run `git reset --hard` or copy a laptop checkout over edited remote files.
 
-Useful connection check: `ssh oak-cluster-a hostname` in a laptop terminal.
+Connection check from a laptop PowerShell terminal:
+
+```powershell
+ssh -F "$env:LOCALAPPDATA\Oakestra\VSCode\SSH\config" oak-cluster-a hostname
+```
 The initial VS Code Server/remote extension installation requires outbound access
 to Microsoft's download services; that first connection may take a few minutes.
 
