@@ -1,0 +1,8 @@
+{
+  "NetManager": {
+    "worker": true,
+    "source": "node-net-manager",
+    "role": "worker",
+    "order": 20
+  }
+}

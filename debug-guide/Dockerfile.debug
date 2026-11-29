@@ -1,0 +1,6 @@
+ARG BASE_IMAGE=python:3.10-slim-bookworm
+FROM ${BASE_IMAGE}
+RUN /usr/local/bin/python -m pip install --no-cache-dir --target /opt/oak-debugpy debugpy==1.8.14
+COPY requirements.txt /tmp/oak-requirements.txt
+RUN /usr/local/bin/python -m pip install --no-cache-dir -r /tmp/oak-requirements.txt
+RUN mkdir -p /tmp/files

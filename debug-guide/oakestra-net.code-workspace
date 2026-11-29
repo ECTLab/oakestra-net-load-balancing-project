@@ -1,0 +1,294 @@
+{
+  "folders": [
+    {
+      "path": ".."
+    }
+  ],
+  "settings": {
+    "go.alternateTools": {
+      "go": "/usr/local/bin/go",
+      "dlv": "/usr/local/bin/dlv"
+    },
+    "go.toolsManagement.autoUpdate": false,
+    "python.defaultInterpreterPath": "${workspaceFolder}/debug-guide/.runtime/editor-venv/bin/python",
+    "files.exclude": {
+      "debug-guide/.runtime": true
+    },
+    "python.analysis.extraPaths": [
+      "${workspaceFolder}/root-service-manager/service-manager",
+      "${workspaceFolder}/cluster-service-manager/service-manager"
+    ],
+    "go.toolsEnvVars": {
+      "GOWORK": "/opt/oakestra-dev/oakestra-net-load-balancing-project/debug-guide/.runtime/go.work"
+    }
+  },
+  "extensions": {
+    "recommendations": [
+      "golang.go",
+      "ms-python.python",
+      "ms-python.debugpy"
+    ]
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "OAK: root_service_manager (F5 redeploy + attach)",
+        "type": "debugpy",
+        "request": "attach",
+        "connect": {
+          "host": "127.0.0.1",
+          "port": 5678
+        },
+        "pathMappings": [
+          {
+            "localRoot": "${workspaceFolder}",
+            "remoteRoot": "/workspace"
+          }
+        ],
+        "justMyCode": true,
+        "subProcess": false,
+        "preLaunchTask": "OAK: lab debug root_service_manager",
+        "postDebugTask": "OAK: restore root_service_manager"
+      },
+      {
+        "name": "OAK: cluster_service_manager (F5 redeploy + attach)",
+        "type": "debugpy",
+        "request": "attach",
+        "connect": {
+          "host": "127.0.0.1",
+          "port": 5678
+        },
+        "pathMappings": [
+          {
+            "localRoot": "${workspaceFolder}",
+            "remoteRoot": "/workspace"
+          }
+        ],
+        "justMyCode": true,
+        "subProcess": false,
+        "preLaunchTask": "OAK: lab debug cluster_service_manager",
+        "postDebugTask": "OAK: restore cluster_service_manager"
+      },
+      {
+        "name": "OAK: NetManager on worker (F5 rebuild + launch)",
+        "type": "go",
+        "request": "launch",
+        "mode": "exec",
+        "program": "${workspaceFolder}/debug-guide/.runtime/NetManager",
+        "cwd": "${workspaceFolder}/node-net-manager",
+        "env": {
+          "PATH": "/usr/local/bin:/usr/local/go/bin:${env:PATH}"
+        },
+        "preLaunchTask": "OAK: lab debug NetManager",
+        "postDebugTask": "OAK: restore worker",
+        "showLog": true,
+        "debugAdapter": "dlv-dap"
+      },
+      {
+        "name": "OAK: Go proxy tests (no service restart)",
+        "type": "go",
+        "request": "launch",
+        "mode": "test",
+        "program": "${workspaceFolder}/node-net-manager/proxy",
+        "cwd": "${workspaceFolder}/node-net-manager",
+        "showLog": true
+      },
+      {
+        "name": "OAK: root_service_manager \u2014 Release (no breakpoints)",
+        "type": "debugpy",
+        "request": "launch",
+        "python": "/usr/bin/python3",
+        "program": "${workspaceFolder}/debug-guide/scripts/lab-run.py",
+        "args": [
+          "release",
+          "root_service_manager"
+        ],
+        "console": "integratedTerminal",
+        "noDebug": true,
+        "env": {
+          "SSHPASS": "${input:labRootPassword}"
+        }
+      },
+      {
+        "name": "OAK: cluster_service_manager \u2014 Release (no breakpoints)",
+        "type": "debugpy",
+        "request": "launch",
+        "python": "/usr/bin/python3",
+        "program": "${workspaceFolder}/debug-guide/scripts/lab-run.py",
+        "args": [
+          "release",
+          "cluster_service_manager"
+        ],
+        "console": "integratedTerminal",
+        "noDebug": true,
+        "env": {
+          "SSHPASS": "${input:labRootPassword}"
+        }
+      },
+      {
+        "name": "OAK: NetManager \u2014 Release (no breakpoints)",
+        "type": "debugpy",
+        "request": "launch",
+        "python": "/usr/bin/python3",
+        "program": "${workspaceFolder}/debug-guide/scripts/lab-run.py",
+        "args": [
+          "release",
+          "NetManager"
+        ],
+        "console": "integratedTerminal",
+        "noDebug": true,
+        "env": {
+          "SSHPASS": "${input:labRootPassword}"
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "id": "labRootPassword",
+        "type": "promptString",
+        "description": "Root password for the Oakestra lab (not saved)",
+        "password": true
+      }
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "OAK: start root_service_manager",
+        "type": "process",
+        "command": "python3",
+        "args": [
+          "${workspaceFolder}/debug-guide/scripts/manager.py",
+          "start",
+          "root_service_manager"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "OAK: restore root_service_manager",
+        "type": "process",
+        "command": "python3",
+        "args": [
+          "${workspaceFolder}/debug-guide/scripts/manager.py",
+          "restore",
+          "root_service_manager"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "OAK: start cluster_service_manager",
+        "type": "process",
+        "command": "python3",
+        "args": [
+          "${workspaceFolder}/debug-guide/scripts/manager.py",
+          "start",
+          "cluster_service_manager"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "OAK: restore cluster_service_manager",
+        "type": "process",
+        "command": "python3",
+        "args": [
+          "${workspaceFolder}/debug-guide/scripts/manager.py",
+          "restore",
+          "cluster_service_manager"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "OAK: build NetManager",
+        "type": "process",
+        "command": "bash",
+        "args": [
+          "${workspaceFolder}/debug-guide/scripts/build-worker.sh",
+          "NetManager"
+        ],
+        "problemMatcher": [
+          "$go"
+        ]
+      },
+      {
+        "label": "OAK: prepare NetManager",
+        "type": "process",
+        "command": "python3",
+        "args": [
+          "${workspaceFolder}/debug-guide/scripts/worker.py",
+          "prepare",
+          "NetManager"
+        ],
+        "dependsOn": "OAK: build NetManager",
+        "problemMatcher": []
+      },
+      {
+        "label": "OAK: restore worker",
+        "type": "process",
+        "command": "python3",
+        "args": [
+          "${workspaceFolder}/debug-guide/scripts/worker.py",
+          "restore"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "OAK: lab debug root_service_manager",
+        "type": "process",
+        "command": "python3",
+        "args": [
+          "${workspaceFolder}/debug-guide/scripts/lab-run.py",
+          "debug",
+          "root_service_manager"
+        ],
+        "options": {
+          "env": {
+            "SSHPASS": "${input:labRootPassword}"
+          }
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "OAK: lab debug cluster_service_manager",
+        "type": "process",
+        "command": "python3",
+        "args": [
+          "${workspaceFolder}/debug-guide/scripts/lab-run.py",
+          "debug",
+          "cluster_service_manager"
+        ],
+        "options": {
+          "env": {
+            "SSHPASS": "${input:labRootPassword}"
+          }
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "OAK: lab debug NetManager",
+        "type": "process",
+        "command": "python3",
+        "args": [
+          "${workspaceFolder}/debug-guide/scripts/lab-run.py",
+          "debug",
+          "NetManager"
+        ],
+        "options": {
+          "env": {
+            "SSHPASS": "${input:labRootPassword}"
+          }
+        },
+        "problemMatcher": []
+      }
+    ],
+    "inputs": [
+      {
+        "id": "labRootPassword",
+        "type": "promptString",
+        "description": "Root password for the Oakestra lab (not saved)",
+        "password": true
+      }
+    ]
+  }
+}
