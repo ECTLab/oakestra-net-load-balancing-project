@@ -237,11 +237,13 @@ def start(name, baseline=False):
         raise RuntimeError('Existing container ' + name + ' is required on this host')
     if old['Config'].get('Labels', {}).get('oak.debug') == 'true':
         raise RuntimeError('Untracked debug container exists; recover it before starting')
-    with socket.socket() as probe:
-        try:
-            probe.bind(('127.0.0.1', c['debug_port']))
-        except OSError as exc:
-            raise RuntimeError('Debug port is already in use') from exc
+    if not baseline:
+        with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+            try:
+                probe.bind(('127.0.0.1', c['debug_port']))
+            except OSError as exc:
+                raise RuntimeError('Debug port is already in use') from exc
     image = build(name, release=baseline)  # Build failures leave the running service untouched.
     mode = old['HostConfig']['NetworkMode']
     if mode in ('host', 'none') or mode.startswith('container:'):

@@ -39,8 +39,10 @@ It only checks the selected server, generates its workspace and opens VS Code.
 It does not invoke apt, pip, UV, Go tool installation or a platform installer.
 The server tools/editor environments prepared for this lab are reused.
 
-The first VS Code connection to a host may install VS Code Server and its remote
-extensions. They remain cached on that host. Later connections reuse them; a VS Code
+For this lab, VS Code Server 1.148.0 (commit
+`661626d0e72f97806550790a98fb87116c9db825`) and the Linux Go/Python/debugger
+extensions are already preloaded and verified on all eight hosts. They remain
+cached on each host. Later connections reuse them; a VS Code
 version change may require its matching server version once. Extension automatic
 updates are off in the isolated environment; update deliberately when required.
 

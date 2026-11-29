@@ -9,7 +9,10 @@
     "debug_port": 5678,
     "role": "root",
     "order": 35,
-    "health_url": "http://127.0.0.1:10099/__ready__"
+    "health_url": "http://127.0.0.1:10099/__ready__",
+    "log_files": [
+      "/tmp/sm.log"
+    ]
   },
   "cluster_service_manager": {
     "dockerfile": "cluster-service-manager/service-manager/Dockerfile",
@@ -21,6 +24,9 @@
     "debug_port": 5678,
     "role": "cluster",
     "order": 35,
-    "health_url": "http://127.0.0.1:10110/__ready__"
+    "health_url": "http://127.0.0.1:10110/__ready__",
+    "log_files": [
+      "/tmp/cm.log"
+    ]
   }
 }

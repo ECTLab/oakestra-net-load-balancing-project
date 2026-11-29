@@ -16,7 +16,7 @@ def component_of(config):
     if task.startswith('OAK: lab debug '):
         return task.removeprefix('OAK: lab debug ')
     args = config.get('args', [])
-    if args[:1] == ['release'] and len(args) == 2:
+    if args[:1] == ['release'] and len(args) >= 2:
         return args[1]
     return None
 
@@ -56,7 +56,7 @@ def make_workspace(root, host, component, mode):
         raise ValueError('Selected component does not belong on this host')
     configurations = [c for c in workspace['launch']['configurations']
                       if (component_of(c) in owned and owned[component_of(c)]['role'] == host['role'])
-                      or (c.get('mode') == 'test' and host['role'] == 'worker')]
+                      or ((c.get('mode') == 'test' or c.get('preLaunchTask', '').startswith('OAK: build CLI ')) and host['role'] == 'worker')]
     selected = [c for c in configurations if component_of(c) == component and bool(c.get('noDebug')) == (mode == 'release')]
     if len(selected) != 1:
         raise ValueError('Expected exactly one selected launch profile')

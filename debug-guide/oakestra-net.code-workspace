@@ -20,7 +20,8 @@
     ],
     "go.toolsEnvVars": {
       "GOWORK": "/opt/oakestra-dev/oakestra-net-load-balancing-project/debug-guide/.runtime/go.work"
-    }
+    },
+    "debug.internalConsoleOptions": "openOnSessionStart"
   },
   "extensions": {
     "recommendations": [
@@ -49,7 +50,8 @@
         "justMyCode": true,
         "subProcess": false,
         "preLaunchTask": "OAK: lab debug root_service_manager",
-        "postDebugTask": "OAK: restore root_service_manager"
+        "postDebugTask": "OAK: restore root_service_manager",
+        "redirectOutput": true
       },
       {
         "name": "OAK: cluster_service_manager (F5 redeploy + attach)",
@@ -68,7 +70,8 @@
         "justMyCode": true,
         "subProcess": false,
         "preLaunchTask": "OAK: lab debug cluster_service_manager",
-        "postDebugTask": "OAK: restore cluster_service_manager"
+        "postDebugTask": "OAK: restore cluster_service_manager",
+        "redirectOutput": true
       },
       {
         "name": "OAK: NetManager on worker (F5 rebuild + launch)",
@@ -83,7 +86,9 @@
         "preLaunchTask": "OAK: lab debug NetManager",
         "postDebugTask": "OAK: restore worker",
         "showLog": true,
-        "debugAdapter": "dlv-dap"
+        "debugAdapter": "dlv-dap",
+        "outputMode": "remote",
+        "console": "internalConsole"
       },
       {
         "name": "OAK: Go proxy tests (no service restart)",
@@ -92,7 +97,9 @@
         "mode": "test",
         "program": "${workspaceFolder}/node-net-manager/proxy",
         "cwd": "${workspaceFolder}/node-net-manager",
-        "showLog": true
+        "showLog": true,
+        "outputMode": "remote",
+        "console": "internalConsole"
       },
       {
         "name": "OAK: root_service_manager \u2014 Release (no breakpoints)",
@@ -102,7 +109,8 @@
         "program": "${workspaceFolder}/debug-guide/scripts/lab-run.py",
         "args": [
           "release",
-          "root_service_manager"
+          "root_service_manager",
+          "--console"
         ],
         "console": "integratedTerminal",
         "noDebug": true,
@@ -118,7 +126,8 @@
         "program": "${workspaceFolder}/debug-guide/scripts/lab-run.py",
         "args": [
           "release",
-          "cluster_service_manager"
+          "cluster_service_manager",
+          "--console"
         ],
         "console": "integratedTerminal",
         "noDebug": true,
@@ -134,13 +143,29 @@
         "program": "${workspaceFolder}/debug-guide/scripts/lab-run.py",
         "args": [
           "release",
-          "NetManager"
+          "NetManager",
+          "--console"
         ],
         "console": "integratedTerminal",
         "noDebug": true,
         "env": {
           "SSHPASS": "${input:labRootPassword}"
         }
+      },
+      {
+        "name": "OAK: NetManager CLI status (worker; no daemon restart)",
+        "type": "go",
+        "request": "launch",
+        "mode": "exec",
+        "program": "${workspaceFolder}/debug-guide/.runtime/NetManager-cli",
+        "cwd": "${workspaceFolder}/node-net-manager",
+        "args": [
+          "status"
+        ],
+        "preLaunchTask": "OAK: build CLI NetManager",
+        "outputMode": "remote",
+        "console": "internalConsole",
+        "debugAdapter": "dlv-dap"
       }
     ],
     "inputs": [
@@ -171,7 +196,7 @@
         "type": "process",
         "command": "python3",
         "args": [
-          "${workspaceFolder}/debug-guide/scripts/manager.py",
+          "${workspaceFolder}/debug-guide/scripts/console.py",
           "restore",
           "root_service_manager"
         ],
@@ -193,7 +218,7 @@
         "type": "process",
         "command": "python3",
         "args": [
-          "${workspaceFolder}/debug-guide/scripts/manager.py",
+          "${workspaceFolder}/debug-guide/scripts/console.py",
           "restore",
           "cluster_service_manager"
         ],
@@ -228,8 +253,9 @@
         "type": "process",
         "command": "python3",
         "args": [
-          "${workspaceFolder}/debug-guide/scripts/worker.py",
-          "restore"
+          "${workspaceFolder}/debug-guide/scripts/console.py",
+          "restore",
+          "NetManager"
         ],
         "problemMatcher": []
       },
@@ -240,14 +266,37 @@
         "args": [
           "${workspaceFolder}/debug-guide/scripts/lab-run.py",
           "debug",
-          "root_service_manager"
+          "root_service_manager",
+          "--console"
         ],
         "options": {
           "env": {
             "SSHPASS": "${input:labRootPassword}"
           }
         },
-        "problemMatcher": []
+        "problemMatcher": [
+          {
+            "owner": "oakestra",
+            "pattern": {
+              "regexp": "^(?!)()()()$",
+              "file": 1,
+              "line": 2,
+              "message": 3
+            },
+            "background": {
+              "activeOnStart": true,
+              "beginsPattern": "^OAK_CONSOLE_STARTING",
+              "endsPattern": "^OAK_CONSOLE_READY"
+            }
+          }
+        ],
+        "isBackground": true,
+        "presentation": {
+          "reveal": "always",
+          "focus": false,
+          "panel": "dedicated",
+          "clear": true
+        }
       },
       {
         "label": "OAK: lab debug cluster_service_manager",
@@ -256,14 +305,37 @@
         "args": [
           "${workspaceFolder}/debug-guide/scripts/lab-run.py",
           "debug",
-          "cluster_service_manager"
+          "cluster_service_manager",
+          "--console"
         ],
         "options": {
           "env": {
             "SSHPASS": "${input:labRootPassword}"
           }
         },
-        "problemMatcher": []
+        "problemMatcher": [
+          {
+            "owner": "oakestra",
+            "pattern": {
+              "regexp": "^(?!)()()()$",
+              "file": 1,
+              "line": 2,
+              "message": 3
+            },
+            "background": {
+              "activeOnStart": true,
+              "beginsPattern": "^OAK_CONSOLE_STARTING",
+              "endsPattern": "^OAK_CONSOLE_READY"
+            }
+          }
+        ],
+        "isBackground": true,
+        "presentation": {
+          "reveal": "always",
+          "focus": false,
+          "panel": "dedicated",
+          "clear": true
+        }
       },
       {
         "label": "OAK: lab debug NetManager",
@@ -272,14 +344,49 @@
         "args": [
           "${workspaceFolder}/debug-guide/scripts/lab-run.py",
           "debug",
-          "NetManager"
+          "NetManager",
+          "--console"
         ],
         "options": {
           "env": {
             "SSHPASS": "${input:labRootPassword}"
           }
         },
-        "problemMatcher": []
+        "problemMatcher": [
+          {
+            "owner": "oakestra",
+            "pattern": {
+              "regexp": "^(?!)()()()$",
+              "file": 1,
+              "line": 2,
+              "message": 3
+            },
+            "background": {
+              "activeOnStart": true,
+              "beginsPattern": "^OAK_CONSOLE_STARTING",
+              "endsPattern": "^OAK_CONSOLE_READY"
+            }
+          }
+        ],
+        "isBackground": true,
+        "presentation": {
+          "reveal": "always",
+          "focus": false,
+          "panel": "dedicated",
+          "clear": true
+        }
+      },
+      {
+        "label": "OAK: build CLI NetManager",
+        "type": "process",
+        "command": "bash",
+        "args": [
+          "${workspaceFolder}/debug-guide/scripts/build-cli.sh",
+          "NetManager"
+        ],
+        "problemMatcher": [
+          "$go"
+        ]
       }
     ],
     "inputs": [

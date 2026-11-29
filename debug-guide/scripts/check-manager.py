@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise a real manager's debug protocol, breakpoint, HTTP request and rollback."""
 import argparse
+from step_probe import StepProbe
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
@@ -65,7 +66,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('component', choices=COMPONENTS)
     p.add_argument('--prepared',action='store_true',help='A lab-run debug task already prepared this target')
+    p.add_argument('--stepping',action='store_true',help='Temporarily edit the real source and verify step/watch/output support')
+    p.add_argument('--external-restore',action='store_true',help='The workflow checker owns the post-Debug restore')
     a = p.parse_args(); c = COMPONENTS[a.component]
+    if a.prepared and a.stepping:p.error('--stepping cannot be combined with --prepared')
+    if a.external_restore and not a.prepared:p.error('--external-restore requires --prepared')
     manager = str(ROOT / 'debug-guide/scripts/manager.py')
     entry = ROOT / c['source'] / (c['package'] + '/main.py' if c.get('package') else c['entry'][0])
     if a.component == 'cluster_manager':
@@ -89,21 +94,30 @@ def main():
             marker='if not request.is_json:';endpoint='http://127.0.0.1:10011/create';method='POST'
     bootline = line_at(entry, 'signal.signal(signal.SIGINT' if monitor else 'app = Flask(__name__)')
     handlerline = None if monitor else line_at(handler, marker)
+    probe=StepProbe(ROOT,entry,bootline,'python') if a.stepping else None
     debugger = None
     report = {'component': a.component,'passed':False}
     try:
+        if probe:
+            probe.install()
+            bootline=line_at(entry,'signal.signal(signal.SIGINT' if monitor else 'app = Flask(__name__)')
+            handlerline=None if monitor else line_at(handler,marker)
         if not a.prepared:subprocess.run(['python3', manager, 'start', a.component], check=True)
         debugger = DAP(c['debug_port'])
         debugger.call('initialize', {'adapterID': 'debugpy', 'clientID': 'oak-check', 'linesStartAt1': True,
                                     'columnsStartAt1': True, 'pathFormat': 'path'})
-        attach = debugger.send('attach', {'justMyCode': True, 'subProcess': False,
+        attach = debugger.send('attach', {'justMyCode': True, 'subProcess': False, 'redirectOutput': True,
                                          'pathMappings': [{'localRoot': str(ROOT), 'remoteRoot': '/workspace'}]})
         debugger.event('initialized')
-        byfile = {str(entry): [bootline]}
+        byfile = {str(entry): [probe.call_line,bootline] if probe else [bootline]}
         for file, lines in byfile.items():
             debugger.call('setBreakpoints', {'source': {'path': file}, 'breakpoints': [{'line': n} for n in lines]})
         debugger.call('configurationDone'); debugger.response(attach)
         stopped = debugger.event('stopped')
+        if probe:
+            stopped,checks=probe.check_steps(debugger,stopped);report.update(checks)
+            debugger.call('continue',{'threadId':stopped['threadId']})
+            stopped=debugger.event('stopped');report.update(probe.check_output(debugger))
         stack = debugger.call('stackTrace', {'threadId': stopped['threadId']})
         frame = stack['stackFrames'][0]
         assert frame['line'] == bootline, frame
@@ -143,8 +157,9 @@ def main():
         report['passed']=True
     finally:
         if debugger: debugger.close()
-        subprocess.run(['python3', manager, 'restore', a.component], check=True)
-        report['original_restored'] = True
+        if probe:probe.restore()
+        if not a.external_restore:subprocess.run(['python3', manager, 'restore', a.component], check=True)
+        report['original_restored'] = not a.external_restore
         print('OAK_CHECK ' + json.dumps(report), flush=True)
 
 if __name__ == '__main__': main()

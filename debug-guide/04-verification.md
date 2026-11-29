@@ -1,95 +1,113 @@
 # Verification record
 
-Verified on **2026-11-29** against the supplied eight-host lab. Source checkouts
-started at core `f781a13` and network `0c96c27` on `lb_develop`; the development
-files do not change the platform's algorithm implementation.
+Verified on **2026-11-29** on the supplied eight-host lab. The structured results
+for this project are in [verification-results.json](verification-results.json).
+Application algorithm source was restored after every temporary source-edit check.
 
-## This project's tested processes
+## This project's coverage
 
-| Location | Component | Instances |
+| Location | Backend component | Instances |
 |---|---|---:|
 | Root | root service manager | 1 |
 | Two clusters | cluster service manager on each | 2 |
-| Four workers | NetManager on each | 4 |
+| Four workers | NetManager daemon on each | 4 |
 
-All **7** listed network process instances were built, run under their actual
-debugger, stopped at a source breakpoint, inspected through stack/variables requests,
-continued, and returned to source Release. Python HTTP components additionally hit a
-request-handler breakpoint. Monitor processes continued running after their startup
-breakpoint. Go checks used the actual daemon/scheduler binaries, not a probe program.
-Together, the two project guides cover 28 running backend process instances.
+| Check group | Successful checks |
+|---|---:|
+| Actual backend process instances | 7 |
+| Management CLI on each of four workers | 4 |
+| Existing Go test-package debug profile on worker A1 | 1 |
+| Total source-edit / stepping / watch / output checks | **12** |
+| Release stdout/stderr/file-log transport checks | **7** |
 
-The automated checks invoked the workspace's pre-launch commands and communicated
-with real debugpy/Delve DAP servers. Complete peer preparation plus selected debugging
-was exercised for root `system_manager`, cluster A `cluster_service_manager`, and
-worker A1 `NetManager`. Dependencies were ordinary source releases; the selected
-component returned to Release after the debugger disconnected. Release execution
-was also exercised without a debugger.
+Together, the two project reports cover **28 backend instances, 8 CLI executions
+and 2 Go test-package profiles**, all using actual debugpy/Delve DAP servers.
 
-## Other checks
+Every stepping check edited the real entry point temporarily, built/ran that
+component, hit a breakpoint, entered the called function, stepped over a statement,
+stepped out to the caller and inspected a watched value changing from **10 to 11**.
+Both stdout and stderr were received as Debug Console output events. Original
+startup/HTTP breakpoints were also checked where applicable; monitors continued
+running. CLI/test checks exited with code 0 without restarting worker daemons.
+Recorded line numbers refer to the temporary instrumented layout. The original
+source bytes and temporary Go helper files were restored/removed afterward.
 
-- Windows PowerShell 5.1 parsed the launch/setup scripts. Both projects' laptop
-  isolated setup scripts ran successfully; repeating setup left their editor/SSH files
-  unchanged. The normal VS Code settings file was unchanged by isolated setup/start.
-- Daily launch reused its saved setup record and skipped installation. The launcher
-  opened VS Code with separate user-data/extension paths; server preflight invokes
-  no package installers.
-- Connection troubleshooting found an empty CLI archive on cluster A. Its CLI
-  download request timed out while the laptop reached the same endpoint with HTTP
-  200. The isolated editor now always downloads server payloads locally and
-  transfers them over SSH. A completed GUI bootstrap still requires the user's
-  password entry/reconnection; this is separate from the tested backend DAP checks.
-- Role-specific workspace preparation passed for all eight hosts: 58 generated
-  workspaces across the two projects, covering every host/component/mode combination.
-  Profile roles, first Debug/Release selection and source-folder paths were checked.
-- The actual Windows launcher prepared core root Debug, the `.cmd` entry prepared
-  worker A1 Release, and the network launcher opened cluster A's remote workspace.
-  Interactive host selection also prepared the Load Generator workspace.
-  Selecting a component for the wrong host role was rejected before SSH.
+## Live log checks
 
-- Password-only SSH authenticated all eight hosts. No new SSH login key remains installed.
-- Source origins for containerized Python components resolve under `/workspace/`.
-- The final lab has 28 source Release backend processes, with no selected debugger
-  or publicly published debugger port. Worker executables resolve to the source
-  `.runtime/release` paths.
-- Two clusters registered with the root; all four workers report Docker/containerd
-  support after migrating the legacy configuration-field spelling. Source CLI
-  help commands run from `/usr/local/bin` on all four workers.
-- Root login and an authenticated applications-list request returned HTTP 200;
-  the applications list was empty after reset.
-- Load Generator tmux start, status and stop were exercised. A 5-second, 2-RPS API
-  documentation run completed 10/10 successful requests, with zero failed or skipped
-  arrivals. CSV/JSON results were retained in its ignored runtime directory.
-- All six MongoDB archives were restored into isolated temporary containers and
-  their application collection counts matched. Backup copies on the laptop were
-  checked against the server files by SHA-256. See [backups](05-reset-and-backups.md).
-- Python helper syntax, JSON/workspace parsing, task references, source paths,
-  Bash syntax/LF endings and Markdown file links were checked. Editor environments
-  were installed separately from runtime containers; gopls 0.24.0 and Delve 1.27.2
-  were available on the seven Oakestra hosts.
+The viewer received tagged stdout/stderr lines from the running Release processes
+and tagged lines from every configured Python log file. Viewer shutdown was clean
+and did not restart the service. The checks exposed a rotation/startup race in
+cluster-manager file logs; the reader now opens before task readiness and retains
+file handles across rotation. The corrected path passed on both clusters.
 
-## Repeat a local component check
+Python Debug uses `redirectOutput: true`; Go uses `outputMode: remote`. File,
+container and systemd output is followed in the selected component's task terminal.
+See [stepping and live logs](07-stepping-and-logs.md).
 
-Run on the matching Linux host, with peer releases available and no active VS Code
-session owning that component:
+## F5 and Release lifecycle
+
+Full multi-host prelaunch, background-task readiness, debugger breakpoint/variables,
+post-Debug restoration and the live Release console passed for **cluster A `cluster_service_manager` and worker A1 `NetManager`**.
+These representative flows cover the Python and Go container/worker launch paths
+across the two projects. Stopping the Release viewer left the same service process
+running.
+
+An immediate Debug-to-Release check found an unnecessary debug-port bind in the
+Release path. Release now skips that bind; Debug permits socket reuse after the
+previous session. The corrected Debug/Release cycles passed.
+
+At completion, all 28 backend instances were running source Release, with no active
+debugger state or public debug port. The 58 generated role-specific workspaces on
+all eight hosts were refreshed and their task references, output settings and
+Debug/Release selections checked.
+
+## Editor and connection checks
+
+- VS Code Server **1.148.0**, commit `661626d0e72f97806550790a98fb87116c9db825`,
+  was preloaded on all eight hosts, matching the laptop client.
+- Linux Go, Python, Python Debugger, Pylance and Python Environments extensions
+  were installed and listed successfully. Each host's real terminal PTY and local
+  editor-server HTTP endpoint passed; temporary test listeners were stopped.
+- Laptop setup/launch uses isolated user-data, SSH and extension paths. Normal
+  VS Code settings remain unchanged; repeated daily launch skips installation.
+- Password SSH remains enabled. No new login key is installed or password saved.
+- Windows PowerShell syntax, Python syntax, Bash syntax/LF endings, JSON/workspace
+  parsing, task references, Markdown file links and tracked credential scans passed.
+
+The checks exercise the real debugger and editor-server protocols. The desktop's
+password/workspace-trust prompts remain normal interactive steps; this record does
+not claim that GUI buttons were clicked automatically.
+
+## Repeat a check
+
+On the matching controller host, with no other session owning the component:
 
 ```bash
-cd /opt/oakestra-dev/oakestra-net-load-balancing-project
-python3 debug-guide/scripts/check-manager.py root_service_manager
+python3 debug-guide/scripts/check-manager.py root_service_manager --stepping
+python3 debug-guide/scripts/check-console.py root_service_manager
 ```
 
 On a worker:
 
 ```bash
-python3 debug-guide/scripts/check-go.py NetManager
+python3 debug-guide/scripts/check-go.py NetManager --stepping
+python3 debug-guide/scripts/check-utilities.py cli
+python3 debug-guide/scripts/check-utilities.py tests
 ```
 
-Substitute a component listed in [the workflow](02-debug-workflow.md). These helpers
-restore the selected component in a `finally` block. For normal coding use the F5
-profiles, which include automatic peer preparation.
+The default helpers restore their component in a `finally` block. The workflow
+checker owns restoration when it explicitly requests `--external-restore`.
+Use normal F5 profiles for day-to-day development.
 
-The checks verify deployment/debugging lifecycle and source reachability. Application
-SLA placement, virtual-Service-IP traffic distribution and HALO performance benchmarks
-remain separate experiments. The tmux smoke run measures the documentation endpoint.
-The first VS Code Remote SSH connection uses its normal password/trust prompts and
-installs the configured remote extensions.
+## Previously verified baseline
+
+Both clusters and all four Docker-capable workers registered. Root login and an
+authenticated empty applications list returned HTTP 200 after the authorized reset.
+The tmux smoke run completed 10/10 requests at 2 RPS for 5 seconds, with zero failed
+or skipped arrivals. All six MongoDB backup archives were restored in isolated
+temporary containers and collection counts matched; laptop backup copies passed
+SHA-256 checks. See [backups](05-reset-and-backups.md).
+
+These checks validate source deployment, debugging and log transport. Application
+SLA placement, virtual-Service-IP distribution and HALO performance are separate
+experiments. No HALO algorithm implementation was changed by this setup.

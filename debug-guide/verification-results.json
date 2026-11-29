@@ -1,0 +1,434 @@
+{
+  "date": "2026-11-29",
+  "project": "oakestra-net-load-balancing-project",
+  "debug_check_count": 12,
+  "service_log_check_count": 7,
+  "real_source_edit_stepping_watch_stdout_stderr": true,
+  "application_source_restored": true,
+  "hosts": [
+    {
+      "role": "root",
+      "debug_checks": [
+        {
+          "component": "root_service_manager",
+          "passed": true,
+          "step_into": true,
+          "step_over": true,
+          "step_out": true,
+          "watch_before": "10",
+          "watch_after": "11",
+          "edited_source_executed": true,
+          "stdout_in_debug_console": true,
+          "stderr_in_debug_console": true,
+          "startup_breakpoint_line": 29,
+          "variables_inspected": true,
+          "http_breakpoint_line": 92,
+          "http_status": 415,
+          "original_restored": true
+        }
+      ],
+      "log_checks": [
+        {
+          "component": "root_service_manager",
+          "stdout": true,
+          "stderr": true,
+          "file_logs": 1,
+          "console_stopped_cleanly": true,
+          "service_not_restarted": true
+        }
+      ],
+      "source_restored": true,
+      "server_alias": "oak-root"
+    },
+    {
+      "role": "cluster",
+      "debug_checks": [
+        {
+          "component": "cluster_service_manager",
+          "passed": true,
+          "step_into": true,
+          "step_over": true,
+          "step_out": true,
+          "watch_before": "10",
+          "watch_after": "11",
+          "edited_source_executed": true,
+          "stdout_in_debug_console": true,
+          "stderr_in_debug_console": true,
+          "startup_breakpoint_line": 23,
+          "variables_inspected": true,
+          "http_breakpoint_line": 52,
+          "http_status": 415,
+          "original_restored": true
+        }
+      ],
+      "log_checks": [
+        {
+          "component": "cluster_service_manager",
+          "stdout": true,
+          "stderr": true,
+          "file_logs": 1,
+          "console_stopped_cleanly": true,
+          "service_not_restarted": true
+        }
+      ],
+      "source_restored": true,
+      "server_alias": "oak-cluster-a"
+    },
+    {
+      "role": "cluster",
+      "debug_checks": [
+        {
+          "component": "cluster_service_manager",
+          "passed": true,
+          "step_into": true,
+          "step_over": true,
+          "step_out": true,
+          "watch_before": "10",
+          "watch_after": "11",
+          "edited_source_executed": true,
+          "stdout_in_debug_console": true,
+          "stderr_in_debug_console": true,
+          "startup_breakpoint_line": 23,
+          "variables_inspected": true,
+          "http_breakpoint_line": 52,
+          "http_status": 415,
+          "original_restored": true
+        }
+      ],
+      "log_checks": [
+        {
+          "component": "cluster_service_manager",
+          "stdout": true,
+          "stderr": true,
+          "file_logs": 1,
+          "console_stopped_cleanly": true,
+          "service_not_restarted": true
+        }
+      ],
+      "source_restored": true,
+      "server_alias": "oak-cluster-b"
+    },
+    {
+      "role": "worker",
+      "debug_checks": [
+        {
+          "component": "NetManager",
+          "step_into": true,
+          "step_over": true,
+          "step_out": true,
+          "watch_before": "10",
+          "watch_after": "11",
+          "edited_source_executed": true,
+          "stdout_in_debug_console": true,
+          "stderr_in_debug_console": true,
+          "breakpoint_line": 45,
+          "stack_and_variables": true,
+          "continued": true
+        },
+        {
+          "step_into": true,
+          "step_over": true,
+          "step_out": true,
+          "watch_before": "10",
+          "watch_after": "11",
+          "edited_source_executed": true,
+          "stdout_in_debug_console": true,
+          "stderr_in_debug_console": true,
+          "target": "NetManager CLI status",
+          "exit_code": 0,
+          "worker_daemons_not_restarted": true
+        },
+        {
+          "step_into": true,
+          "step_over": true,
+          "step_out": true,
+          "watch_before": "10",
+          "watch_after": "11",
+          "edited_source_executed": true,
+          "stdout_in_debug_console": true,
+          "stderr_in_debug_console": true,
+          "target": "Go proxy tests",
+          "exit_code": 0,
+          "worker_daemons_not_restarted": true
+        }
+      ],
+      "log_checks": [
+        {
+          "component": "NetManager",
+          "stdout": true,
+          "stderr": true,
+          "file_logs": 0,
+          "console_stopped_cleanly": true,
+          "service_not_restarted": true
+        }
+      ],
+      "source_restored": true,
+      "server_alias": "oak-worker-a1"
+    },
+    {
+      "role": "worker",
+      "debug_checks": [
+        {
+          "component": "NetManager",
+          "step_into": true,
+          "step_over": true,
+          "step_out": true,
+          "watch_before": "10",
+          "watch_after": "11",
+          "edited_source_executed": true,
+          "stdout_in_debug_console": true,
+          "stderr_in_debug_console": true,
+          "breakpoint_line": 45,
+          "stack_and_variables": true,
+          "continued": true
+        },
+        {
+          "step_into": true,
+          "step_over": true,
+          "step_out": true,
+          "watch_before": "10",
+          "watch_after": "11",
+          "edited_source_executed": true,
+          "stdout_in_debug_console": true,
+          "stderr_in_debug_console": true,
+          "target": "NetManager CLI status",
+          "exit_code": 0,
+          "worker_daemons_not_restarted": true
+        }
+      ],
+      "log_checks": [
+        {
+          "component": "NetManager",
+          "stdout": true,
+          "stderr": true,
+          "file_logs": 0,
+          "console_stopped_cleanly": true,
+          "service_not_restarted": true
+        }
+      ],
+      "source_restored": true,
+      "server_alias": "oak-worker-a2"
+    },
+    {
+      "role": "worker",
+      "debug_checks": [
+        {
+          "component": "NetManager",
+          "step_into": true,
+          "step_over": true,
+          "step_out": true,
+          "watch_before": "10",
+          "watch_after": "11",
+          "edited_source_executed": true,
+          "stdout_in_debug_console": true,
+          "stderr_in_debug_console": true,
+          "breakpoint_line": 45,
+          "stack_and_variables": true,
+          "continued": true
+        },
+        {
+          "step_into": true,
+          "step_over": true,
+          "step_out": true,
+          "watch_before": "10",
+          "watch_after": "11",
+          "edited_source_executed": true,
+          "stdout_in_debug_console": true,
+          "stderr_in_debug_console": true,
+          "target": "NetManager CLI status",
+          "exit_code": 0,
+          "worker_daemons_not_restarted": true
+        }
+      ],
+      "log_checks": [
+        {
+          "component": "NetManager",
+          "stdout": true,
+          "stderr": true,
+          "file_logs": 0,
+          "console_stopped_cleanly": true,
+          "service_not_restarted": true
+        }
+      ],
+      "source_restored": true,
+      "server_alias": "oak-worker-b1"
+    },
+    {
+      "role": "worker",
+      "debug_checks": [
+        {
+          "component": "NetManager",
+          "step_into": true,
+          "step_over": true,
+          "step_out": true,
+          "watch_before": "10",
+          "watch_after": "11",
+          "edited_source_executed": true,
+          "stdout_in_debug_console": true,
+          "stderr_in_debug_console": true,
+          "breakpoint_line": 45,
+          "stack_and_variables": true,
+          "continued": true
+        },
+        {
+          "step_into": true,
+          "step_over": true,
+          "step_out": true,
+          "watch_before": "10",
+          "watch_after": "11",
+          "edited_source_executed": true,
+          "stdout_in_debug_console": true,
+          "stderr_in_debug_console": true,
+          "target": "NetManager CLI status",
+          "exit_code": 0,
+          "worker_daemons_not_restarted": true
+        }
+      ],
+      "log_checks": [
+        {
+          "component": "NetManager",
+          "stdout": true,
+          "stderr": true,
+          "file_logs": 0,
+          "console_stopped_cleanly": true,
+          "service_not_restarted": true
+        }
+      ],
+      "source_restored": true,
+      "server_alias": "oak-worker-b2"
+    },
+    {
+      "role": "loadgen",
+      "debug_checks": [],
+      "log_checks": [],
+      "source_restored": true,
+      "server_alias": "oak-loadgen"
+    }
+  ],
+  "editor_cache": [
+    {
+      "server_alias": "oak-root",
+      "version": "1.148.0",
+      "matching_commit": true,
+      "extensions": [
+        "golang.go",
+        "ms-python.debugpy",
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-python.vscode-python-envs"
+      ],
+      "terminal_pty_verified": true,
+      "local_http_server_verified": true
+    },
+    {
+      "server_alias": "oak-cluster-a",
+      "version": "1.148.0",
+      "matching_commit": true,
+      "extensions": [
+        "golang.go",
+        "ms-python.debugpy",
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-python.vscode-python-envs"
+      ],
+      "terminal_pty_verified": true,
+      "local_http_server_verified": true
+    },
+    {
+      "server_alias": "oak-cluster-b",
+      "version": "1.148.0",
+      "matching_commit": true,
+      "extensions": [
+        "golang.go",
+        "ms-python.debugpy",
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-python.vscode-python-envs"
+      ],
+      "terminal_pty_verified": true,
+      "local_http_server_verified": true
+    },
+    {
+      "server_alias": "oak-worker-a1",
+      "version": "1.148.0",
+      "matching_commit": true,
+      "extensions": [
+        "golang.go",
+        "ms-python.debugpy",
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-python.vscode-python-envs"
+      ],
+      "terminal_pty_verified": true,
+      "local_http_server_verified": true
+    },
+    {
+      "server_alias": "oak-worker-a2",
+      "version": "1.148.0",
+      "matching_commit": true,
+      "extensions": [
+        "golang.go",
+        "ms-python.debugpy",
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-python.vscode-python-envs"
+      ],
+      "terminal_pty_verified": true,
+      "local_http_server_verified": true
+    },
+    {
+      "server_alias": "oak-worker-b1",
+      "version": "1.148.0",
+      "matching_commit": true,
+      "extensions": [
+        "golang.go",
+        "ms-python.debugpy",
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-python.vscode-python-envs"
+      ],
+      "terminal_pty_verified": true,
+      "local_http_server_verified": true
+    },
+    {
+      "server_alias": "oak-worker-b2",
+      "version": "1.148.0",
+      "matching_commit": true,
+      "extensions": [
+        "golang.go",
+        "ms-python.debugpy",
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-python.vscode-python-envs"
+      ],
+      "terminal_pty_verified": true,
+      "local_http_server_verified": true
+    },
+    {
+      "server_alias": "oak-loadgen",
+      "version": "1.148.0",
+      "matching_commit": true,
+      "extensions": [
+        "golang.go",
+        "ms-python.debugpy",
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-python.vscode-python-envs"
+      ],
+      "terminal_pty_verified": true,
+      "local_http_server_verified": true
+    }
+  ],
+  "workflow_checks": [
+    {
+      "server_alias": "oak-cluster-a",
+      "component": "cluster_service_manager",
+      "debug_release_console_lifecycle": true
+    },
+    {
+      "server_alias": "oak-worker-a1",
+      "component": "NetManager",
+      "debug_release_console_lifecycle": true
+    }
+  ]
+}

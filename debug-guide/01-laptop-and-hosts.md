@@ -70,7 +70,8 @@ Connection check from a laptop PowerShell terminal:
 ```powershell
 ssh -F "$env:LOCALAPPDATA\Oakestra\VSCode\SSH\config" oak-cluster-a hostname
 ```
-The initial VS Code Server/remote extension installation requires outbound access
-to Microsoft's download services; that first connection may take a few minutes.
+The matching VS Code Server 1.148.0 and Linux editor extensions were preloaded on
+all eight hosts and checked locally, including the terminal PTY. Normal reconnects
+reuse that cache. A future VS Code version may need its matching server once.
 
 The main workspace uses the prepared editor environments described in [the workflow](02-debug-workflow.md#editor-support-and-command-line-use). Remote extensions run on the selected Linux host; local extension installation alone is insufficient.

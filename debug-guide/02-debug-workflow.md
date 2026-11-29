@@ -25,6 +25,15 @@ Laptop setup is cached after its first successful run. Opening a workspace only
 checks existing tools and writes the ignored workspace; it does not install tools
 or restart services. F5 reuses the prepared server toolchains and dependency caches.
 
+## Stepping and program output
+
+F10, F11 and Shift+F11 support line-by-line stepping. Python/Go Debug output is
+redirected to Debug Console. A background task follows container/file/service logs
+in Terminal and is stopped by the post-Debug restore command. Release keeps a live
+log terminal open; stopping that viewer leaves the service running. Worker CLI
+and Go test profiles are separate and do not restart daemons.
+See [stepping and live logs](07-stepping-and-logs.md) for keys, locations and checks.
+
 ## What F5 does
 
 [lab-run.py](scripts/lab-run.py) reads [servers.json](servers.json) and the component
@@ -72,7 +81,7 @@ The debug port is bound to **127.0.0.1 on the Linux host**. The Remote SSH adapt
 on that host, so manual forwarding and public debug ports are unnecessary. The Python
 port inside the container is 5678; host ports are listed in [components.json](components.json).
 Release uses the ordinary Python entry point without debugpy. A Release service
-continues running when its VS Code deployment launcher finishes.
+continues running when its live Release log console is stopped.
 
 For the UV root/cluster APIs and JWT generator, Release uses Gunicorn as in their
 repository Dockerfiles; Debug uses the single-process Python entry point. The

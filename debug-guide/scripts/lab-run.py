@@ -71,7 +71,9 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('action',choices=['debug','release','ensure-local','plan'])
     p.add_argument('component',nargs='?')
+    p.add_argument('--console',action='store_true',help='Follow program/service logs for the VS Code launch')
     a=p.parse_args()
+    if a.console:print('OAK_CONSOLE_STARTING',flush=True)
     if not MY_HOST: p.error('Open this workspace through Remote SSH on a listed server')
     if a.action=='ensure-local':ensure_local();return
     owned=json.loads((GUIDE/'components.json').read_text()); owned.update(json.loads((GUIDE/'worker-components.json').read_text()))
@@ -100,5 +102,8 @@ def main():
         run('python3',str(GUIDE/'scripts/manager.py'),'start' if a.action=='debug' else 'baseline',a.component)
         if a.action=='release':ready(a.component,c)
     print('OAK: '+a.component+' is ready in '+a.action+' mode',flush=True)
+    if a.console:
+        os.environ.pop('SSHPASS',None)
+        os.execv(sys.executable,[sys.executable,str(GUIDE/'scripts/console.py'),'follow',a.component])
 
 if __name__=='__main__':main()
