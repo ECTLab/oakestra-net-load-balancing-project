@@ -1,5 +1,14 @@
 # Load generation in tmux
 
+To open the prepared Load Generator workspace from the laptop:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-loadgen
+```
+
+Use **Ctrl+Shift+B** for the default tmux smoke run, or **Terminal > Run Task**
+for its start/status/attach/stop tasks. The custom commands below work in its remote terminal.
+
 Connect with `ssh oak-loadgen` and enter the root password. The runner is also
 available from this project's remote VS Code terminal:
 

@@ -28,6 +28,16 @@ was also exercised without a debugger.
 
 ## Other checks
 
+- Windows PowerShell 5.1 parsed the launch/setup scripts. Both projects' laptop
+  setup scripts ran successfully; repeating setup left the editor/SSH files unchanged.
+- Role-specific workspace preparation passed for all eight hosts: 58 generated
+  workspaces across the two projects, covering every host/component/mode combination.
+  Profile roles, first Debug/Release selection and source-folder paths were checked.
+- The actual Windows launcher prepared core root Debug, the `.cmd` entry prepared
+  worker A1 Release, and the network launcher opened cluster A's remote workspace.
+  Interactive host selection also prepared the Load Generator workspace.
+  Selecting a component for the wrong host role was rejected before SSH.
+
 - Password-only SSH authenticated all eight hosts. No new SSH login key remains installed.
 - Source origins for containerized Python components resolve under `/workspace/`.
 - The final lab has 28 source Release backend processes, with no selected debugger

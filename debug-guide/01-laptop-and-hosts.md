@@ -8,7 +8,7 @@ installs them in the remote extension host when you first connect. If VS Code as
 for the server platform, select **Linux**. Trust only your own checkout when prompted.
 
 SSH aliases are defined in `C:\Users\USER\.ssh\oakestra-hosts.conf`, included
-by `C:\Users\USER\.ssh\config`. The [example](ssh-hosts.conf.example) documents
+by the SSH config selected in VS Code (normally `C:\Users\USER\.ssh\config`). The [example](ssh-hosts.conf.example) documents
 the same configuration. Each connection prompts for the root password; no SSH
 key is required. Keep host-key verification enabled. A changed key needs checking
 before replacing its saved entry.
@@ -26,11 +26,16 @@ before replacing its saved entry.
 
 ## Open a remote workspace
 
-From this repository on the laptop:
+Double-click [Start-Development.cmd](../Start-Development.cmd) in this project's
+root, or run:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\debug-guide\Connect.ps1 -HostAlias oak-cluster-a
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-cluster-a
 ```
+
+The launcher configures the laptop and opens a role-specific workspace. See
+[launcher options](06-launchers.md). It creates workspaces on the server under
+`debug-guide/.runtime/workspaces/`; those generated files stay outside Git.
 
 Alternatively, use **Remote-SSH: Connect to Host**, select an alias, enter the
 password and choose **File > Open Workspace from File**:

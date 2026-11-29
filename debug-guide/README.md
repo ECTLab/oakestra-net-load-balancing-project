@@ -1,40 +1,46 @@
-# Oakestra net: remote development
+# Oakestra network: remote development
 
-The code lives on your Linux servers. VS Code on the laptop edits it through
-**Remote SSH with the root password**. Both Debug and Release execute on the servers.
+The code lives on the Linux servers. VS Code on the laptop edits it through
+**Remote SSH with the root password**. Debug and Release both run on those servers.
 
-## Start here
+## Start coding
 
-From this repository on the laptop:
+Double-click **[Start-Development.cmd](../Start-Development.cmd)** in this project's
+root folder. Choose a server, enter its SSH password and let VS Code connect.
+The launcher configures the laptop and opens a workspace for that server's role.
+You do not need to edit VS Code or SSH configuration files.
+
+For a direct PowerShell launch from this repository:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\debug-guide\Connect.ps1 -HostAlias oak-root
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-root
 ```
 
-Choose `oak-cluster-a`, `oak-cluster-b` or a worker alias when editing that host.
-Enter the SSH password and open the supplied workspace. Then:
+1. Enter the password in VS Code when prompted; trust your own remote checkout.
+2. Edit and save the **remote** source files.
+3. Set a breakpoint and press **F5**. The first profile on a new workspace is the
+   selected component's Debug profile. Other components run in source Release.
+4. For ordinary execution, select **Release (no breakpoints)** in Run and Debug.
+   F5 rebuilds/redeploys the selected source and leaves it running.
+5. **Shift+F5** stops Debug and restores source Release. It keeps your source edits.
 
-1. Save your changes in the **remote** checkout.
-2. In **Run and Debug**, select the component on that host.
-3. Choose its **F5 redeploy + debug/attach/launch** profile, set a breakpoint and press F5.
-   Enter the lab root password when prompted. The task prepares peer components in
-   source Release mode, rebuilds the selected target and attaches its debugger.
-4. For ordinary execution choose **Release (no breakpoints)** and press F5.
-   It redeploys the selected source and leaves the service running after the launch task exits.
-5. Stop a debugging session with Shift+F5. Its source Release version is restored.
+To open with Release as the first profile instead:
 
-Stopping restores Release mode; it does not undo source edits.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-root -Mode Release
+```
 
-Use the **Release profile** for a run without breakpoints; an attach profile is
-not a release launcher. Use Stop then F5 after editing, so the deployment task runs again.
+VS Code remembers a profile you choose later. Check its name before F5. Stop then
+F5 after editing so deployment runs again. Source changes are not copied between
+servers; use Git when applying a shared change to other server checkouts.
 
+- [Launcher options and automatic configuration](06-launchers.md)
 - [Laptop, aliases and Git](01-laptop-and-hosts.md)
 - [Profiles, source deployment and recovery](02-debug-workflow.md)
 - [tmux traffic generation](03-load-generator.md)
 - [Verified checks](04-verification.md)
 - [Clean baseline and backups](05-reset-and-backups.md)
-- [Workspace](oakestra-net.code-workspace)
 
-No SSH passwords, private keys, runtime environment snapshots, database backups or
-build outputs are committed. This guide prepares development; it does not implement
-HALO. The algorithm's implementation plan remains in [this project's guide](../load-balancing-docs/readme.md).
+No passwords, private keys, runtime snapshots, backups or build outputs are
+committed. This prepares development; HALO implementation guidance remains in
+[this project's algorithm guide](../load-balancing-docs/readme.md).

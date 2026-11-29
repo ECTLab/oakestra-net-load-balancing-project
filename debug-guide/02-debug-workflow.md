@@ -13,6 +13,14 @@ worker code runs on the four worker hosts. The same component can be debugged on
 either cluster or any worker by opening that host's remote workspace. The runner
 rejects a component selected on the wrong server role.
 
+## Opening the ready-to-use workspace
+
+Use [Start-Development.ps1](../Start-Development.ps1) or double-click its `.cmd`
+companion on the laptop. The launcher prepares VS Code/SSH and opens a generated
+workspace containing only this host role's profiles. Its selected component/mode
+comes first on initial open. The canonical `.code-workspace` beside this guide
+retains all roles and remains usable for manual selection. See [launcher options](06-launchers.md).
+
 ## What F5 does
 
 [lab-run.py](scripts/lab-run.py) reads [servers.json](servers.json) and the component
