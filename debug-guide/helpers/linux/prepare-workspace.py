@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import socket
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[3]
 GUIDE = ROOT / 'debug-guide'
@@ -87,6 +88,14 @@ def make_workspace(root, host, component, mode):
 
 
 def main():
+    # VS Code may create per-host folder preferences. Keep them local to this
+    # checkout without removing the user's file or changing global Git rules.
+    exclude = Path(subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', '--git-path', 'info/exclude'], text=True).strip())
+    if not exclude.is_absolute(): exclude = ROOT / exclude
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    previous = exclude.read_text() if exclude.exists() else ''
+    if '/.vscode/settings.json' not in previous.splitlines():
+        exclude.write_text(previous.rstrip() + '\n/.vscode/settings.json\n')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mode', choices=('debug', 'release'), default='debug')
     parser.add_argument('--component', required=True)
