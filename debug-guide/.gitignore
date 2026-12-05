@@ -1,3 +1,11 @@
 .runtime/
 __pycache__/
 *.pyc
+*.exe
+*.dll
+*.vsix
+*.dpapi
+/inventory.json
+/servers.json
+/known_hosts
+/credentials*

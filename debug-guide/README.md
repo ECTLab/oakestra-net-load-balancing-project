@@ -1,53 +1,228 @@
-# Oakestra network: remote development
+# Oakestra network: complete remote development manual
 
-The code lives on the Linux servers. VS Code on the laptop edits it through
-**Remote SSH with the root password**. Debug and Release both run on those servers.
+[فارسی](README.fa.md)
 
-## Start coding
+This is the single English manual for this project's development environment. Run every Windows command below from this repository's root. Application source stays on Linux; the laptop provides VS Code, a password store and the launcher. Debug, Release and Tsung run on the selected Linux hosts.
 
-Double-click **[Start-Development.cmd](../Start-Development.cmd)** in this project's
-root folder. Choose a server, enter its SSH password and let VS Code connect.
-The launcher opens an Oakestra-only VS Code environment and a workspace for that
-server's role. Your normal VS Code settings are unchanged. Setup runs once; later
-launches reuse the installed tools and cached environment.
-You do not need to edit VS Code or SSH configuration files.
+This repository owns the network service managers and worker NetManager. Core orchestrators, placement schedulers and NodeEngine belong to the separate core repository.
 
-For a direct PowerShell launch from this repository:
+## 1. Prepare the laptop and private inventory
+
+Install Visual Studio Code and the Windows OpenSSH Client once. Git is needed for your normal source-control workflow. Use **Windows PowerShell 5.1 (`powershell.exe`)**, and open it in this checkout:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-root
+Set-ExecutionPolicy -Scope Process Bypass
+$dev = ".\debug-guide\Develop.ps1"
+& $dev -Action Configure -Edit
 ```
 
-1. Enter the password in VS Code when prompted; trust your own remote checkout.
-2. Edit and save the **remote** source files.
-3. Set a breakpoint and press **F5**. The first profile on a new workspace is the
-   selected component's Debug profile. Other components run in source Release.
-4. For ordinary execution, select **Release (no breakpoints)** in Run and Debug.
-   F5 rebuilds/redeploys the selected source and leaves it running.
-   The live Release console can be stopped while the service keeps running.
-5. **Shift+F5** stops Debug and restores source Release. It keeps your source edits.
+This creates or opens the private inventory at `%LOCALAPPDATA%\Oakestra\Lab\inventory.json`. Fill the placeholders using your own deployment. The checked-in [example](config/inventory.example.json) contains no real server addresses or credentials. Each server entry has:
 
-Debug prints appear in **DEBUG CONSOLE**; file/service logs also appear in the
-component's **TERMINAL**. Use **F10**, **F11** and **Shift+F11** for stepping.
+| Field | Meaning |
+|---|---|
+| `alias` | A unique short name used in commands and the server menu. |
+| `ip` | The actual IP address or DNS name, entered only in the private inventory. |
+| `hostname` | The exact output of `hostname` on that Linux server. |
+| `role` | `root`, `cluster`, `worker` or `loadgen`. |
+| `cluster` | Optional documentation of a worker's cluster; it does not reconfigure Oakestra. |
 
-To open with Release as the first profile instead:
+Keep one root and add as many clusters, workers and load generators as needed. The two `repositories` entries describe the core and network checkouts, including their HTTPS URL, branch and directory. `remoteRoot` is their common Linux parent directory.
+
+Verified SSH public host keys belong in `known_hosts` beside the private inventory. For an added host, run:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Start-Development.ps1 -HostAlias oak-root -Mode Release
+& $dev -Action TrustHost
 ```
 
-VS Code remembers a profile you choose later. Check its name before F5. Stop then
-F5 after editing so deployment runs again. Source changes are not copied between
-servers; use Git when applying a shared change to other server checkouts.
+Select that host, compare the displayed fingerprints with its console, and accept only the matching keys. Existing verified keys are retained. Then prepare the isolated laptop environment:
 
-- [Launcher options and automatic configuration](06-launchers.md)
-- [Laptop, aliases and Git](01-laptop-and-hosts.md)
-- [Profiles, source deployment and recovery](02-debug-workflow.md)
-- [Stepping, variables and live logs](07-stepping-and-logs.md)
-- [tmux traffic generation](03-load-generator.md)
-- [Verified checks](04-verification.md)
-- [Clean baseline and backups](05-reset-and-backups.md)
+```powershell
+& $dev -Action Prepare
+```
 
-No passwords, private keys, runtime snapshots, backups or build outputs are
-committed. This prepares development; HALO implementation guidance remains in
-[this project's algorithm guide](../load-balancing-docs/readme.md).
+Only missing project extensions are installed. VS Code settings, SSH configuration and extension files live under `%LOCALAPPDATA%\Oakestra\VSCode`; ordinary VS Code settings and unrelated projects are unaffected. Repeated launches use the cached setup. Matching Linux VS Code Server versions and extensions are reused; upgrading the laptop editor can require its matching remote server once.
+
+## 2. Prepare Linux hosts once
+
+For this existing lab the hosts are already prepared. Power on the configured root, cluster controllers and workers before a full F5 run; the load generator is needed only for traffic. The laptop must reach their SSH endpoints through the lab network or VPN. Do not reinstall Oakestra for daily coding. A new controller or worker must first have a normal, working Oakestra deployment for its role; the development helpers reuse those containers, service configurations and runtime images. All managed SSH sessions use `root` and password authentication.
+
+For a new development host, add it to the private inventory and trust its key, then run:
+
+```powershell
+& $dev -Action Provision
+```
+
+Select the new host. Provision sends the private inventory and known keys outside Git, installs missing development tools, clones missing core/network checkouts, prepares source Release and the editor environments. Existing Git checkouts are never pulled, reset or replaced. It does not wipe applications or databases. Keep existing checkouts' guide files current before provisioning; automatic replacement of someone else's source is intentionally avoided.
+
+A new load generator needs Linux with `apt-get`; Provision installs missing Tsung/tmux once. It uses system Python and does not need the backend Go toolchain. Network access is needed for missing packages or a first clone, not for ordinary cached launches.
+
+## 3. Save and reuse each host's password
+
+Open a workspace:
+
+```powershell
+& $dev
+```
+
+Choose a server. The first use asks for its password in PowerShell and saves it encrypted with Windows DPAPI for the current Windows user. Missing peer passwords are also collected in PowerShell once, because F5 prepares the other backend layers.
+
+Later launches show:
+
+```text
+Use saved root password for <alias> [<address>]? [Y/n]:
+```
+
+Press **Enter** for Yes. Answer **N** to enter and replace that host's password. Passwords are separate for each address and never stored in a Markdown file, workspace, command-line argument or Linux configuration file. The local UI extension supplies them to the F5 deployment task in memory. No SSH login key is installed and the servers' authentication method is unchanged.
+
+Remote SSH and F5 do not ask for the same saved passwords again. Workspace Trust or a newly changed SSH host key is a separate editor/host-verification decision. The launcher reuses the Oakestra window; it does not create a new window for each authentication step or close unrelated VS Code windows.
+
+## 4. Choose this project's component
+
+| Host role | Components owned by this repository |
+|---|---|
+| Root | `root_service_manager` |
+| Cluster | `cluster_service_manager` |
+| Worker | `NetManager` |
+
+The menu chooses the ordinary component for the host role. To select another component explicitly:
+
+```powershell
+$clusterAlias = Read-Host 'Cluster alias from the private inventory'
+& $dev -HostAlias $clusterAlias -Component cluster_service_manager -Mode Debug
+```
+
+The launcher rejects a component assigned to the wrong host role. The lower-left VS Code indicator must show the intended remote alias. Open files under the remote checkout, not a laptop `D:` path or the older installed source tree. The generated workspace is under `debug-guide/.runtime/workspaces` on that host.
+
+## 5. Debug, deploy and inspect output
+
+1. Edit the remote source and save it.
+2. Select this component's **Debug** profile in Run and Debug.
+3. Set a breakpoint on an executable statement and press **F5**.
+4. Enter the saved-password reuse answer only in the laptop launcher; the deployment task receives its credentials automatically.
+
+F5 prepares root, clusters and workers in dependency order. Running peer releases with unchanged source are reused. Changed/stopped peers are rebuilt or started from their own checkouts. Only the selected target runs under its debugger. This does not copy edited source from one server to another; use Git when the same change must run elsewhere.
+
+| Key or view | Use |
+|---|---|
+| F10 | Step Over the current statement. |
+| F11 | Step Into your function. |
+| Shift+F11 | Step Out to its caller. |
+| F5 while paused | Continue until the next breakpoint. |
+| Shift+F5 | Stop Debug and restore source Release. |
+| Variables / Watch / Call Stack | Inspect values and callers while paused. |
+| Debug Console | Python/Go stdout and stderr, including `print`. |
+| Terminal | Build output and the selected component's service/file logs. |
+
+Python uses `justMyCode`; ordinary third-party library internals are skipped. Go Debug disables optimization/inlining. Worker management CLI and Go test profiles are separate from daemon debugging and do not restart daemons. Pausing a real distributed process can delay requests that need it.
+
+After changing code during a session, stop, save and press F5 again to rebuild/redeploy. A breakpoint in a request handler needs an actual request through that handler; a startup breakpoint is reached when the service starts.
+
+## 6. Run Release without breakpoints
+
+Choose the component's **Release (no breakpoints)** profile and press F5. Or open with Release selected:
+
+```powershell
+& $dev -HostAlias $clusterAlias -Component cluster_service_manager -Mode Release
+```
+
+The selected source is rebuilt/deployed and the live log terminal remains available. Stopping the Release log viewer leaves the service running. Stop the current viewer/session before redeploying the same component. Cached toolchains are reused; changing dependency requirements can require a dependency rebuild.
+
+## 7. Create, deploy and run Tsung from the laptop
+
+The load-generator remote workspace offers Tsung status, attach and stop tasks; start runs from the laptop command below. Keep the debugger open and use a second PowerShell terminal in this repository. Set `$dev` as above and enter the actual application endpoint only at runtime:
+
+```powershell
+$url = Read-Host 'HTTP(S) endpoint to test'
+& $dev -Action LoadRun -TargetUrl $url -ArrivalRate 5 -DurationSeconds 60 -MaxUsers 1000
+```
+
+This single command creates a private Tsung XML file on the laptop, uploads it to the chosen load generator and starts it inside the owned `oakestra-tsung` tmux session. With one configured load generator it is selected automatically; with several, use the menu or `-HostAlias`.
+
+To create and edit a workload before running it:
+
+```powershell
+& $dev -Action LoadNew -TargetUrl $url -ArrivalRate 5 -DurationSeconds 60
+# The command prints the private XML file path.
+$xml = Read-Host 'Path of the XML file to edit/run'
+notepad $xml
+& $dev -Action LoadRun -WorkloadFile $xml
+```
+
+| Parameter | Meaning |
+|---|---|
+| `ArrivalRate` | New user sessions per second, not a guaranteed request rate. The generated session makes one GET. |
+| `DurationSeconds` | Duration of the arrival phase; active sessions can finish afterward. |
+| `MaxUsers` | Limit for the local Tsung VM. |
+| `WorkloadFile` | An existing custom XML file instead of the generated GET workload. |
+| `RunId` | Optional unique run name; finished results are not overwritten. |
+
+Custom XML must keep its Tsung clients local with `host="localhost" use_controller_vm="true"`. Tsung distributed Erlang/SSH client startup is outside this password-based launcher. Add a separate inventory load-generator entry to run from another machine. Use the same selected alias for status, stop and fetch:
+
+```powershell
+& $dev -Action LoadStatus
+& $dev -Action LoadStop
+& $dev -Action LoadFetch
+```
+
+LoadStatus reports the current run and recent output. LoadStop stops only this launcher's Tsung controller/tmux session and preserves files. LoadFetch downloads the finished run's compressed configuration, console output and native Tsung logs to `%LOCALAPPDATA%\Oakestra\Results`. A stopped run is marked interrupted rather than reported as a completed benchmark.
+
+Generated workloads are under `%LOCALAPPDATA%\Oakestra\Workloads`; Linux results are under `/root/.cache/oakestra-debug/tsung`. These files can contain actual target addresses, so they stay outside Git. A generated file inside the checkout is allowed only under ignored `debug-guide/.runtime`. Debugger pauses and request timeouts affect load-test measurements; use Release for ordinary performance measurements.
+
+## 8. Add a cluster or worker
+
+1. Set up that server's ordinary Oakestra role and its correct cluster membership/networking.
+2. Add a unique alias/address/hostname/role entry to the private inventory. No fixed server count exists in the launcher or peer runner.
+3. Run `TrustHost`, then `Provision` for the new alias. Its password is captured in PowerShell.
+4. Open the project normally. The private inventory is propagated to backend peers, and F5 includes the added role automatically.
+
+Inventory changes describe the debug/deployment topology; they do not change NodeEngine's actual cluster association or create service instances. Each server keeps independent Git changes. The core and network helpers each own their own components.
+
+## 9. Recover and understand the files
+
+If a password changed, run the launcher and answer N. If a breakpoint is hollow, check the selected Debug profile, remote host, saved source and whether the handler ran. A stalled editor download should use the project launcher and its laptop-download setting; do not delete caches or reinstall the platform.
+
+After an interrupted debugger, end its adapter/process, then use the owning project's remote terminal:
+
+```bash
+python3 debug-guide/helpers/linux/console.py restore cluster_service_manager
+```
+
+On this project's worker, substitute `NetManager`. Do not use a global Docker cleanup. Backup/reset helpers are maintenance tools, not daily development steps; the launcher never resets application data.
+
+| Directory | Contents |
+|---|---|
+| `Develop.ps1` | The single Windows entry point for setup, editor, checks, provisioning and Tsung. |
+| `helpers/windows` | Credential adapter source and its local UI extension. |
+| `helpers/linux` | Source deployment, debugging, log viewing and load helpers. |
+| `config` | Public component manifests and address-free inventory example. |
+| `templates` | VS Code workspace templates without credentials/real lab addresses. |
+| `images` | Cached development-image definitions. |
+| `reports` | Structured verification records. |
+| `.runtime` | Ignored generated/build/test files. |
+
+The private inventory, SSH keys, passwords and live workload files must never be staged. Existing published Git history is not rewritten by this guide. General documentation: [Remote SSH](https://code.visualstudio.com/docs/remote/ssh), [debugging](https://code.visualstudio.com/docs/debugtest/debugging), [Tsung configuration](https://tsung.readthedocs.io/en/stable/conf-client-server.html), [Tsung command line](https://tsung.readthedocs.io/en/stable/installation.html#running).
+
+## 10. Finish with a first test in this project's real component
+
+Open a cluster's `cluster_service_manager` Debug workspace. Open the remote file:
+
+```text
+cluster-service-manager/service-manager/service_manager.py
+```
+
+Immediately before `MY_PORT = os.environ.get("MY_PORT") or 10200`, add this temporary practice code yourself:
+
+```python
+def debug_demo(value):
+    adjusted = value + 1
+    return adjusted * 2
+
+
+demo_result = debug_demo(4)
+demo_result += 1
+print(f"Debug test: {demo_result}", flush=True)
+```
+
+Save. Set a breakpoint on `demo_result = debug_demo(4)` and choose `OAK: cluster_service_manager (F5 redeploy + attach)`. Press F5. This startup test needs no traffic to hit the breakpoint. Use F11 to enter the function, F10 to advance and Shift+F11 to return. Watch `demo_result`: it becomes **10** after the call and **11** after the increment. Continue and confirm `Debug test: 11` in Debug Console.
+
+Stop Debug. Select the same component's Release profile and run it; check the startup print in its log terminal without breakpoint stops. Finally remove only your practice block, save and redeploy. The guide's installation does not insert this code into the application for you.

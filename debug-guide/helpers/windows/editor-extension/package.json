@@ -1,0 +1,22 @@
+{
+  "name": "saved-passwords",
+  "publisher": "oakestra",
+  "displayName": "Oakestra Saved Lab Passwords",
+  "description": "Read this lab's Windows-protected per-IP credentials for its remote deployment tasks.",
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "main": "./extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "oakestra.savedSshPasswords",
+        "title": "Oakestra: Supply Saved SSH Credentials to Deployment Task"
+      }
+    ]
+  }
+}

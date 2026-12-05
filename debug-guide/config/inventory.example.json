@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "remoteRoot": "/opt/oakestra-dev",
+  "repositories": {
+    "core": {"directory": "oakestra-load-balancing-project", "url": "https://github.com/ECTLab/oakestra-load-balancing-project.git", "branch": "lb_develop"},
+    "net": {"directory": "oakestra-net-load-balancing-project", "url": "https://github.com/ECTLab/oakestra-net-load-balancing-project.git", "branch": "lb_develop"}
+  },
+  "servers": [
+    {"alias": "root", "ip": "ROOT_ADDRESS", "hostname": "ROOT_HOSTNAME", "role": "root"},
+    {"alias": "cluster-1", "ip": "CLUSTER_ADDRESS", "hostname": "CLUSTER_HOSTNAME", "role": "cluster"},
+    {"alias": "worker-1", "ip": "WORKER_ADDRESS", "hostname": "WORKER_HOSTNAME", "role": "worker", "cluster": "cluster-1"},
+    {"alias": "loadgen", "ip": "LOADGEN_ADDRESS", "hostname": "LOADGEN_HOSTNAME", "role": "loadgen"}
+  ]
+}
