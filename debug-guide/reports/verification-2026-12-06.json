@@ -871,8 +871,384 @@
         "no_server_connection_required": true
       }
     ],
-    "remote_successful_connection_check": "Not revalidated: all configured lab hosts timed out before SSH authentication.",
+    "remote_successful_connection_check": "Passed on all eight configured hosts after startup.",
     "real_ssh_timeout_reported_without_stack_dump": true,
-    "remote_mutating_commands_not_automatically_retried": true
+    "remote_mutating_commands_not_automatically_retried": true,
+    "live_launcher_checks": [
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "root-Debug",
+        "passed": true,
+        "live_ssh": true,
+        "expected_workspace": "Debug-root_service_manager.code-workspace"
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "root-Release",
+        "passed": true,
+        "live_ssh": true,
+        "expected_workspace": "Release-root_service_manager.code-workspace"
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "cluster-Debug",
+        "passed": true,
+        "live_ssh": true,
+        "expected_workspace": "Debug-cluster_service_manager.code-workspace"
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "cluster-Release",
+        "passed": true,
+        "live_ssh": true,
+        "expected_workspace": "Release-cluster_service_manager.code-workspace"
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "worker-Debug",
+        "passed": true,
+        "live_ssh": true,
+        "expected_workspace": "Debug-NetManager.code-workspace"
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "worker-Release",
+        "passed": true,
+        "live_ssh": true,
+        "expected_workspace": "Release-NetManager.code-workspace"
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "loadgen-editor",
+        "passed": true,
+        "live_ssh": true,
+        "expected_workspace": "Debug-loadgen.code-workspace"
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "guided-release",
+        "passed": true,
+        "live_ssh": true,
+        "expected_workspace": "Release-root_service_manager.code-workspace"
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "component-typo-recovery",
+        "passed": true,
+        "live_ssh": true,
+        "expected_workspace": "Debug-NetManager.code-workspace"
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "host-typo-recovery",
+        "passed": true,
+        "live_ssh": true,
+        "expected_workspace": "Debug-NetManager.code-workspace"
+      }
+    ],
+    "native_network_class_debug_and_release": [
+      {
+        "host": "oak-root",
+        "role": "root",
+        "class_breakpoint": true,
+        "variables": true,
+        "step_over": true,
+        "debug_exit": 0,
+        "release_exit": 0,
+        "class_tests_do_not_access_real_database": true
+      },
+      {
+        "host": "oak-cluster-a",
+        "role": "cluster",
+        "class_breakpoint": true,
+        "variables": true,
+        "step_over": true,
+        "debug_exit": 0,
+        "release_exit": 0,
+        "class_tests_do_not_access_real_database": true
+      },
+      {
+        "host": "oak-worker-a1",
+        "role": "worker",
+        "class_breakpoint": true,
+        "variables": true,
+        "step_over": true,
+        "debug_exit": 0,
+        "release_exit": 0,
+        "class_tests_do_not_access_real_database": true
+      }
+    ],
+    "cached_editor_checks": [
+      {
+        "alias": "oak-root",
+        "host": "RootOakestra",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      },
+      {
+        "alias": "oak-cluster-a",
+        "host": "ClusterCtrlA",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      },
+      {
+        "alias": "oak-cluster-b",
+        "host": "ClusterCtrlB",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      },
+      {
+        "alias": "oak-worker-a1",
+        "host": "WorkerA1",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      },
+      {
+        "alias": "oak-worker-a2",
+        "host": "WorkerA2",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      },
+      {
+        "alias": "oak-worker-b1",
+        "host": "WorkerB1",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      },
+      {
+        "alias": "oak-worker-b2",
+        "host": "WorkerB2",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      },
+      {
+        "alias": "oak-loadgen",
+        "host": "LoadGen",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      }
+    ],
+    "live_debug_release_workflows": [
+      {
+        "project": "net",
+        "role": "cluster",
+        "component": "cluster_service_manager",
+        "peer_release_preparation": true,
+        "debugger_breakpoints": true,
+        "background_task_ready": true,
+        "post_debug_restored_release": true,
+        "release_console": true,
+        "release_kept_running_after_stop": true
+      },
+      {
+        "project": "net",
+        "role": "worker",
+        "component": "NetManager",
+        "peer_release_preparation": true,
+        "debugger_breakpoints": true,
+        "background_task_ready": true,
+        "post_debug_restored_release": true,
+        "release_console": true,
+        "release_kept_running_after_stop": true
+      }
+    ],
+    "live_tsung_workflow": {
+      "project": "oakestra-net-load-balancing-project",
+      "guided_generation_on_laptop": true,
+      "live_deployment": true,
+      "tmux_run_finished": true,
+      "exit_code": 0,
+      "http_200_requests": 6,
+      "archive_fetched_and_verified": true,
+      "owned_session_stopped": true
+    },
+    "final_lab_health": [
+      {
+        "host": "oak-root",
+        "boot_id_changed": true,
+        "tools_unchanged": true,
+        "source_release_backends": 8,
+        "health": [
+          {
+            "component": "system_manager",
+            "status": 200
+          },
+          {
+            "component": "jwt_generator",
+            "status": 200
+          },
+          {
+            "component": "root_resource_abstractor",
+            "status": 200
+          },
+          {
+            "component": "root_addons_manager",
+            "status": 200
+          },
+          {
+            "component": "marketplace_manager",
+            "status": 200
+          },
+          {
+            "component": "root_scheduler",
+            "status": 404
+          },
+          {
+            "component": "root_service_manager",
+            "status": 404
+          }
+        ],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      },
+      {
+        "host": "oak-cluster-a",
+        "boot_id_changed": true,
+        "tools_unchanged": true,
+        "source_release_backends": 6,
+        "health": [
+          {
+            "component": "cluster_manager",
+            "status": 200
+          },
+          {
+            "component": "cluster_resource_abstractor",
+            "status": 200
+          },
+          {
+            "component": "cluster_addons_manager",
+            "status": 200
+          },
+          {
+            "component": "cluster_scheduler",
+            "status": 404
+          },
+          {
+            "component": "cluster_service_manager",
+            "status": 404
+          }
+        ],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      },
+      {
+        "host": "oak-cluster-b",
+        "boot_id_changed": true,
+        "tools_unchanged": true,
+        "source_release_backends": 6,
+        "health": [
+          {
+            "component": "cluster_manager",
+            "status": 200
+          },
+          {
+            "component": "cluster_resource_abstractor",
+            "status": 200
+          },
+          {
+            "component": "cluster_addons_manager",
+            "status": 200
+          },
+          {
+            "component": "cluster_scheduler",
+            "status": 404
+          },
+          {
+            "component": "cluster_service_manager",
+            "status": 404
+          }
+        ],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      },
+      {
+        "host": "oak-worker-a1",
+        "boot_id_changed": true,
+        "tools_unchanged": true,
+        "source_release_backends": 2,
+        "health": [],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      },
+      {
+        "host": "oak-worker-a2",
+        "boot_id_changed": true,
+        "tools_unchanged": true,
+        "source_release_backends": 2,
+        "health": [],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      },
+      {
+        "host": "oak-worker-b1",
+        "boot_id_changed": true,
+        "tools_unchanged": true,
+        "source_release_backends": 2,
+        "health": [],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      },
+      {
+        "host": "oak-worker-b2",
+        "boot_id_changed": true,
+        "tools_unchanged": true,
+        "source_release_backends": 2,
+        "health": [],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      },
+      {
+        "host": "oak-loadgen",
+        "boot_id_changed": true,
+        "tools_unchanged": true,
+        "source_release_backends": 0,
+        "health": [],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      }
+    ],
+    "all_live_checks_passed": true,
+    "no_application_code_change_required": true,
+    "server_checkouts_fast_forwarded_preserving_existing_edits": true
   }
 }
