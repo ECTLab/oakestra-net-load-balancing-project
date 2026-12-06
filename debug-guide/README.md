@@ -240,3 +240,35 @@ curl http://localhost:18080/debug-demo
 F11 enters `calculate`; use F10 until `adjusted` is 5, then Shift+F11 to return. Watch `result` change from 10 to 11, then Continue to receive `{"result":11}`. Each curl repeats the handler in the same session. Edit/save the example and press Ctrl+Shift+F5 to rebuild and run it from the beginning. Select **OAK: Go demo (Release; no breakpoints)** and use Ctrl+Shift+F5 to switch to a fresh normal run. This localhost-only example runs on the selected Linux host; it does not replace an Oakestra service. Stop it with Shift+F5 when finished. The actual Go daemons remain available in their worker profiles; the core scheduler profiles are Go as well.
 
 Go extension reference: [Debugging Go programs](https://github.com/golang/vscode-go/blob/master/docs/debugging.md).
+
+## 12. Debug an algorithm class and check a reboot
+
+The implemented [class standard](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) explains registration, inputs, selection and the exact call sites. The framework is ready; HALO, additional balancing methods, new telemetry fields and database/schema changes are separate future work.
+
+| Remote host role | Class-test Debug profile | Breakpoint |
+|---|---|---|
+| Root | `OAK: root algorithm class tests (Debug)` | `root-service-manager/service-manager/algorithms/passthrough.py`, `return payload` |
+| Cluster | `OAK: cluster algorithm class tests (Debug)` | `cluster-service-manager/service-manager/algorithms/passthrough.py`, `return payload` |
+| Worker | `OAK: Go algorithm class tests (Debug)` | `node-net-manager/balancing/random.go`, `return rand.IntN(...)` |
+
+Open the host through `Develop.ps1` to regenerate its workspace, choose the corresponding profile and press F5. The Python tests exercise class reuse and the existing HTTP/MQTT response hooks with database/transport calls mocked. The short Go profile runs `TestDefaultSingleReplica`; the only candidate has instance number 4 but its slice index is 0. Inspect the payload/candidates, use F11/F10/Shift+F11, then Continue until the test finishes. Successful tests print `OK` or `PASS` in Debug Console.
+
+Each profile has a matching **`(Release; no breakpoints)`** profile. Choose it and press Ctrl+Shift+F5 to run the same test without breakpoint stops. These class-test profiles do not deploy or stop Oakestra. The real component Debug/Release profiles still prepare the other layers automatically. A breakpoint inside a live class needs a successful route response/new flow through its call site; the class tests provide a repeatable trigger without creating database records.
+
+Before rebooting a host, stop its active real-component debugger with Shift+F5 and wait for the restore task to finish. A paused manager can hold up workers while they register. After reboot, allow the root/cluster services to initialize and workers to reconnect. Check the relevant role from its remote terminal:
+
+```bash
+# On a root or cluster controller:
+docker ps -a --format 'table {{.Names}}\t{{.Status}}'
+
+# On a worker:
+systemctl is-active nodeengine netmanager
+```
+
+Open the project again with the same `Develop.ps1` command and saved password. The launcher reuses cached tools; `Provision` is for a new/unprepared host, not a reboot. Then use the normal Debug or Release profile. F5 redeploys a component, not the Linux machine. If recovery is needed after an interrupted debugger, use the component-specific restore command in section 9; do not reset MongoDB or reinstall the platform.
+
+Source redeployment requires the normal MongoDB, Redis and MQTT dependencies. Their intended long-running containers need an `always` or `unless-stopped` restart policy for host reboots. If an intended base container is stopped or still Created, inspect it and start that existing container without recreating its data/volumes. Stopped `.before-oak-*` containers are intentional backups; leave them stopped.
+
+The old lab unit `oakestra-lab.service` must stay disabled in source development mode. Its `oak-boot` script can replay the stock installer about two minutes after boot, stop databases and conflict with source containers. `Provision` recognizes and disables this specific legacy unit, recording its previous state under `~/.cache/oakestra-debug/legacy-boot/`; other services are left alone. Source containers and worker systemd units provide automatic startup. Do not run the stock installer over this environment.
+
+The load-generator workflow in section 7 also reuses Tsung and tmux after a reboot. Generate a fresh test run and fetch its results rather than assuming an old tmux session survived.

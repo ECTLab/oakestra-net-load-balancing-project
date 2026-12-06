@@ -1,20 +1,20 @@
 {
   "date": "2026-12-06",
   "project": "oakestra-net-load-balancing-project",
-  "source_application_changed": false,
+  "source_application_changed": true,
   "backend_debug_checks": [
     {
       "project": "oakestra-net-load-balancing-project",
       "component": "cluster_service_manager",
       "passed": true,
-      "startup_breakpoint_line": 15,
+      "startup_breakpoint_line": 16,
       "variables_inspected": true,
       "native_stepping": true,
       "step_into": true,
       "step_over": true,
       "step_out": true,
       "application_source_unmodified": true,
-      "http_breakpoint_line": 45,
+      "http_breakpoint_line": 47,
       "http_status": 415,
       "original_restored": true
     },
@@ -22,14 +22,14 @@
       "project": "oakestra-net-load-balancing-project",
       "component": "cluster_service_manager",
       "passed": true,
-      "startup_breakpoint_line": 15,
+      "startup_breakpoint_line": 16,
       "variables_inspected": true,
       "native_stepping": true,
       "step_into": true,
       "step_over": true,
       "step_out": true,
       "application_source_unmodified": true,
-      "http_breakpoint_line": 45,
+      "http_breakpoint_line": 47,
       "http_status": 415,
       "original_restored": true
     },
@@ -37,14 +37,14 @@
       "project": "oakestra-net-load-balancing-project",
       "component": "root_service_manager",
       "passed": true,
-      "startup_breakpoint_line": 21,
+      "startup_breakpoint_line": 22,
       "variables_inspected": true,
       "native_stepping": true,
       "step_into": true,
       "step_over": true,
       "step_out": true,
       "application_source_unmodified": true,
-      "http_breakpoint_line": 85,
+      "http_breakpoint_line": 86,
       "http_status": 415,
       "original_restored": true
     },
@@ -56,9 +56,10 @@
       "step_over": true,
       "step_out": true,
       "application_source_unmodified": true,
-      "breakpoint_line": 42,
+      "breakpoint_line": 48,
       "stack_and_variables": true,
-      "continued": true
+      "continued": true,
+      "passed": true
     },
     {
       "project": "oakestra-net-load-balancing-project",
@@ -68,9 +69,10 @@
       "step_over": true,
       "step_out": true,
       "application_source_unmodified": true,
-      "breakpoint_line": 42,
+      "breakpoint_line": 48,
       "stack_and_variables": true,
-      "continued": true
+      "continued": true,
+      "passed": true
     },
     {
       "project": "oakestra-net-load-balancing-project",
@@ -80,9 +82,10 @@
       "step_over": true,
       "step_out": true,
       "application_source_unmodified": true,
-      "breakpoint_line": 42,
+      "breakpoint_line": 48,
       "stack_and_variables": true,
-      "continued": true
+      "continued": true,
+      "passed": true
     },
     {
       "project": "oakestra-net-load-balancing-project",
@@ -92,9 +95,10 @@
       "step_over": true,
       "step_out": true,
       "application_source_unmodified": true,
-      "breakpoint_line": 42,
+      "breakpoint_line": 48,
       "stack_and_variables": true,
-      "continued": true
+      "continued": true,
+      "passed": true
     }
   ],
   "live_log_checks": [
@@ -327,5 +331,347 @@
     "all_28_real_backends_restored_to_release": true,
     "application_source_unchanged_on_all_hosts": true,
     "temporary_verification_extension_removed": true
+  },
+  "reboot_and_algorithm_class_standard": {
+    "date": "2026-12-06",
+    "reboot_rounds": 2,
+    "all_eight_servers_reconnected": true,
+    "final_automatic_source_release_backends": 28,
+    "final_dependencies_running_with_automatic_restart": true,
+    "cluster_b_mongo_restart_policy_corrected": true,
+    "database_containers_not_recreated_by_this_task": true,
+    "database_schema_and_model_files_unchanged": true,
+    "existing_go_struct_declarations_checked_unchanged": 5,
+    "class_framework_only_no_halo_implementation": true,
+    "framework_contract_unit_checks": [
+      {
+        "test": "root routing class registration and response hook",
+        "passed": true
+      },
+      {
+        "test": "cluster routing class registration and response hook",
+        "passed": true
+      },
+      {
+        "test": "test -p 2 -race ./balancing ./proxy ./resolver ./TableEntryCache",
+        "passed": true
+      },
+      {
+        "test": "vet ./balancing ./proxy ./resolver",
+        "passed": true
+      }
+    ],
+    "class_debug_and_release_after_final_reboot": [
+      {
+        "host": "oak-root",
+        "role": "root",
+        "class_breakpoint": true,
+        "variables": true,
+        "step_over": true,
+        "debug_exit": 0,
+        "release_exit": 0,
+        "class_tests_do_not_access_real_database": true
+      },
+      {
+        "host": "oak-cluster-a",
+        "role": "cluster",
+        "class_breakpoint": true,
+        "variables": true,
+        "step_over": true,
+        "debug_exit": 0,
+        "release_exit": 0,
+        "class_tests_do_not_access_real_database": true
+      },
+      {
+        "host": "oak-worker-a1",
+        "role": "worker",
+        "class_breakpoint": true,
+        "variables": true,
+        "step_over": true,
+        "debug_exit": 0,
+        "release_exit": 0,
+        "class_tests_do_not_access_real_database": true
+      }
+    ],
+    "cached_editor_checks_after_final_reboot": [
+      {
+        "alias": "oak-root",
+        "host": "RootOakestra",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      },
+      {
+        "alias": "oak-cluster-a",
+        "host": "ClusterCtrlA",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      },
+      {
+        "alias": "oak-cluster-b",
+        "host": "ClusterCtrlB",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      },
+      {
+        "alias": "oak-worker-a1",
+        "host": "WorkerA1",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      },
+      {
+        "alias": "oak-worker-a2",
+        "host": "WorkerA2",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      },
+      {
+        "alias": "oak-worker-b1",
+        "host": "WorkerB1",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      },
+      {
+        "alias": "oak-worker-b2",
+        "host": "WorkerB2",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      },
+      {
+        "alias": "oak-loadgen",
+        "host": "LoadGen",
+        "editor_version": "1.148.0",
+        "matching_commit": true,
+        "cached_extensions": true,
+        "terminal_pty": true,
+        "local_http_server": true,
+        "no_installation": true,
+        "temporary_listener_stopped": true
+      }
+    ],
+    "full_deployment_debug_release_workflows": [
+      {
+        "project": "core",
+        "role": "root",
+        "component": "system_manager",
+        "peer_release_preparation": true,
+        "debugger_breakpoints": true,
+        "background_task_ready": true,
+        "post_debug_restored_release": true,
+        "release_console": true,
+        "release_kept_running_after_stop": true
+      },
+      {
+        "project": "core",
+        "role": "root",
+        "component": "root_scheduler",
+        "peer_release_preparation": true,
+        "debugger_breakpoints": true,
+        "background_task_ready": true,
+        "post_debug_restored_release": true,
+        "release_console": true,
+        "release_kept_running_after_stop": true
+      },
+      {
+        "project": "net",
+        "role": "cluster",
+        "component": "cluster_service_manager",
+        "peer_release_preparation": true,
+        "debugger_breakpoints": true,
+        "background_task_ready": true,
+        "post_debug_restored_release": true,
+        "release_console": true,
+        "release_kept_running_after_stop": true
+      },
+      {
+        "project": "net",
+        "role": "worker",
+        "component": "NetManager",
+        "peer_release_preparation": true,
+        "debugger_breakpoints": true,
+        "background_task_ready": true,
+        "post_debug_restored_release": true,
+        "release_console": true,
+        "release_kept_running_after_stop": true
+      }
+    ],
+    "worker_cli_and_go_test_debug_checks": [
+      {
+        "project": "oakestra-load-balancing-project",
+        "breakpoint_verified": true,
+        "stack_and_scopes": true,
+        "step_over": true,
+        "application_source_unmodified": true,
+        "target": "NodeEngine CLI status",
+        "exit_code": 0,
+        "worker_daemons_not_restarted": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "breakpoint_verified": true,
+        "stack_and_scopes": true,
+        "step_over": true,
+        "application_source_unmodified": true,
+        "target": "NetManager CLI status",
+        "exit_code": 0,
+        "worker_daemons_not_restarted": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "breakpoint_verified": true,
+        "stack_and_scopes": true,
+        "step_over": true,
+        "application_source_unmodified": true,
+        "target": "Go proxy tests",
+        "exit_code": 0,
+        "worker_daemons_not_restarted": true
+      },
+      {
+        "project": "oakestra-load-balancing-project",
+        "breakpoint_verified": true,
+        "stack_and_scopes": true,
+        "step_over": true,
+        "application_source_unmodified": true,
+        "target": "NodeEngine CLI status",
+        "exit_code": 0,
+        "worker_daemons_not_restarted": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "breakpoint_verified": true,
+        "stack_and_scopes": true,
+        "step_over": true,
+        "application_source_unmodified": true,
+        "target": "NetManager CLI status",
+        "exit_code": 0,
+        "worker_daemons_not_restarted": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "breakpoint_verified": true,
+        "stack_and_scopes": true,
+        "step_over": true,
+        "application_source_unmodified": true,
+        "target": "Go proxy tests",
+        "exit_code": 0,
+        "worker_daemons_not_restarted": true
+      },
+      {
+        "project": "oakestra-load-balancing-project",
+        "breakpoint_verified": true,
+        "stack_and_scopes": true,
+        "step_over": true,
+        "application_source_unmodified": true,
+        "target": "NodeEngine CLI status",
+        "exit_code": 0,
+        "worker_daemons_not_restarted": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "breakpoint_verified": true,
+        "stack_and_scopes": true,
+        "step_over": true,
+        "application_source_unmodified": true,
+        "target": "NetManager CLI status",
+        "exit_code": 0,
+        "worker_daemons_not_restarted": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "breakpoint_verified": true,
+        "stack_and_scopes": true,
+        "step_over": true,
+        "application_source_unmodified": true,
+        "target": "Go proxy tests",
+        "exit_code": 0,
+        "worker_daemons_not_restarted": true
+      },
+      {
+        "project": "oakestra-load-balancing-project",
+        "breakpoint_verified": true,
+        "stack_and_scopes": true,
+        "step_over": true,
+        "application_source_unmodified": true,
+        "target": "NodeEngine CLI status",
+        "exit_code": 0,
+        "worker_daemons_not_restarted": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "breakpoint_verified": true,
+        "stack_and_scopes": true,
+        "step_over": true,
+        "application_source_unmodified": true,
+        "target": "NetManager CLI status",
+        "exit_code": 0,
+        "worker_daemons_not_restarted": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "breakpoint_verified": true,
+        "stack_and_scopes": true,
+        "step_over": true,
+        "application_source_unmodified": true,
+        "target": "Go proxy tests",
+        "exit_code": 0,
+        "worker_daemons_not_restarted": true
+      }
+    ],
+    "load_generator_smoke": {
+      "finished": true,
+      "exit_code": 0,
+      "interrupted": false,
+      "laptop_generation": true,
+      "deployment": true,
+      "tmux": true,
+      "fetch": true,
+      "archive_verified": true,
+      "http_200_requests": 6
+    },
+    "no_new_tool_installation_required": true,
+    "english_and_persian_debug_manuals_updated": true,
+    "legacy_boot_replay_fix": {
+      "detected_unit": "oakestra-lab.service",
+      "conflicting_stock_compose_replay_disabled": true,
+      "existing_data_volumes_preserved_without_database_reset": true,
+      "guarded_provisioning_cases_passed_per_project": 4,
+      "additional_root_and_two_cluster_reboots_verified": true,
+      "checked_beyond_180_seconds_after_boot": true,
+      "legacy_unit_still_disabled_and_inactive": true
+    }
   }
 }

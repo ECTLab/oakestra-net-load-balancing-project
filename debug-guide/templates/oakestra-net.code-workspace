@@ -202,6 +202,152 @@
         "outputMode": "remote",
         "console": "internalConsole",
         "debugAdapter": "dlv-dap"
+      },
+      {
+        "name": "OAK: root algorithm class tests (Debug)",
+        "type": "debugpy",
+        "request": "launch",
+        "python": "${workspaceFolder}/debug-guide/.runtime/editor-venv/bin/python",
+        "module": "unittest",
+        "args": [
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_algorithm_framework.py",
+          "-v"
+        ],
+        "cwd": "${workspaceFolder}/root-service-manager/service-manager",
+        "justMyCode": true,
+        "console": "internalConsole",
+        "redirectOutput": true,
+        "noDebug": false,
+        "env": {
+          "PYTHONDONTWRITEBYTECODE": "1"
+        },
+        "rules": [
+          {
+            "path": "${workspaceFolder}/root-service-manager/service-manager/**",
+            "include": true
+          }
+        ]
+      },
+      {
+        "name": "OAK: root algorithm class tests (Release; no breakpoints)",
+        "type": "debugpy",
+        "request": "launch",
+        "python": "${workspaceFolder}/debug-guide/.runtime/editor-venv/bin/python",
+        "module": "unittest",
+        "args": [
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_algorithm_framework.py",
+          "-v"
+        ],
+        "cwd": "${workspaceFolder}/root-service-manager/service-manager",
+        "justMyCode": true,
+        "console": "internalConsole",
+        "redirectOutput": true,
+        "noDebug": true,
+        "env": {
+          "PYTHONDONTWRITEBYTECODE": "1"
+        },
+        "rules": [
+          {
+            "path": "${workspaceFolder}/root-service-manager/service-manager/**",
+            "include": true
+          }
+        ]
+      },
+      {
+        "name": "OAK: cluster algorithm class tests (Debug)",
+        "type": "debugpy",
+        "request": "launch",
+        "python": "${workspaceFolder}/debug-guide/.runtime/editor-venv/bin/python",
+        "module": "unittest",
+        "args": [
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_algorithm_framework.py",
+          "-v"
+        ],
+        "cwd": "${workspaceFolder}/cluster-service-manager/service-manager",
+        "justMyCode": true,
+        "console": "internalConsole",
+        "redirectOutput": true,
+        "noDebug": false,
+        "env": {
+          "PYTHONDONTWRITEBYTECODE": "1"
+        },
+        "rules": [
+          {
+            "path": "${workspaceFolder}/cluster-service-manager/service-manager/**",
+            "include": true
+          }
+        ]
+      },
+      {
+        "name": "OAK: cluster algorithm class tests (Release; no breakpoints)",
+        "type": "debugpy",
+        "request": "launch",
+        "python": "${workspaceFolder}/debug-guide/.runtime/editor-venv/bin/python",
+        "module": "unittest",
+        "args": [
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_algorithm_framework.py",
+          "-v"
+        ],
+        "cwd": "${workspaceFolder}/cluster-service-manager/service-manager",
+        "justMyCode": true,
+        "console": "internalConsole",
+        "redirectOutput": true,
+        "noDebug": true,
+        "env": {
+          "PYTHONDONTWRITEBYTECODE": "1"
+        },
+        "rules": [
+          {
+            "path": "${workspaceFolder}/cluster-service-manager/service-manager/**",
+            "include": true
+          }
+        ]
+      },
+      {
+        "name": "OAK: Go algorithm class tests (Debug)",
+        "type": "go",
+        "request": "launch",
+        "mode": "test",
+        "program": "${workspaceFolder}/node-net-manager/balancing",
+        "cwd": "${workspaceFolder}/node-net-manager",
+        "noDebug": false,
+        "outputMode": "remote",
+        "console": "internalConsole",
+        "args": [
+          "-test.run=^TestDefaultSingleReplica$",
+          "-test.v"
+        ]
+      },
+      {
+        "name": "OAK: Go algorithm class tests (Release; no breakpoints)",
+        "type": "go",
+        "request": "launch",
+        "mode": "test",
+        "program": "${workspaceFolder}/node-net-manager/balancing",
+        "cwd": "${workspaceFolder}/node-net-manager",
+        "noDebug": true,
+        "outputMode": "remote",
+        "console": "internalConsole",
+        "args": [
+          "-test.run=^TestDefaultSingleReplica$",
+          "-test.v"
+        ]
       }
     ],
     "inputs": [
