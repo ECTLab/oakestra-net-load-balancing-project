@@ -1,7 +1,7 @@
 import os
 import socket
 from datetime import timedelta
-from dataclasses import asdict
+from threading import Thread
 
 from algorithms import default as balancing
 from algorithms.types import ClusterSummary
@@ -230,12 +230,10 @@ def balancing_report():
         report = ClusterSummary(**summary)
     except TypeError:
         return "Invalid summary fields", 400
-    try:
-        result = balancing.on_cluster_report(str(cluster["cluster_id"]), report)
-        return asdict(result), 200
-    except Exception:
-        logger.exception("Balancing calculation failed; existing routes remain active")
-        return "Balancing calculation failed", 500
+    Thread(
+        target=balancing.on_cluster_report, args=(cluster, report), daemon=True
+    ).start()
+    return {}, 202
 
 
 # .............. Table query Endpoints .................#

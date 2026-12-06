@@ -14,5 +14,7 @@ class ClusterUpdate:
 
 class Algorithm(Protocol):
     def on_cluster_report(
-        self, cluster_id: str, report: ClusterSummary
-    ) -> ClusterUpdate: ...
+        self, cluster: dict, report: ClusterSummary
+    ) -> None: ...
+
+    def send_to_cluster(self, cluster: dict, update: ClusterUpdate) -> None: ...

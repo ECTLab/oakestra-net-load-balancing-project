@@ -10,6 +10,19 @@ NOTIFY_INTEREST_ENDPOINT = "/api/net/job/update"
 logger = logging.getLogger("root_service_manager")
 
 
+def notify_balancing_update(cluster_addr, cluster_port, update):
+    try:
+        status = request_with_retry(
+            url="http://" + sanitize(cluster_addr, request=True) + ":"
+            + str(cluster_port) + "/api/net/balancing/update",
+            json=update,
+        )
+        if status != 202:
+            logger.warning("Cluster rejected balancing update: HTTP %s", status)
+    except requests.exceptions.RequestException:
+        logger.warning("Cluster balancing update unavailable; keeping current routing")
+
+
 def notify_undeployment(cluster_addr, cluster_port, job_name, instancenum):
     logging.debug("Notifying undeployment of " + job_name + " to a cluster")
     return _notify_interest_update(

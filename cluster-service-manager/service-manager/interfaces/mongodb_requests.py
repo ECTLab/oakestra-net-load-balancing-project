@@ -47,6 +47,10 @@ def mongo_find_node_by_id_and_update_subnetwork(node_id, addr, addr_v6):
     return 1
 
 
+def mongo_get_node_ids():
+    return [str(node["_id"]) for node in mongo_nodes.db.nodes.find({}, {"_id": 1})]
+
+
 # ........... Job Operations ............#
 #########################################
 

@@ -20,8 +20,8 @@ func NewSelector(algorithm Algorithm) *Selector {
 	return &Selector{algorithm: algorithm}
 }
 
-// Random is the only implementation in this revision.
-var Default = NewSelector(&Random{})
+// The worker class embeds the existing Random destination choice.
+var Default = NewSelector(Control)
 
 func (s *Selector) Select(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) (int, bool) {
 	if s == nil || s.algorithm == nil || len(candidates) == 0 {

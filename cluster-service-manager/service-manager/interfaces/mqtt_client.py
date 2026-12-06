@@ -1,11 +1,9 @@
 import re
 import traceback
 from dataclasses import asdict
-from threading import Thread
 
 from algorithms import default as balancing
-from algorithms.types import WorkerReport, RootUpdate
-from interfaces.root_service_manager_requests import root_balancing_report
+from algorithms.types import WorkerReport
 from interfaces.mongodb_requests import mongo_find_node_by_id_and_update_subnetwork
 from network.deployment import *
 from network.tablequery import resolution, interests
@@ -215,33 +213,16 @@ def mqtt_publish_tablequery_result(client_id, result):
     mqtt.publish(topic, json.dumps(result), qos=1)
 
 
-def _publish_balancing_update(client_id, update):
+def mqtt_publish_balancing_update(client_id, update):
     topic = "nodes/" + client_id + "/net/balancing/update"
     mqtt.publish(topic, json.dumps(asdict(update)), qos=1)
 
 
 def _balancing_report_handler(client_id, payload):
     try:
-        update, summary = balancing.on_worker_report(client_id, WorkerReport(**payload))
-        # The local result does not wait for the root's response.
-        _publish_balancing_update(client_id, update)
-        Thread(
-            target=_forward_balancing_summary,
-            args=(client_id, summary),
-            daemon=True,
-        ).start()
+        balancing.on_worker_report(client_id, WorkerReport(**payload))
     except Exception:
         logger.exception("Balancing report failed; existing routes remain active")
-
-
-def _forward_balancing_summary(client_id, summary):
-    try:
-        result = root_balancing_report(asdict(summary))
-        if result is not None:
-            update = balancing.on_root_update(RootUpdate(**result))
-            _publish_balancing_update(client_id, update)
-    except Exception:
-        logger.exception("Balancing root update failed; existing routes remain active")
 
 
 def mqtt_publish_subnetwork_result(client_id, result):

@@ -9,10 +9,10 @@ import (
 )
 
 // PublishBalancingReport uses the existing worker MQTT client and node prefix.
-// For now it is called once after each successful connection. A measurement
-// window producer can call it later; no sampling timer is introduced here.
-func (netmqtt *NetMqttClient) PublishBalancingReport() {
-	payload, err := json.Marshal(balancing.Control.Report())
+// The worker class calls this adapter asynchronously; no sampling timer is
+// introduced here.
+func (netmqtt *NetMqttClient) PublishBalancingReport(report balancing.Report) {
+	payload, err := json.Marshal(report)
 	if err != nil {
 		logger.ErrorLogger().Printf("Balancing report: %v", err)
 		return

@@ -1,6 +1,7 @@
 import os
 import socket
 import logging
+from threading import Thread
 from flask import Flask, request
 from flask_socketio import SocketIO
 
@@ -9,6 +10,8 @@ from net_logging import configure_logging
 from interfaces.mongodb_requests import mongo_init
 from operations.instances_management import instance_updates
 from operations.service_management import create_service, remove_service
+from algorithms import default as balancing
+from algorithms.types import RootUpdate
 
 MY_PORT = os.environ.get("MY_PORT") or 10200
 
@@ -26,6 +29,19 @@ mongo_init(app)
 mqtt_init(app)
 
 logger = logging.getLogger("cluster_service_manager")
+
+
+@app.route("/api/net/balancing/update", methods=["POST"])
+def balancing_update():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return "Invalid update", 400
+    try:
+        update = RootUpdate(**data)
+    except TypeError:
+        return "Invalid update fields", 400
+    Thread(target=balancing.on_root_update, args=(update,), daemon=True).start()
+    return {}, 202
 
 
 # ............. Deployment Endpoints ............#

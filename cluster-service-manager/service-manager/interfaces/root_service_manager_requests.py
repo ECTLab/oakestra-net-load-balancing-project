@@ -34,13 +34,9 @@ def root_balancing_report(summary):
             timeout=(2, 2),
         )
         response.raise_for_status()
-        result = response.json()
-        if not isinstance(result, dict):
-            raise ValueError("expected a JSON object")
-        return result
-    except (requests.exceptions.RequestException, ValueError):
+        # This is a receipt only. The root delivers its result as a new event.
+    except requests.exceptions.RequestException:
         logger.warning("Root balancing report unavailable; keeping local routing")
-        return None
 
 
 def root_service_manager_get_subnet():
