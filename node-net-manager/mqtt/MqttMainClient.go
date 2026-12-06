@@ -1,7 +1,6 @@
 package mqtt
 
 import (
-	"NetManager/balancing"
 	"NetManager/logger"
 	"crypto/tls"
 	"errors"
@@ -82,8 +81,6 @@ func InitNetMqttClient(clientid string, brokerurl string, brokerport string, mqt
 				return
 			}
 			log.Printf("Subscribed to topics \n")
-			balancing.Control.SendToCluster(netMqttClient.PublishBalancingReport)
-
 		}
 
 		var connectLostHandler mqtt.ConnectionLostHandler = func(client mqtt.Client, err error) {

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"NetManager/balancing"
 	"NetManager/env"
 	"NetManager/handlers"
 	"NetManager/logger"
@@ -191,6 +192,10 @@ func register(writer http.ResponseWriter, request *http.Request) {
 	Proxy.Listen()
 
 	handlers.SetEnvironmentForAllManagers(Env)
+
+	// Subnetwork assignment has registered this worker in the cluster's existing
+	// node registry, so root-derived updates can now include it as a recipient.
+	balancing.Control.SendToCluster(mqtt.GetNetMqttClient().PublishBalancingReport)
 
 	logger.InfoLogger().Printf("NetManager is now running 🟢")
 	writer.WriteHeader(http.StatusOK)
