@@ -3,6 +3,7 @@ import traceback
 from interfaces.mongodb_requests import mongo_find_node_by_id_and_update_subnetwork
 from network.deployment import *
 from network.tablequery import resolution, interests
+from algorithms import run as run_algorithm
 import paho.mqtt.client as paho_mqtt
 import logging
 
@@ -167,7 +168,7 @@ def _tablequery_handler(client_id, payload):
         "query_key": query_key,
     }
     logger.debug("Tablequery Result: ", result)
-    mqtt_publish_tablequery_result(client_id, result)
+    mqtt_publish_tablequery_result(client_id, run_algorithm(result))
 
 
 def _subnet_handler(client_id, payload):

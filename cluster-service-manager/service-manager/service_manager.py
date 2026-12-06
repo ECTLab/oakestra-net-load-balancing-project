@@ -9,6 +9,7 @@ from net_logging import configure_logging
 from interfaces.mongodb_requests import mongo_init
 from operations.instances_management import instance_updates
 from operations.service_management import create_service, remove_service
+from algorithms import initialize as initialize_algorithm
 
 MY_PORT = os.environ.get("MY_PORT") or 10200
 
@@ -23,6 +24,7 @@ socketio = SocketIO(
 )
 app.config["LOGGING_FILTERS"] = ["flask.logging.threaded"]
 mongo_init(app)
+initialize_algorithm(app, "OAK_CLUSTER_ALGORITHM")
 mqtt_init(app)
 
 logger = logging.getLogger("cluster_service_manager")
