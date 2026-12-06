@@ -1250,5 +1250,102 @@
     "all_live_checks_passed": true,
     "no_application_code_change_required": true,
     "server_checkouts_fast_forwarded_preserving_existing_edits": true
+  },
+  "current_minimal_random_revision": {
+    "date": "2026-12-06",
+    "historical_verification_entries_above_include_now_removed_fixtures": true,
+    "production_scope_relative_to_pre_refactor_baseline": [
+      "node-net-manager/balancing/algorithm.go",
+      "node-net-manager/balancing/random.go",
+      "node-net-manager/proxy/Datapath.go"
+    ],
+    "netmanager_baseline": "6be0d69",
+    "only_algorithm": "Random",
+    "registry_removed": true,
+    "root_and_cluster_algorithm_hooks_removed": true,
+    "startup_and_resolver_restored_to_baseline": true,
+    "synthetic_algorithm_source_tests_removed": 4,
+    "practice_programs_and_test_launch_profiles_removed": true,
+    "verification": [
+      {
+        "host": "oak-root",
+        "workspaces_verified": 16,
+        "synthetic_profiles_absent": true,
+        "practice_modules_removed_from_go_work": true,
+        "production_builds": [
+          "scheduler"
+        ],
+        "no_generated_algorithm_input": true,
+        "runtime_scope_only_two_added_files_and_one_modified_callsite": true
+      },
+      {
+        "host": "oak-cluster-a",
+        "workspaces_verified": 12,
+        "synthetic_profiles_absent": true,
+        "practice_modules_removed_from_go_work": true,
+        "production_builds": [],
+        "no_generated_algorithm_input": true,
+        "runtime_scope_only_two_added_files_and_one_modified_callsite": true
+      },
+      {
+        "host": "oak-cluster-b",
+        "workspaces_verified": 12,
+        "synthetic_profiles_absent": true,
+        "practice_modules_removed_from_go_work": true,
+        "production_builds": [],
+        "no_generated_algorithm_input": true,
+        "runtime_scope_only_two_added_files_and_one_modified_callsite": true
+      },
+      {
+        "host": "oak-worker-a1",
+        "workspaces_verified": 4,
+        "synthetic_profiles_absent": true,
+        "practice_modules_removed_from_go_work": true,
+        "production_builds": [
+          "NetManager",
+          "NodeEngine"
+        ],
+        "no_generated_algorithm_input": true,
+        "runtime_scope_only_two_added_files_and_one_modified_callsite": true
+      },
+      {
+        "host": "oak-worker-a2",
+        "workspaces_verified": 4,
+        "synthetic_profiles_absent": true,
+        "practice_modules_removed_from_go_work": true,
+        "production_builds": [],
+        "no_generated_algorithm_input": true,
+        "runtime_scope_only_two_added_files_and_one_modified_callsite": true
+      },
+      {
+        "host": "oak-worker-b1",
+        "workspaces_verified": 4,
+        "synthetic_profiles_absent": true,
+        "practice_modules_removed_from_go_work": true,
+        "production_builds": [],
+        "no_generated_algorithm_input": true,
+        "runtime_scope_only_two_added_files_and_one_modified_callsite": true
+      },
+      {
+        "host": "oak-worker-b2",
+        "workspaces_verified": 4,
+        "synthetic_profiles_absent": true,
+        "practice_modules_removed_from_go_work": true,
+        "production_builds": [],
+        "no_generated_algorithm_input": true,
+        "runtime_scope_only_two_added_files_and_one_modified_callsite": true
+      },
+      {
+        "host": "oak-loadgen",
+        "workspaces_verified": 2,
+        "synthetic_profiles_absent": true,
+        "practice_modules_removed_from_go_work": true,
+        "production_builds": [],
+        "no_generated_algorithm_input": true,
+        "runtime_scope_only_two_added_files_and_one_modified_callsite": true
+      }
+    ],
+    "new_synthetic_algorithm_input_generated": false,
+    "production_build_and_release_deployment_passed": true
   }
 }
