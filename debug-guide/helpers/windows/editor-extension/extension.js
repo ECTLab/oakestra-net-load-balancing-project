@@ -4,7 +4,60 @@ const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
+let rerunning = false;
+
+function completion(event, matches, description) {
+  let subscription, timer;
+  const promise = new Promise((resolve, reject) => {
+    subscription = event(value => {
+      if (matches(value)) { clearTimeout(timer); subscription.dispose(); resolve(value); }
+    });
+    timer = setTimeout(() => { subscription.dispose(); reject(new Error(description + ' did not finish.')); }, 180000);
+  });
+  return { promise, dispose() { clearTimeout(timer); subscription.dispose(); } };
+}
+
+async function rerunSelected(options) {
+  if (rerunning) return;
+  if (!vscode.workspace.getConfiguration('oakestra').get('developmentWorkspace', false)) {
+    throw new Error('Open the project with Develop.ps1 first.');
+  }
+  rerunning = true;
+  try {
+    if (!await vscode.workspace.saveAll(false)) throw new Error('Save the changed files before running again.');
+    let session = vscode.debug.activeDebugSession;
+    while (session && session.parentSession) session = session.parentSession;
+    if (session) {
+      if (!session.name.startsWith('OAK:')) throw new Error('Stop the current non-Oakestra debugger first.');
+      const ended = completion(vscode.debug.onDidTerminateDebugSession, s => s.id === session.id, 'Previous debug session');
+      const label = session.configuration.postDebugTask;
+      const cleanup = label ? completion(vscode.tasks.onDidEndTaskProcess, e => e.execution.task.name === label, 'Previous run cleanup') : null;
+      try {
+        await vscode.debug.stopDebugging(session);
+        await ended.promise;
+        if (cleanup && (await cleanup.promise).exitCode !== 0) {
+          throw new Error('The previous run cleanup failed. Check its task terminal before running again.');
+        }
+      } finally { ended.dispose(); if (cleanup) cleanup.dispose(); }
+    }
+    // After the old session AND its postDebugTask finish, a fresh start runs
+    // preLaunchTask again. A plain DAP restart can skip that deployment task.
+    if (options && options.configurationName) {
+      const configurations = vscode.workspace.getConfiguration('launch').get('configurations', []);
+      const selected = configurations.find(c => c.name === options.configurationName && c.name.startsWith('OAK:'));
+      if (!selected) {
+        throw new Error('Choose an OAK profile from this workspace.');
+      }
+      return await vscode.debug.startDebugging(undefined, selected);
+    }
+    return await vscode.commands.executeCommand('workbench.action.debug.start');
+  } finally { rerunning = false; }
+}
+
 function activate(context) {
+  context.subscriptions.push(vscode.commands.registerCommand('oakestra.rerunSelected', options =>
+    vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'OAK: rebuild and run selected profile' }, () => rerunSelected(options))
+      .catch(error => { vscode.window.showErrorMessage('OAK rerun failed: ' + error.message); throw error; })));
   context.subscriptions.push(vscode.commands.registerCommand('oakestra.savedSshPasswords', () => new Promise((resolve, reject) => {
     const auth = path.join(process.env.LOCALAPPDATA || '', 'Oakestra', 'VSCode', 'Auth');
     let helper;

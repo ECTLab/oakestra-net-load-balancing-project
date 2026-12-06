@@ -259,5 +259,73 @@
   },
   "cached_daily_prepare_does_not_install_tools": true,
   "ssh_host_key_verification_fallback_tested": true,
-  "redundant_command_activation_event_removed": true
+  "redundant_command_activation_event_removed": true,
+  "repeat_run_update": {
+    "control_version": "1.1.0",
+    "command": "OAK: Rebuild and Run Again",
+    "keybinding": "Ctrl+Shift+F5",
+    "workspace_scope_only": true,
+    "shared_ui_command_verified_in": "oakestra-net-load-balancing-project",
+    "both_projects_templates_validated_on_all_roles": true,
+    "generated_workspaces_checked_across_both_projects": 58,
+    "go_demo_debug_and_release_builds_verified_in_both_projects": true,
+    "go_ui_checks": [
+      {
+        "case": "Go breakpoint, F11, F10, ShiftF11, values 5/10/11, print, repeated request",
+        "passed": true
+      },
+      {
+        "case": "fresh Go OAK: Go demo (Debug)",
+        "passed": true
+      },
+      {
+        "case": "fresh Go OAK: Go demo (Release; no breakpoints)",
+        "passed": true
+      },
+      {
+        "case": "fresh Go OAK: Go demo (Release; no breakpoints)",
+        "passed": true
+      },
+      {
+        "case": "fresh Go OAK: Go demo (Debug)",
+        "passed": true
+      }
+    ],
+    "python_ui_checks": [
+      {
+        "case": "fresh Python Debug",
+        "passed": true
+      },
+      {
+        "case": "fresh Python Debug",
+        "passed": true
+      },
+      {
+        "case": "fresh Python Release",
+        "passed": true
+      },
+      {
+        "case": "fresh Python Release",
+        "passed": true
+      },
+      {
+        "case": "fresh Python Debug",
+        "passed": true
+      }
+    ],
+    "go_stdout_in_debug_console": true,
+    "python_build_and_cleanup_task_exit_codes": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "all_28_real_backends_restored_to_release": true,
+    "application_source_unchanged_on_all_hosts": true,
+    "temporary_verification_extension_removed": true
+  }
 }

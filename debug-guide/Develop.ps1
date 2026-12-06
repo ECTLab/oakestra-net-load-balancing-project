@@ -127,7 +127,7 @@ function Initialize-OakPasswordStore([string]$Guide, $Inventory) {
 }
 
 function Install-OakCredentialExtension([string]$Guide, [string]$AuthPath, [string]$CodePath, [string]$UserDataPath, [string]$ExtensionsPath) {
-    $installed = Join-Path $ExtensionsPath 'oakestra.saved-passwords-1.0.0'
+    $installed = Join-Path $ExtensionsPath 'oakestra.saved-passwords-1.1.0'
     $extensionSource = Join-Path $Guide 'helpers\windows\editor-extension'
     $same = $true
     foreach ($name in @('extension.js')) {
@@ -152,7 +152,7 @@ function Install-OakCredentialExtension([string]$Guide, [string]$AuthPath, [stri
     try {
         $files = @{
             '[Content_Types].xml' = '<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="json" ContentType="application/json"/><Default Extension="js" ContentType="application/javascript"/><Default Extension="vsixmanifest" ContentType="text/xml"/></Types>'
-            'extension.vsixmanifest' = '<?xml version="1.0" encoding="utf-8"?><PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Language="en-US" Id="saved-passwords" Publisher="oakestra" Version="1.0.0"/><DisplayName>Oakestra Saved Lab Passwords</DisplayName><Description xml:space="preserve">Windows-protected per-IP lab credentials.</Description><Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.85.0"/><Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="ui"/></Properties></Metadata><Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/><Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets></PackageManifest>'
+            'extension.vsixmanifest' = '<?xml version="1.0" encoding="utf-8"?><PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Language="en-US" Id="saved-passwords" Publisher="oakestra" Version="1.1.0"/><DisplayName>Oakestra Development Controls</DisplayName><Description xml:space="preserve">Windows-protected per-IP lab credentials.</Description><Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.85.0"/><Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="ui"/></Properties></Metadata><Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/><Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets></PackageManifest>'
             'extension/package.json' = [IO.File]::ReadAllText((Join-Path $source 'package.json'))
             'extension/extension.js' = [IO.File]::ReadAllText((Join-Path $source 'extension.js'))
         }
@@ -391,12 +391,15 @@ $setup = $null
 if (-not $ForceSetup -and (Test-Path -LiteralPath $statePath)) {
     $candidate = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
     if ($candidate.Version -eq 3 -and $candidate.SetupHash -eq (Get-FileHash -LiteralPath $PSCommandPath).Hash -and $candidate.InventoryHash -eq (Get-FileHash -LiteralPath $InventoryPath).Hash -and $candidate.KnownKeysHash -eq (Get-FileHash -LiteralPath (Join-Path (Split-Path $InventoryPath -Parent) 'known_hosts')).Hash) {
-        $required = @($candidate.CodePath,$candidate.SshConfig,(Join-Path $candidate.UserDataPath 'User\settings.json'),(Join-Path $candidate.ExtensionsPath 'oakestra.saved-passwords-1.0.0\package.json'))
+        $required = @($candidate.CodePath,$candidate.SshConfig,(Join-Path $candidate.UserDataPath 'User\settings.json'),(Join-Path $candidate.ExtensionsPath 'oakestra.saved-passwords-1.1.0\package.json'))
         if (-not @($required | Where-Object { -not $_ -or -not (Test-Path -LiteralPath $_) }).Count) { $setup = $candidate }
     }
 }
 if (-not $setup) { $setup = Setup-OakEditor $inventory $authPath }
-else { Write-Host 'Using the prepared project-only editor; no installation is running.' }
+else {
+    Install-OakCredentialExtension $guide $authPath $setup.CodePath $setup.UserDataPath $setup.ExtensionsPath
+    Write-Host 'Using the prepared project-only editor; server tools are reused.'
+}
 if ($Action -eq 'TrustHost') {
     $server = Select-OakHost $inventory
     $scan = Join-Path $env:TEMP ('oakestra-host-key-' + [guid]::NewGuid().ToString('N'))
@@ -460,4 +463,4 @@ $workspace = "$remoteRepo/debug-guide/.runtime/workspaces/$Mode-$Component.code-
 if ($NoOpen -or $Action -eq 'Check') { Write-Host "Ready: $($server.alias) $workspace"; return }
 & $setup.CodePath --user-data-dir $setup.UserDataPath --extensions-dir $setup.ExtensionsPath --reuse-window --remote "ssh-remote+$($server.alias)" $workspace
 if ($LASTEXITCODE -ne 0) { throw 'VS Code could not open the remote workspace.' }
-Write-Host "Ready: $($server.alias), $Component, $Mode. Save your remote edits and press F5."
+Write-Host "Ready: $($server.alias), $Component, $Mode. F5 starts the selected profile; Ctrl+Shift+F5 rebuilds and runs it again."

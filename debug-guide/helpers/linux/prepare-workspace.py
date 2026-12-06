@@ -37,6 +37,7 @@ def make_workspace(root, host, component, mode):
         if component != 'loadgen' or mode != 'debug':
             raise ValueError('Load Generator uses an editing/tmux workspace, not a service debugger')
         workspace.pop('launch', None)
+        settings['oakestra.developmentWorkspace'] = False
         settings.pop('go.toolsEnvVars', None)
         settings.pop('go.alternateTools', None)
         settings['python.defaultInterpreterPath'] = '/usr/bin/python3'
@@ -57,6 +58,7 @@ def make_workspace(root, host, component, mode):
         raise ValueError('Selected component does not belong on this host')
     configurations = [c for c in workspace['launch']['configurations']
                       if (component_of(c) in owned and owned[component_of(c)]['role'] == host['role'])
+                      or c['name'].startswith('OAK: Go demo')
                       or ((c.get('mode') == 'test' or c.get('preLaunchTask', '').startswith('OAK: build CLI ')) and host['role'] == 'worker')]
     selected = [c for c in configurations if component_of(c) == component and bool(c.get('noDebug')) == (mode == 'release')]
     if len(selected) != 1:
@@ -116,6 +118,11 @@ def main():
         parser.error('Editor interpreter missing; run bash debug-guide/helpers/linux/setup-editor.sh on this server')
     if host['role'] != 'loadgen' and not (GUIDE / '.runtime/go.work').exists():
         parser.error('Go workspace missing; run bash debug-guide/helpers/linux/setup-editor.sh on this server')
+    if host['role'] != 'loadgen':
+        work = GUIDE / '.runtime/go.work'
+        demo = ROOT / 'debug-guide/examples/go-demo'
+        if str(demo) not in work.read_text():
+            subprocess.run(['/usr/local/bin/go','work','use',str(demo)],cwd=ROOT,env=dict(os.environ,GOWORK=str(work)),check=True)
     output = GUIDE / '.runtime/workspaces' / (args.mode.title() + '-' + args.component + '.code-workspace')
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(workspace, indent=2) + '\n')

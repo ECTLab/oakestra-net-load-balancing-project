@@ -108,6 +108,7 @@ F5 prepares root, clusters and workers in dependency order. Running peer release
 | F11 | Step Into your function. |
 | Shift+F11 | Step Out to its caller. |
 | F5 while paused | Continue until the next breakpoint. |
+| Ctrl+Shift+F5 | Save, stop, rebuild/redeploy and start the selected Debug or Release profile again. |
 | Shift+F5 | Stop Debug and restore source Release. |
 | Variables / Watch / Call Stack | Inspect values and callers while paused. |
 | Debug Console | Python/Go stdout and stderr, including `print`. |
@@ -115,7 +116,7 @@ F5 prepares root, clusters and workers in dependency order. Running peer release
 
 Python uses `justMyCode`; ordinary third-party library internals are skipped. Go Debug disables optimization/inlining. Worker management CLI and Go test profiles are separate from daemon debugging and do not restart daemons. Pausing a real distributed process can delay requests that need it.
 
-After changing code during a session, stop, save and press F5 again to rebuild/redeploy. A breakpoint in a request handler needs an actual request through that handler; a startup breakpoint is reached when the service starts.
+**Run again:** select the desired Debug or Release profile, then press **Ctrl+Shift+F5** or use **OAK: Rebuild and Run Again** in the debug toolbar/Command Palette. It saves files, stops the old session, waits for its cleanup and starts the selected profile with its build/deployment task again. F5 in a paused session remains Continue. After updating the local control extension, reload the Oakestra window once. A breakpoint in a request handler needs an actual request through that handler; a startup breakpoint is reached when the service starts.
 
 ## 6. Run Release without breakpoints
 
@@ -195,6 +196,7 @@ On this project's worker, substitute `NetManager`. Do not use a global Docker cl
 | `helpers/windows` | Credential adapter source and its local UI extension. |
 | `helpers/linux` | Source deployment, debugging, log viewing and load helpers. |
 | `config` | Public component manifests and address-free inventory example. |
+| `examples/go-demo` | Standalone Go HTTP example for breakpoint/stepping practice. |
 | `templates` | VS Code workspace templates without credentials/real lab addresses. |
 | `images` | Cached development-image definitions. |
 | `reports` | Structured verification records. |
@@ -225,4 +227,16 @@ print(f"Debug test: {demo_result}", flush=True)
 
 Save. Set a breakpoint on `demo_result = debug_demo(4)` and choose `OAK: cluster_service_manager (F5 redeploy + attach)`. Press F5. This startup test needs no traffic to hit the breakpoint. Use F11 to enter the function, F10 to advance and Shift+F11 to return. Watch `demo_result`: it becomes **10** after the call and **11** after the increment. Continue and confirm `Debug test: 11` in Debug Console.
 
-Stop Debug. Select the same component's Release profile and run it; check the startup print in its log terminal without breakpoint stops. Finally remove only your practice block, save and redeploy. The guide's installation does not insert this code into the application for you.
+Select the same component's Release profile and press Ctrl+Shift+F5; check the startup print in its log terminal without breakpoint stops. Finally remove only your practice block, save and redeploy. The guide's installation does not insert this code into the application for you.
+
+## 11. Repeatable Go example without editing Oakestra
+
+Open any prepared root/cluster/worker workspace, then open `debug-guide/examples/go-demo/main.go`. Choose **OAK: Go demo (Debug)**. Set a breakpoint on `result := calculate(4)` and press F5. In that remote terminal run:
+
+```bash
+curl http://localhost:18080/debug-demo
+```
+
+F11 enters `calculate`; use F10 until `adjusted` is 5, then Shift+F11 to return. Watch `result` change from 10 to 11, then Continue to receive `{"result":11}`. Each curl repeats the handler in the same session. Edit/save the example and press Ctrl+Shift+F5 to rebuild and run it from the beginning. Select **OAK: Go demo (Release; no breakpoints)** and use Ctrl+Shift+F5 to switch to a fresh normal run. This localhost-only example runs on the selected Linux host; it does not replace an Oakestra service. Stop it with Shift+F5 when finished. The actual Go daemons remain available in their worker profiles; the core scheduler profiles are Go as well.
+
+Go extension reference: [Debugging Go programs](https://github.com/golang/vscode-go/blob/master/docs/debugging.md).

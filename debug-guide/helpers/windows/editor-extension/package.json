@@ -1,9 +1,9 @@
 {
   "name": "saved-passwords",
   "publisher": "oakestra",
-  "displayName": "Oakestra Saved Lab Passwords",
+  "displayName": "Oakestra Development Controls",
   "description": "Read this lab's Windows-protected per-IP credentials for its remote deployment tasks.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -16,7 +16,40 @@
       {
         "command": "oakestra.savedSshPasswords",
         "title": "Oakestra: Supply Saved SSH Credentials to Deployment Task"
+      },
+      {
+        "command": "oakestra.rerunSelected",
+        "title": "OAK: Rebuild and Run Again",
+        "icon": "$(run-all)"
       }
-    ]
+    ],
+    "keybindings": [
+      {
+        "command": "oakestra.rerunSelected",
+        "key": "ctrl+shift+f5",
+        "mac": "cmd+shift+f5",
+        "when": "config.oakestra.developmentWorkspace"
+      }
+    ],
+    "menus": {
+      "debug/toolBar": [
+        {
+          "command": "oakestra.rerunSelected",
+          "when": "config.oakestra.developmentWorkspace",
+          "group": "navigation@0"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Oakestra Development",
+      "properties": {
+        "oakestra.developmentWorkspace": {
+          "type": "boolean",
+          "default": false,
+          "scope": "window",
+          "description": "Enable the project-specific rebuild and rerun controls."
+        }
+      }
+    }
   }
 }
