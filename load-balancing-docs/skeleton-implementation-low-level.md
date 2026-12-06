@@ -1,6 +1,6 @@
 # Low-level HALO plan for the networking project
 
-Implemented scope: [empty control scaffold](readme.md#implemented-empty-control-scaffold). Its reports and updates are `{}` and are sent once on MQTT connection. Everything below describing measurements, capacities, policies, WRR, persistence or periodic collection is a future implementation specification, not an installed feature. Extend the existing scaffold types/classes when implementing that specification; do not add a parallel framework.
+Implemented scope: [empty control scaffold](readme.md#implemented-empty-control-scaffold). Its reports and updates are `{}`; the worker sends after completing its existing network registration, not on raw MQTT connection. Everything below describing measurements, capacities, policies, WRR, persistence or periodic collection is a future implementation specification, not an installed feature. Extend the existing scaffold types/classes when implementing that specification; do not add a parallel framework.
 
 
 This document maps the inspected code to proposed integration points. Linked files exist; new paths in backticks are proposals. The mathematics is defined in [algorithm.md](algorithm.md), not replaced by another objective here.

@@ -1520,5 +1520,139 @@
     "all_eight_hosts_checked": true,
     "cached_tools_unchanged": true,
     "all_debuggers_restored_to_release": true
+  },
+  "registered_worker_startup_review": {
+    "network_source_commit": "fbadb5178ab0f8c23651c9bdfd4acf445189f7a2",
+    "production_files_changed_in_this_review": [
+      "node-net-manager/mqtt/MqttMainClient.go",
+      "node-net-manager/server/server.go"
+    ],
+    "change": "Move the initial report to the end of existing worker network registration",
+    "new_classes_or_wire_fields_or_api_endpoints_added": false,
+    "new_measurement_timer_or_algorithm_math_added": false,
+    "no_synthetic_input_in_algorithm_classes": true,
+    "report_after_subnetwork_ack_verified_on_four_workers": {
+      "root_callbacks": [
+        {
+          "cluster": "oak-cluster-a",
+          "accepted_updates": 2
+        },
+        {
+          "cluster": "oak-cluster-b",
+          "accepted_updates": 2
+        }
+      ],
+      "passed": true,
+      "cluster_captures": [
+        {
+          "cluster": "oak-cluster-a",
+          "bootstrap_order_verified": true,
+          "workers": 2,
+          "reports": 2,
+          "updates": 6,
+          "empty_contracts": true
+        },
+        {
+          "cluster": "oak-cluster-b",
+          "bootstrap_order_verified": true,
+          "workers": 2,
+          "reports": 2,
+          "updates": 6,
+          "empty_contracts": true
+        }
+      ],
+      "root_successful_reports": 4,
+      "generated_application_data": false,
+      "result_delivery": "independent_root_callback"
+    },
+    "actual_registered_worker_debugger": {
+      "component": "NetManager",
+      "real_breakpoints": [
+        "registered startup",
+        "SendToCluster",
+        "Report",
+        "Apply caller"
+      ],
+      "step_over": true,
+      "application_source_unmodified": true,
+      "environment_ready_before_report": true,
+      "same_worker_object_for_control_and_selection": true
+    },
+    "actual_packet_selection_with_user_requested_temporary_service": {
+      "passed": true,
+      "network_lifecycle_api_deployment": true,
+      "single_go_service_file": true,
+      "replicas": 3,
+      "actual_loadgen_tsung_in_tmux": true,
+      "real_packet_breakpoints": [
+        "algorithm.go",
+        "random.go",
+        "Datapath.go"
+      ],
+      "candidates": 3,
+      "selected_instance": 1,
+      "step_into_random": true,
+      "step_over_selected_destination": true,
+      "http_200_requests": 10,
+      "http_errors": 0,
+      "algorithm_source_unmodified": true,
+      "cleanup_errors": [],
+      "original_test_source_sha256": "64200c782f73a7585d7c29ec30ebda030de845350173d1fb1186362f72da5c11",
+      "original_test_source_unchanged": true
+    },
+    "temporary_service_and_all_test_copies_removed": {
+      "passed": true,
+      "root": {
+        "test_job_removed": true,
+        "test_interests_removed": true,
+        "remaining_network_jobs": 0
+      },
+      "clusters": [
+        {
+          "host": "oak-cluster-a",
+          "test_job_removed": true
+        },
+        {
+          "host": "oak-cluster-b",
+          "test_job_removed": true
+        }
+      ],
+      "workers": [
+        {
+          "host": "oak-worker-a1",
+          "temporary_files_removed": true,
+          "test_process_absent": true,
+          "test_port_rules_removed": true,
+          "test_ipv6_port_rules_removed": true
+        },
+        {
+          "host": "oak-worker-a2",
+          "temporary_files_removed": true,
+          "test_process_absent": true,
+          "test_port_rules_removed": true,
+          "test_ipv6_port_rules_removed": true
+        },
+        {
+          "host": "oak-worker-b1",
+          "temporary_files_removed": true,
+          "test_process_absent": true,
+          "test_port_rules_removed": true,
+          "test_ipv6_port_rules_removed": true
+        },
+        {
+          "host": "oak-worker-b2",
+          "temporary_files_removed": true,
+          "test_process_absent": true,
+          "test_port_rules_removed": true,
+          "test_ipv6_port_rules_removed": true
+        }
+      ],
+      "loadgen": {
+        "owned_tmux_session_absent": true,
+        "test_workload_files_removed": true
+      }
+    },
+    "production_netmanager_build_and_existing_proxy_cache_tests_passed": true,
+    "core_application_changed": false
   }
 }

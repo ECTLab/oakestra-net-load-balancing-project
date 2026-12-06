@@ -72,7 +72,7 @@ Worker Halo.SendToCluster -> Report -> existing MQTT adapter
                    -> Halo.send_to_worker -> MQTT update -> Worker Halo.Apply
 ```
 
-The worker sends once after successful MQTT connection/subscription. There is no measurement timer, populated telemetry, capacity model, cost calculation or WRR yet. All algorithm payloads remain `{}`. Worker identity is the existing MQTT node ID; the root receives the existing registered cluster record and an empty cluster summary, without worker details.
+The worker sends once at the end of successful NetManager registration, after the existing subnetwork handshake and environment setup. The call is in `server/server.go`, after `handlers.SetEnvironmentForAllManagers(Env)`. At that point the cluster has already stored this worker in its existing network-node registry, so a fast root callback can include the new worker. A broker-only reconnect does not emit another report in this revision; a later measurement producer can call the same `SendToCluster` method. There is no measurement timer, populated telemetry, capacity model, cost calculation or WRR yet. All algorithm payloads remain `{}`. Worker identity is the existing MQTT node ID; the root receives the existing registered cluster record and an empty cluster summary, without worker details.
 
 Worker sending runs in a Go goroutine. Cluster-to-root and root-to-cluster sending run in background threads. HTTP receivers queue their class callback and return `202`; this acknowledges receipt, not calculation completion. MQTT publishing uses the existing non-waiting paho API on the cluster. No calculation waits for a neighbouring layer's result. Transport acknowledgement/timeouts occur in the send task, away from packet selection and local calculation. Return data is an independent event, including when the original report's HTTP sender has timed out.
 
@@ -80,7 +80,7 @@ The local worker update is sent before requesting the root. A root update is app
 
 | Existing adapter or contract file | Small integration |
 |---|---|
-| [worker MQTT client](../node-net-manager/mqtt/MqttMainClient.go), [balancing adapter](../node-net-manager/mqtt/Balancing.go) | Existing client/prefix, startup send, decode update and call `Apply` |
+| [worker bootstrap](../node-net-manager/server/server.go), [MQTT client](../node-net-manager/mqtt/MqttMainClient.go), [balancing adapter](../node-net-manager/mqtt/Balancing.go) | Send after existing registration; use the existing client/prefix; decode updates and call `Apply` |
 | [cluster MQTT client](../cluster-service-manager/service-manager/interfaces/mqtt_client.py) | Decode report and call the class; queue class-requested worker publication |
 | [cluster root client](../cluster-service-manager/service-manager/interfaces/root_service_manager_requests.py) | Existing root address/cluster identity and bounded POST; no result is read from this response |
 | [cluster API](../cluster-service-manager/service-manager/service_manager.py) | Receive independent root update and queue `on_root_update` |
@@ -101,6 +101,8 @@ The previous root reply was tied to the summary's HTTP request. The independent 
 ## Scaffold verification
 
 Production NetManager build and the existing proxy/table-cache tests passed. Reconnecting four actual workers produced four empty reports, twelve worker updates and four independent root callbacks in the two-cluster lab. Breakpoints covered send/receive methods in all three real layer classes; locals and stepping were inspected without changing application source for the test. Holding the root before dispatch for longer than the sender HTTP timeout still allowed delivery through the independent root callback after Continue. This verifies the control scaffold, not HALO optimization or request-level balancing performance. See the [verification record](../debug-guide/reports/verification-2026-12-06.json).
+
+The startup review also verified `subnet request → subnetwork result → first balancing report` on all four workers. The original MQTT-connect hook could report before a new worker entered the existing registry; the send now runs after registered environment setup, without a new readiness flag, payload or timer. A separate user-authorized one-file service test exercised real packet selection: three live instances, Tsung in tmux on the load generator, 10 HTTP 200 responses, actual Random/selector/datapath breakpoints and cleanup of the temporary service and files. The [verification record](../debug-guide/reports/verification-2026-12-06.json) distinguishes this packet test from the empty control-message tests.
 
 ## Responsibility boundary
 
