@@ -30,7 +30,7 @@ MQTT job update -> RefreshServiceTable -> responseParser
 | [mqtt/MqttMainClient.go](../node-net-manager/mqtt/MqttMainClient.go) | Publisher adds `nodes/<id>/net/` prefix | Publish probes; handle actual publication errors/timeouts |
 | [model/NetManager.go](../node-net-manager/model/NetManager.go) and [config/netcfg.json](../node-net-manager/config/netcfg.json) | NetManager configuration type/file | Add optional HALO probe/freshness settings without changing existing settings |
 
-The current publisher ultimately returns `nil` and does not consistently expose timeout as an error. HALO must not infer guaranteed delivery from that return value. Message identity, duplicate detection, and stale-data rejection remain necessary.
+The publisher now returns the transport error or timeout and keeps error logs. This is not confirmation that the receiving algorithm completed. Message identity, duplicate detection, and stale-data rejection remain requirements for future populated policies.
 
 ## Proposed new files
 
@@ -44,7 +44,7 @@ The current publisher ultimately returns `nil` and does not consistently expose 
 
 Suggested cluster methods are `on_report`, `compute_local`, `on_root_decision`, and `build_policy`; the root can expose `compute_shares`. These are proposed names, not existing interfaces. Inject transport/storage callbacks and keep numerical calculations separate from I/O.
 
-The current selector checks the existing class's candidate index and returns `(index, ok)`. Its only implementation is `Random`. There is no algorithm registry. Root/cluster empty control hooks now exist; see the [minimal class standard](readme.md#implemented-algorithm-class-standard). The populated calculation/measurement types and policy integration in this plan remain proposed; the empty contracts above already exist.
+The current selector checks the existing class's candidate index and returns `(index, ok)`. The selected worker `Halo` embeds the existing `Random.Pick`. There is no algorithm registry. Root/cluster empty control hooks now exist; see the [minimal class standard](readme.md#implemented-algorithm-class-standard). The populated calculation/measurement types and policy integration in this plan remain proposed; the empty contracts above already exist.
 
 Keep the four existing English Markdown guides. The `latex-reference` directory is a reference snapshot, not an additional implementation guide.
 

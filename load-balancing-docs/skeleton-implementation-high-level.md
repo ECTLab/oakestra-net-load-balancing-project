@@ -43,7 +43,7 @@ Paths below are relative to this repository root. The current empty class/type l
 | `node-net-manager/balancing/types.go` | `HALOPolicy`, rows, destinations, and identities | MQTT decoding, service table, and selector |
 | `node-net-manager/telemetry/ping.go` | Independent probe schedule, aggregation, and publishing | After NetManager registration |
 
-Empty Python algorithm packages and callbacks now exist in the managers, as documented in the current scaffold. Their numerical calculations and populated contracts remain future work. NetManager keeps `Default = NewSelector(&Random{})` for destination selection and has the separate empty `Controller` control hooks.
+Empty Python algorithm packages and callbacks now exist in the managers, as documented in the current scaffold. Their numerical calculations and populated contracts remain future work. NetManager uses `Default = NewSelector(Control)`; the worker `Halo` implements the control hooks and embeds the existing Random selection.
 
 If manager algorithms are added later, initialize them after Mongo and before MQTT/WSGI, then reuse the selected object. Their HALO calculations and telemetry adapters are not part of the current minimal refactor.
 

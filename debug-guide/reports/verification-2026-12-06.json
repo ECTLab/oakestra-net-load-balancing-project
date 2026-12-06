@@ -1349,7 +1349,8 @@
     "new_synthetic_algorithm_input_generated": false,
     "production_build_and_release_deployment_passed": true
   },
-  "empty_control_scaffold_revision": {
+  "previous_empty_control_scaffold_revision": {
+    "historical": true,
     "source_commit_network": "3491fbdfd2b0670f2eb9b090fa6ff8054294cb7c",
     "network_only_application_change": true,
     "core_application_changed": false,
@@ -1416,5 +1417,108 @@
     "all_eight_hosts_checked": true,
     "tools_reused_without_reinstallation": true,
     "all_debuggers_restored": true
+  },
+  "three_layer_async_revision": {
+    "network_source_commit": "ec9fa64e292c1d176cdf17cfc9d9f6f5e1121b43",
+    "algorithm_layer_classes": 3,
+    "worker_embeds_existing_random_pick": true,
+    "class_owned_send_methods": [
+      "worker.SendToCluster",
+      "cluster.send_to_root",
+      "root.send_to_cluster",
+      "cluster.send_to_worker"
+    ],
+    "root_result_is_independent_http_event": true,
+    "http_receipt_status": 202,
+    "existing_mqtt_http_clients_reused": true,
+    "new_source_files_in_this_revision": 0,
+    "core_application_changed": false,
+    "database_schemas_changed": false,
+    "existing_node_registry_read_only": true,
+    "periodic_collection_or_halo_math_implemented": false,
+    "diagnostic_fields_or_application_test_data_inserted": false,
+    "production_netmanager_build_passed": true,
+    "existing_proxy_and_table_cache_tests_passed": true,
+    "round_trip": {
+      "root_callbacks": [
+        {
+          "cluster": "oak-cluster-a",
+          "accepted_updates": 2
+        },
+        {
+          "cluster": "oak-cluster-b",
+          "accepted_updates": 2
+        }
+      ],
+      "passed": true,
+      "cluster_captures": [
+        {
+          "cluster": "oak-cluster-a",
+          "workers": 2,
+          "reports": 2,
+          "updates": 6,
+          "empty_contracts": true
+        },
+        {
+          "cluster": "oak-cluster-b",
+          "workers": 2,
+          "reports": 2,
+          "updates": 6,
+          "empty_contracts": true
+        }
+      ],
+      "root_successful_reports": 4,
+      "generated_application_data": false,
+      "result_delivery": "independent_root_callback"
+    },
+    "real_debug_breakpoints": {
+      "oak-cluster-a-debug": {
+        "component": "cluster_service_manager",
+        "real_breakpoints": [
+          "on_worker_report",
+          "send_to_worker",
+          "send_to_root",
+          "on_root_update"
+        ],
+        "variables": true,
+        "step_over": true,
+        "late_result_after_sender_timeout": false,
+        "application_source_unmodified": true
+      },
+      "oak-root-debug": {
+        "component": "root_service_manager",
+        "real_breakpoints": [
+          "balancing_report",
+          "on_cluster_report",
+          "send_to_cluster"
+        ],
+        "variables": true,
+        "step_over": true,
+        "late_result_after_sender_timeout": true,
+        "application_source_unmodified": true
+      },
+      "oak-worker-a1-debug": {
+        "component": "NetManager",
+        "real_breakpoints": [
+          "SendToCluster",
+          "Report",
+          "Apply caller"
+        ],
+        "step_over": true,
+        "application_source_unmodified": true
+      }
+    },
+    "result_after_original_http_timeout": {
+      "passed": true,
+      "startup_reports": 1,
+      "local_plus_root_worker_updates": 3,
+      "receiving_workers": 2,
+      "late_delivery_seconds": 4.68,
+      "payloads_empty": true
+    },
+    "final_source_release_processes": 28,
+    "all_eight_hosts_checked": true,
+    "cached_tools_unchanged": true,
+    "all_debuggers_restored_to_release": true
   }
 }
