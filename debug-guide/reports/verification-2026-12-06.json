@@ -673,5 +673,206 @@
       "checked_beyond_180_seconds_after_boot": true,
       "legacy_unit_still_disabled_and_inactive": true
     }
+  },
+  "guided_launcher_revision": {
+    "date": "2026-12-06",
+    "application_source_changed": false,
+    "helper_checks_across_both_launchers": 100,
+    "helper_checks_passed": true,
+    "main_routing_checks_for_this_project": [
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "bare_defaults",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "guided_release",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "component_typo",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "host_typo",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "invalid_component_noninteractive",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "invalid_host_noninteractive",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "incompatible_switches",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "wrong_run_id_action",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "invalid_action_binding",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "invalid_mode_binding",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "invalid_duration_binding",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "missing_url",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "load_new_local",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "load_run_guided",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "load_existing_guided",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "prepare_laptop",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "provision_route",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "configure_local",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "trust_default_no",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "ssh_failure_not_retried",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "LoadStatus",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "LoadStop",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "LoadFetch",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "root_Debug",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "root_Release",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "cluster_Debug",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "cluster_Release",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "worker_Debug",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "case": "worker_Release",
+        "passed": true,
+        "transport_and_auth_stubbed": true
+      }
+    ],
+    "actual_local_actions": [
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "action": "Prepare",
+        "passed": true,
+        "transport_stubbed": false,
+        "no_server_connection_required": true
+      },
+      {
+        "project": "oakestra-net-load-balancing-project",
+        "action": "LoadNew",
+        "passed": true,
+        "transport_stubbed": false,
+        "no_server_connection_required": true
+      }
+    ],
+    "remote_successful_connection_check": "Not revalidated: all configured lab hosts timed out before SSH authentication.",
+    "real_ssh_timeout_reported_without_stack_dump": true,
+    "remote_mutating_commands_not_automatically_retried": true
   }
 }

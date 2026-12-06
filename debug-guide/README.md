@@ -76,6 +76,28 @@ Press **Enter** for Yes. Answer **N** to enter and replace that host's password.
 
 Remote SSH and F5 do not ask for the same saved passwords again. Workspace Trust or a newly changed SSH host key is a separate editor/host-verification decision. The launcher reuses the Oakestra window; it does not create a new window for each authentication step or close unrelated VS Code windows.
 
+Running the launcher with no arguments starts a guided menu: **Action → Server → Component → Debug/Release**. Enter a listed number or name; press **Enter** to accept the displayed `[default]`. Invalid menu input is retried. The component list comes from this repository's manifests and is filtered by the selected host's role, so adding inventory hosts does not require editing the launcher. **Ctrl+C** cancels.
+
+| Setting | Default and selection |
+|---|---|
+| Action | `Open`; the menu also offers checks, load operations, laptop setup, host provisioning, inventory editing and host-key review. |
+| Server | First compatible entry in the private inventory; select its number or alias. |
+| Component | The ordinary component for the role, marked `[default]`; all other components owned by this project and role are listed. |
+| Mode | `Debug`; select `Release` for execution without breakpoints. A load-generator workspace is an editor/tmux workspace. |
+| Load source | `NewGET`, or choose `ExistingXML` and a recent private file / enter its path. |
+| Generated workload | `ArrivalRate=5`, `DurationSeconds=60`, `MaxUsers=1000`; omitted values are editable in the guided load flow. |
+| Target URL | Required when generating a workload; no endpoint is guessed. |
+| XML output / Run ID | Unique private XML path / unique run name; Enter keeps the generated value. Existing output files are protected; overwrite defaults to No. |
+| `InventoryPath` | `%LOCALAPPDATA%\Oakestra\Lab\inventory.json`; use `Configure` to edit the private inventory, or supply a different private path. |
+| `NoOpen` | Off; the guided Open flow asks whether to open VS Code, default Yes. `Check` never opens it. |
+| `ForceSetup` | Off; the guided refresh question defaults to No and reuses the cached editor. |
+| `Edit` | Off for an explicit Configure command; the guided Configure flow offers Notepad with default Yes. |
+| Saved password / new host key | Reuse password: Yes. Trust a newly reviewed host key: No. |
+
+Valid explicit arguments skip their selection questions. Use `-Interactive` to ask for other omitted settings, for example `& $dev -Action Check -Interactive`. For automation, `-NonInteractive` uses defaults and saved passwords without prompts; invalid input, a missing required URL/file or an unavailable saved password fails with a message. It never trusts a new SSH host key. Do not combine the two switches. PowerShell also checks the declared action/mode choices and numeric bounds before running the script.
+
+Component/host typos, invalid numbers, URL errors and malformed/incompatible XML are handled before SSH. Missing configuration, file-access failures and connection errors produce a short message; add `-Verbose` for the script location. A failed remote command is not automatically retried: check its state before repeating a deployment or load run. `LoadNew` only creates a local private XML file and does not require a server connection.
+
 ## 4. Choose this project's component
 
 | Host role | Components owned by this repository |
@@ -84,14 +106,14 @@ Remote SSH and F5 do not ask for the same saved passwords again. Workspace Trust
 | Cluster | `cluster_service_manager` |
 | Worker | `NetManager` |
 
-The menu chooses the ordinary component for the host role. To select another component explicitly:
+Choose the component from the role-filtered menu; Enter selects the marked default. To select a component explicitly:
 
 ```powershell
 $clusterAlias = Read-Host 'Cluster alias from the private inventory'
 & $dev -HostAlias $clusterAlias -Component cluster_service_manager -Mode Debug
 ```
 
-The launcher rejects a component assigned to the wrong host role. The lower-left VS Code indicator must show the intended remote alias. Open files under the remote checkout, not a laptop `D:` path or the older installed source tree. The generated workspace is under `debug-guide/.runtime/workspaces` on that host.
+For an invalid component or host-role mismatch, the launcher offers the valid choices again; `-NonInteractive` fails with that list before SSH. The lower-left VS Code indicator must show the intended remote alias. Open files under the remote checkout, not a laptop `D:` path or the older installed source tree. The generated workspace is under `debug-guide/.runtime/workspaces` on that host.
 
 ## 5. Debug, deploy and inspect output
 
