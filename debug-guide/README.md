@@ -248,7 +248,7 @@ In VS Code press Ctrl+Shift+D, choose that component's **OAK** Debug profile fro
 
 For reception on the worker, break at `balancing.Control.Apply(*update)` in `node-net-manager/mqtt/Balancing.go`; inspect `update`. `Apply` is empty, so its caller is the useful breakpoint.
 
-Starting the worker debugger generates its connection report. To replay the same real event while debugging a manager, run these commands in a chosen worker's SSH terminal, in order:
+Starting the worker debugger generates its report after successful network registration. The startup call is in `node-net-manager/server/server.go`, immediately after `handlers.SetEnvironmentForAllManagers(Env)`; place an additional breakpoint on `balancing.Control.SendToCluster(...)` there to inspect startup order. Subnetwork acknowledgement must precede the first report so the root result can reach a newly registered worker. To replay the same real event while debugging a manager, run these commands in a chosen worker's SSH terminal, in order:
 
 ```bash
 systemctl stop nodeengine
@@ -256,7 +256,7 @@ systemctl restart netmanager
 systemctl start nodeengine
 ```
 
-This briefly interrupts that worker's overlay. NetManager needs NodeEngine registration; restarting NetManager alone is insufficient. There is no five-second producer yet. Continue through multiple hits: the worker gets a local update, then a separate root-derived update, and a cluster can forward the root event to all its registered workers.
+This briefly interrupts that worker's overlay. NetManager needs NodeEngine registration; restarting NetManager alone is insufficient. There is no five-second producer yet; a broker-only reconnect does not invoke this startup report. Continue through multiple hits: the worker gets a local update, then a separate root-derived update, and a cluster can forward the root event to all its registered workers.
 
 F10 steps over, F11 enters a local function, Shift+F11 returns from it, and F5 continues. For a function scheduled in a new thread/goroutine, put a separate breakpoint inside that function. F11 does not cross MQTT/HTTP to another process or server: debug that receiver's component and replay the event instead. A debugger can pause its entire selected process, while other processes continue. Background delivery can time out during that pause; the root result is a separate callback, not the original report's HTTP body.
 
@@ -264,7 +264,7 @@ Ctrl+Shift+F5 rebuilds/restarts the selected profile after saving; Shift+F5 rest
 
 ### Data contracts when you add a real parameter
 
-No source edit is needed to test the current empty round trip. Use Watch or a VS Code logpoint for the parameters above. The following table tells you exactly where a later field goes; no diagnostic field or value has been inserted into the application.
+No source edit is needed to test the current empty round trip. This test covers the control messages only; it does not prove a hit in `Random.Pick`. Section 11 requires real traffic through a deployed overlay service for that separate breakpoint. Use Watch or a VS Code logpoint for the parameters above. The following table tells you exactly where a later field goes; no diagnostic field or value has been inserted into the application.
 
 | Hop | Sender contract and construction | Receiver contract |
 |---|---|---|
@@ -287,6 +287,8 @@ Open a worker's `NetManager` workspace. Choose **OAK: NetManager on worker (F5 r
 | `proxy/Datapath.go` | `tableEntry := &lookup.Entries[index]` | Chosen instance/node after the assignment executes |
 
 Generate traffic from the real load-generator server using section 7 and the deployed application's reachable endpoint. That endpoint must enter the worker's service-VIP/overlay selection path. A request to the root's Swagger page, or a direct instance address that bypasses selection, does not exercise this balancer. No test service, candidate list or sample payload is inserted by these instructions.
+
+A separate packet-path test used one temporary Go service file derived from the old `lab/workapp/main.go`, with three real network-namespace instances registered through the existing service-manager/NetManager lifecycle APIs. Its small relay called the semantic VIP with fresh connections. Tsung on the real load generator ran in tmux and received 10 HTTP 200 responses with no HTTP errors. Actual breakpoints covered `Selector.Select`, `Random.Pick` (F11) and the selected `Datapath` entry (F10). The service, copied source/binaries, namespace processes, test port rules, cache/interest records and workload files were removed afterwards. The original old Go file was retained unchanged; no test service file is kept in this checkout. This verifies the networking path, not Core scheduling or HALO optimization.
 
 `Pick` runs for a new flow; an established flow retains its destination. Use fresh connections when following new selections. The current default is `random`; the class framework does not yet calculate HALO weights. Pausing on a breakpoint delays the affected traffic, so use Release for performance measurements.
 
