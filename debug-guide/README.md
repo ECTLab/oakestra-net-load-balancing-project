@@ -228,7 +228,19 @@ The private inventory, SSH keys, passwords and live workload files must never be
 
 ## 10. Debug the real Python network managers
 
-The current balancing change is confined to NetManager. Root and cluster service-manager code is restored to its pre-refactor baseline; no algorithm class is installed there. Their ordinary Debug profiles remain available for inspecting existing API/MQTT handlers and control-plane messages. They do not handle every application request. Start with NetManager below to inspect this revision's actual change.
+The network managers now contain empty control classes, while NetManager still selects destinations with Random. Use the existing Debug profile for `root_service_manager`, `cluster_service_manager` or `NetManager`; no new profile or test program is needed. These control hooks run on control messages, not on every application request.
+
+For the empty round trip, put breakpoints on executable return/call lines:
+
+| Component | Repository path and breakpoint |
+|---|---|
+| Worker | `node-net-manager/balancing/halo.go`: `Report()` return; `mqtt/Balancing.go`: `balancing.Control.Apply(*update)` |
+| Cluster | `cluster-service-manager/service-manager/algorithms/halo.py`: return in `on_worker_report`, return in `on_root_update` |
+| Root | `root-service-manager/service-manager/algorithms/halo.py`: return in `on_cluster_report` |
+
+Start the selected debugger with F5, then reconnect one worker's real NetManager so it emits its empty startup report. Debugging the worker itself generates that report as it starts. For a manager session, `systemctl stop nodeengine`, then `systemctl restart netmanager`, then `systemctl start nodeengine` on a chosen worker replays registration and the connection event; this briefly interrupts its overlay. NetManager waits for NodeEngine registration, so restarting NetManager alone is insufficient. The report is sent once per connection, not every five seconds. An empty no-op `Apply` method may have no separate executable breakpoint; use its caller as listed above. Root failure does not stop the local hook or change Random routing. No CPU/request observations or weights exist in this phase. See the [exact control path](../load-balancing-docs/readme.md#implemented-empty-control-scaffold).
+
+Use F10/F11/Shift+F11 to step, F5 to continue, Ctrl+Shift+F5 to rebuild/restart the selected component, and Shift+F5 to restore Release. Stopping longer than the HTTP timeout can make that one root response expire; after continuing, reconnect the worker for another real connection event.
 
 ## 11. Debug NetManager with traffic from the load generator
 
@@ -247,7 +259,7 @@ Generate traffic from the real load-generator server using section 7 and the dep
 
 ## 12. Debug an algorithm class and check a reboot
 
-The [class standard](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) defines `Algorithm`, `Selector` and `Random`. The selected object is constructed as `Default = NewSelector(&Random{})`; no registry, environment selection or lifecycle callback is added. Test fixtures, class-test launch profiles and standalone practice programs are not part of the current guide. The repository's original upstream tests remain separate from application execution.
+The [class standard](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) defines `Algorithm`, `Selector` and `Random`. The selected object is constructed as `Default = NewSelector(&Random{})`; no registry or environment selection is added. Empty control hooks are separate from this Random packet-selection interface. Test fixtures, class-test launch profiles and standalone practice programs are not part of the current guide. The repository's original upstream tests remain separate from application execution.
 
 Before rebooting a host, stop its active real-component debugger with Shift+F5 and wait for the restore task to finish. A paused manager can hold up workers while they register. After reboot, allow the root/cluster services to initialize and workers to reconnect. Check the relevant role from its remote terminal:
 

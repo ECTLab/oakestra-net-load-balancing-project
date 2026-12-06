@@ -239,7 +239,17 @@ python3 debug-guide/helpers/linux/console.py restore cluster_service_manager
 
 ## ۱۰. دیباگ مدیرهای واقعی شبکه در Python
 
-تغییر فعلی لودبالانسر فقط در NetManager است؛ کد ریشه و مدیر خوشه به نسخهٔ پیش از این تغییر برگشته و کلاس الگوریتمی به آن‌ها اضافه نشده است. برای بررسی رفتار اصلی Oakestra همچنان می‌توان با `Develop.ps1` سرور ریشه یا خوشه و پروفایل Debug همان سرویس را باز کرد و در تابع واقعی API یا MQTT breakpoint گذاشت. این کنترلرها پیام‌های مسیریابی را پردازش می‌کنند و محل عبور تک‌تک درخواست‌های برنامه نیستند. برای بررسی تغییر فعلی، از بخش بعد و NetManager شروع کنید.
+اکنون کلاس‌های خالی کنترل در ریشه، مدیر خوشه و لبه اجرا می‌شوند؛ انتخاب مقصد همچنان با Random است. همان پروفایل Debug بخش `root_service_manager`، `cluster_service_manager` یا `NetManager` را انتخاب کنید. پروفایل یا برنامهٔ آزمایشی تازه‌ای لازم نیست.
+
+| بخش | محل breakpoint در همین مخزن |
+|---|---|
+| لبه | دستور return در `node-net-manager/balancing/halo.go`، متد `Report`؛ سپس فراخوانی `balancing.Control.Apply(*update)` در `mqtt/Balancing.go` |
+| مدیر خوشه | دستورهای return در متدهای `on_worker_report` و `on_root_update` فایل `cluster-service-manager/service-manager/algorithms/halo.py` |
+| ریشه | دستور return متد `on_cluster_report` در `root-service-manager/service-manager/algorithms/halo.py` |
+
+ابتدا F5 بزنید. شروع دیباگ NetManager خودش پیام خالی را هنگام اتصال MQTT می‌فرستد. برای دیدن همین رویداد در دیباگ مدیر خوشه یا ریشه، روی یک Worker فرمان `systemctl restart netmanager` را اجرا کنید؛ ارتباط شبکهٔ آن Worker برای لحظه‌ای قطع و دوباره برقرار می‌شود. پیام فقط هنگام اتصال فرستاده می‌شود؛ هنوز نمونه‌برداری پنج‌ثانیه‌ای، دادهٔ CPU یا درخواست، محاسبهٔ ظرفیت و وزن وجود ندارد. متد کاملاً خالی `Apply` ممکن است خط اجرایی مستقلی نداشته باشد؛ روی فراخوانی آن breakpoint بگذارید.
+
+برای حرکت خط‌به‌خط از F10، F11 و Shift+F11 استفاده کنید. F5 ادامه می‌دهد، Ctrl+Shift+F5 بخش انتخابی را دوباره می‌سازد و اجرا می‌کند و Shift+F5 نسخهٔ Release را برمی‌گرداند. اگر ریشه را بیشتر از مهلت HTTP روی breakpoint نگه دارید، پاسخ همان پیام ممکن است منقضی شود؛ پس از ادامه، اتصال Worker را دوباره برقرار کنید. خروجی محلی منتظر ریشه نمی‌ماند و انتخاب Random فعال می‌ماند. [مسیر دقیق پیام‌ها و کلاس‌ها](../load-balancing-docs/readme.md#implemented-empty-control-scaffold) در راهنمای پیاده‌سازی آمده است.
 
 ## ۱۱. دیباگ NetManager با ترافیک Load Generator
 
@@ -258,7 +268,7 @@ python3 debug-guide/helpers/linux/console.py restore cluster_service_manager
 
 ## ۱۲. دیباگ کلاس الگوریتم و بررسی پس از ریست سرور
 
-[استاندارد کلاس الگوریتم](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) واسط `Algorithm`، ساختار `Selector` و کلاس `Random` را توضیح می‌دهد. نمونهٔ انتخاب‌شده در همان فایل `algorithm.go` با `Default = NewSelector(&Random{})` ساخته می‌شود. فعلاً هیچ الگوریتم دیگر، ثبت پویا، تنظیم انتخاب در راه‌اندازی یا callback جدیدی وجود ندارد. فایل‌های دادهٔ ساختگی، پروفایل تست مستقل کلاس و برنامهٔ تمرینی نیز حذف شده‌اند. تست‌های اصلی قبلی مخزن از مسیر اجرای برنامه جدا هستند.
+[استاندارد کلاس الگوریتم](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) واسط `Algorithm`، ساختار `Selector` و کلاس `Random` را توضیح می‌دهد. نمونهٔ انتخاب‌شده در همان فایل `algorithm.go` با `Default = NewSelector(&Random{})` ساخته می‌شود. الگوریتم انتخاب مقصد دیگری، ثبت پویا یا تنظیم انتخاب در راه‌اندازی اضافه نشده است. callbackهای خالی کنترل در بخش قبل، از این مسیر انتخاب Random جدا هستند. فایل‌های دادهٔ ساختگی، پروفایل تست مستقل کلاس و برنامهٔ تمرینی نیز حذف شده‌اند. تست‌های اصلی قبلی مخزن از مسیر اجرای برنامه جدا هستند.
 
 پیش از ریست سرور، دیباگر سرویس واقعی را با Shift+F5 متوقف کنید و منتظر پایان کار restore بمانید. توقف مدیر خوشه روی breakpoint می‌تواند ثبت Workerها را معطل کند. پس از ریست نیز برای راه‌اندازی روت و خوشه‌ها و اتصال دوبارهٔ Workerها زمان بدهید. در ترمینال سرور مربوط بررسی کنید:
 
