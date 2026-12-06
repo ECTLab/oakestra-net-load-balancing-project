@@ -226,21 +226,54 @@ On this project's worker, substitute `NetManager`. Do not use a global Docker cl
 The private inventory, SSH keys, passwords and live workload files must never be staged. Existing published Git history is not rewritten by this guide. General documentation: [Remote SSH](https://code.visualstudio.com/docs/remote/ssh), [debugging](https://code.visualstudio.com/docs/debugtest/debugging), [Tsung configuration](https://tsung.readthedocs.io/en/stable/conf-client-server.html), [Tsung command line](https://tsung.readthedocs.io/en/stable/installation.html#running).
 
 
-## 10. Debug the real Python network managers
+## 10. Debug the three layer classes
 
-The network managers now contain empty control classes, while NetManager still selects destinations with Random. Use the existing Debug profile for `root_service_manager`, `cluster_service_manager` or `NetManager`; no new profile or test program is needed. These control hooks run on control messages, not on every application request.
+All paths below are relative to this networking checkout. On Linux its root is `/opt/oakestra-dev/oakestra-net-load-balancing-project`. Use the Remote SSH files, not a laptop copy. Debug one component at a time; F5 keeps its peers in Release. Stop with Shift+F5 before switching layers.
 
-For the empty round trip, put breakpoints on executable return/call lines:
+Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\debug-guide\Develop.ps1` from this Windows checkout and choose:
 
-| Component | Repository path and breakpoint |
-|---|---|
-| Worker | `node-net-manager/balancing/halo.go`: `Report()` return; `mqtt/Balancing.go`: `balancing.Control.Apply(*update)` |
-| Cluster | `cluster-service-manager/service-manager/algorithms/halo.py`: return in `on_worker_report`, return in `on_root_update` |
-| Root | `root-service-manager/service-manager/algorithms/halo.py`: return in `on_cluster_report` |
+| Layer | Host role | Component |
+|---|---|---|
+| Worker | A worker, for example `oak-worker-a1` | `NetManager` |
+| Cluster | A cluster controller, for example `oak-cluster-a` | `cluster_service_manager` |
+| Root | The root controller | `root_service_manager` |
 
-Start the selected debugger with F5, then reconnect one worker's real NetManager so it emits its empty startup report. Debugging the worker itself generates that report as it starts. For a manager session, `systemctl stop nodeengine`, then `systemctl restart netmanager`, then `systemctl start nodeengine` on a chosen worker replays registration and the connection event; this briefly interrupts its overlay. NetManager waits for NodeEngine registration, so restarting NetManager alone is insufficient. The report is sent once per connection, not every five seconds. An empty no-op `Apply` method may have no separate executable breakpoint; use its caller as listed above. Root failure does not stop the local hook or change Random routing. No CPU/request observations or weights exist in this phase. See the [exact control path](../load-balancing-docs/readme.md#implemented-empty-control-scaffold).
+In VS Code press Ctrl+Shift+D, choose that component's **OAK** Debug profile from the top dropdown, and open the following file. Click left of an executable line number, or press F9 there. A filled red breakpoint should bind after launch. Press F5.
 
-Use F10/F11/Shift+F11 to step, F5 to continue, Ctrl+Shift+F5 to rebuild/restart the selected component, and Shift+F5 to restore Release. Stopping longer than the HTTP timeout can make that one root response expire; after continuing, reconnect the worker for another real connection event.
+| Layer | Class file | Breakpoints and Watch values |
+|---|---|---|
+| Worker | `node-net-manager/balancing/halo.go` | `SendToCluster`: `if send != nil`; `Report`: return line. Inspect `h`/`send` in the send method. `Pick` is the embedded existing `Random.Pick`; see section 11. |
+| Cluster | `cluster-service-manager/service-manager/algorithms/halo.py` | First call in `on_worker_report`, the `Thread(...)` in `send_to_root`, the publish call in `send_to_worker`, and the loop in `on_root_update`. Inspect `worker_id`, `report`, `summary`, `update` where each is a parameter. |
+| Root | `root-service-manager/service-manager/algorithms/halo.py` | The call in `on_cluster_report` and `Thread(...)` in `send_to_cluster`. Inspect `cluster`, `report`, `update`. |
+
+For reception on the worker, break at `balancing.Control.Apply(*update)` in `node-net-manager/mqtt/Balancing.go`; inspect `update`. `Apply` is empty, so its caller is the useful breakpoint.
+
+Starting the worker debugger generates its connection report. To replay the same real event while debugging a manager, run these commands in a chosen worker's SSH terminal, in order:
+
+```bash
+systemctl stop nodeengine
+systemctl restart netmanager
+systemctl start nodeengine
+```
+
+This briefly interrupts that worker's overlay. NetManager needs NodeEngine registration; restarting NetManager alone is insufficient. There is no five-second producer yet. Continue through multiple hits: the worker gets a local update, then a separate root-derived update, and a cluster can forward the root event to all its registered workers.
+
+F10 steps over, F11 enters a local function, Shift+F11 returns from it, and F5 continues. For a function scheduled in a new thread/goroutine, put a separate breakpoint inside that function. F11 does not cross MQTT/HTTP to another process or server: debug that receiver's component and replay the event instead. A debugger can pause its entire selected process, while other processes continue. Background delivery can time out during that pause; the root result is a separate callback, not the original report's HTTP body.
+
+Ctrl+Shift+F5 rebuilds/restarts the selected profile after saving; Shift+F5 restores Release. Choose the existing Release profile for ordinary execution. Logs remain in Debug Console/the task terminal. No fixture, practice application or extra launcher is needed.
+
+### Data contracts when you add a real parameter
+
+No source edit is needed to test the current empty round trip. Use Watch or a VS Code logpoint for the parameters above. The following table tells you exactly where a later field goes; no diagnostic field or value has been inserted into the application.
+
+| Hop | Sender contract and construction | Receiver contract |
+|---|---|---|
+| Worker → cluster | Go `Report` in `balancing/halo.go`; create it in `Halo.Report()` | Cluster `WorkerReport` in `algorithms/types.py`; read in `on_worker_report` |
+| Cluster → root | Cluster `ClusterSummary` in `types.py`; construct in `on_worker_report`, pass to `send_to_root` | Root `ClusterSummary` in its `types.py`; read in `on_cluster_report` |
+| Root → cluster | Root `ClusterUpdate` in `types.py`; construct in `on_cluster_report`, pass to `send_to_cluster` | Cluster `RootUpdate` in its `types.py`; read in `on_root_update` |
+| Cluster → worker | Cluster `WorkerUpdate` in `types.py`; construct for local/root updates, pass to `send_to_worker` | Go `Update` in `balancing/halo.go`; inspect before `Apply` |
+
+Use one matching JSON field name and type at both ends of that hop (Go JSON tag and Python dataclass attribute). Copy a value explicitly when constructing the next message; adding a dataclass field alone does not forward it. Keep worker details in the cluster and forward only the intended summary. Deploy the changed contracts on the actual sending/receiving hosts before testing; editing one server does not synchronize the other Git checkouts. Verify the value at the sender and receiver breakpoints in this table. A new field is a new change and needs its own end-to-end check.
 
 ## 11. Debug NetManager with traffic from the load generator
 
@@ -259,7 +292,7 @@ Generate traffic from the real load-generator server using section 7 and the dep
 
 ## 12. Debug an algorithm class and check a reboot
 
-The [class standard](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) defines `Algorithm`, `Selector` and `Random`. The selected object is constructed as `Default = NewSelector(&Random{})`; no registry or environment selection is added. Empty control hooks are separate from this Random packet-selection interface. Test fixtures, class-test launch profiles and standalone practice programs are not part of the current guide. The repository's original upstream tests remain separate from application execution.
+The [class standard](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) defines `Algorithm`, `Selector` and `Random`. The selected object is constructed as `Default = NewSelector(Control)`; `Control` is the worker `Halo`, which embeds the existing `Random.Pick`. Its control sends are separate methods on the same object. No registry or environment selection is added. Test fixtures, class-test launch profiles and standalone practice programs are not part of the current guide. The repository's original upstream tests remain separate from application execution.
 
 Before rebooting a host, stop its active real-component debugger with Shift+F5 and wait for the restore task to finish. A paused manager can hold up workers while they register. After reboot, allow the root/cluster services to initialize and workers to reconnect. Check the relevant role from its remote terminal:
 

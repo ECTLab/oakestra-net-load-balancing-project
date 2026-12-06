@@ -237,19 +237,54 @@ python3 debug-guide/helpers/linux/console.py restore cluster_service_manager
 فهرست خصوصی، رمزها، کلیدهای واقعی و فایل بار دارای آدرس هدف را stage نکنید. این تغییر، تاریخچهٔ قبلاً منتشرشدهٔ Git را بازنویسی نمی‌کند. مراجع عمومی: [Remote SSH](https://code.visualstudio.com/docs/remote/ssh)، [دیباگ VS Code](https://code.visualstudio.com/docs/debugtest/debugging)، [پیکربندی Tsung](https://tsung.readthedocs.io/en/stable/conf-client-server.html)، [فرمان‌های Tsung](https://tsung.readthedocs.io/en/stable/installation.html#running).
 
 
-## ۱۰. دیباگ مدیرهای واقعی شبکه در Python
+## ۱۰. دیباگ سه کلاس لایه‌ها
 
-اکنون کلاس‌های خالی کنترل در ریشه، مدیر خوشه و لبه اجرا می‌شوند؛ انتخاب مقصد همچنان با Random است. همان پروفایل Debug بخش `root_service_manager`، `cluster_service_manager` یا `NetManager` را انتخاب کنید. پروفایل یا برنامهٔ آزمایشی تازه‌ای لازم نیست.
+مسیرهای این بخش نسبت به همین مخزن شبکه هستند. ریشهٔ مخزن روی لینوکس `/opt/oakestra-dev/oakestra-net-load-balancing-project` است. فایل ریموت را ویرایش کنید. هر بار یک بخش را دیباگ کنید؛ F5 بقیهٔ بخش‌ها را در Release نگه می‌دارد. پیش از رفتن به لایهٔ دیگر، با Shift+F5 دیباگ قبلی را تمام کنید.
 
-| بخش | محل breakpoint در همین مخزن |
-|---|---|
-| لبه | دستور return در `node-net-manager/balancing/halo.go`، متد `Report`؛ سپس فراخوانی `balancing.Control.Apply(*update)` در `mqtt/Balancing.go` |
-| مدیر خوشه | دستورهای return در متدهای `on_worker_report` و `on_root_update` فایل `cluster-service-manager/service-manager/algorithms/halo.py` |
-| ریشه | دستور return متد `on_cluster_report` در `root-service-manager/service-manager/algorithms/halo.py` |
+در پوشهٔ همین پروژه در ویندوز، `powershell -NoProfile -ExecutionPolicy Bypass -File .\debug-guide\Develop.ps1` را اجرا و از منو انتخاب کنید:
 
-ابتدا F5 بزنید. شروع دیباگ NetManager خودش پیام خالی را هنگام اتصال MQTT می‌فرستد. برای دیدن همین رویداد در دیباگ مدیر خوشه یا ریشه، روی یک Worker فرمان `systemctl restart netmanager` را اجرا کنید؛ ارتباط شبکهٔ آن Worker برای لحظه‌ای قطع و دوباره برقرار می‌شود. پیام فقط هنگام اتصال فرستاده می‌شود؛ هنوز نمونه‌برداری پنج‌ثانیه‌ای، دادهٔ CPU یا درخواست، محاسبهٔ ظرفیت و وزن وجود ندارد. متد کاملاً خالی `Apply` ممکن است خط اجرایی مستقلی نداشته باشد؛ روی فراخوانی آن breakpoint بگذارید.
+| لایه | سرور | بخش |
+|---|---|---|
+| لبه | یک Worker مانند `oak-worker-a1` | `NetManager` |
+| مدیر خوشه | کنترلر خوشه مانند `oak-cluster-a` | `cluster_service_manager` |
+| ریشه | کنترلر ریشه | `root_service_manager` |
 
-برای حرکت خط‌به‌خط از F10، F11 و Shift+F11 استفاده کنید. F5 ادامه می‌دهد، Ctrl+Shift+F5 بخش انتخابی را دوباره می‌سازد و اجرا می‌کند و Shift+F5 نسخهٔ Release را برمی‌گرداند. اگر ریشه را بیشتر از مهلت HTTP روی breakpoint نگه دارید، پاسخ همان پیام ممکن است منقضی شود؛ پس از ادامه، اتصال Worker را دوباره برقرار کنید. خروجی محلی منتظر ریشه نمی‌ماند و انتخاب Random فعال می‌ماند. [مسیر دقیق پیام‌ها و کلاس‌ها](../load-balancing-docs/readme.md#implemented-empty-control-scaffold) در راهنمای پیاده‌سازی آمده است.
+در VS Code با Ctrl+Shift+D پنل Run and Debug را باز کنید. از فهرست بالای پنل، پروفایل Debug همان بخش با نام **OAK** را انتخاب کنید. فایل جدول زیر را باز کنید؛ کنار شمارهٔ خط اجرایی کلیک کنید یا F9 بزنید تا نقطهٔ قرمز ساخته شود. سپس F5 بزنید.
+
+| لایه | فایل کلاس | محل breakpoint و مقدار قابل مشاهده |
+|---|---|---|
+| لبه | `node-net-manager/balancing/halo.go` | شرط `if send != nil` در `SendToCluster` و خط return متد `Report`. در متد ارسال، `h` و `send` را ببینید. انتخاب مقصد همان `Random.Pick` موجود است که در این کلاس قرار گرفته؛ بخش ۱۱ محل آن را نشان می‌دهد. |
+| مدیر خوشه | `cluster-service-manager/service-manager/algorithms/halo.py` | نخستین فراخوانی در `on_worker_report`، دستور `Thread(...)` در `send_to_root`، فراخوانی publish در `send_to_worker` و حلقهٔ `on_root_update`. پارامترهای `worker_id`، `report`، `summary` و `update` را در متد مربوط ببینید. |
+| ریشه | `root-service-manager/service-manager/algorithms/halo.py` | فراخوانی داخل `on_cluster_report` و دستور `Thread(...)` در `send_to_cluster`. پارامترهای `cluster`، `report` و `update` قابل مشاهده‌اند. |
+
+برای دریافت نتیجه در لبه، روی `balancing.Control.Apply(*update)` در `node-net-manager/mqtt/Balancing.go` توقف کنید و `update` را در Watch ببینید. بدنهٔ `Apply` خالی است؛ بنابراین روی فراخوانی آن توقف کنید.
+
+شروع دیباگ Worker، پیام اتصال را تولید می‌کند. برای تکرار همین رویداد واقعی هنگام دیباگ مدیر خوشه یا ریشه، در ترمینال SSH یک Worker، این دستورها را به‌ترتیب اجرا کنید:
+
+```bash
+systemctl stop nodeengine
+systemctl restart netmanager
+systemctl start nodeengine
+```
+
+ارتباط شبکهٔ آن Worker برای لحظه‌ای قطع می‌شود. NetManager برای راه‌اندازی به ثبت NodeEngine نیاز دارد؛ ریست NetManager به‌تنهایی کافی نیست. هنوز ارسال پنج‌ثانیه‌ای نداریم. چند توقف طبیعی است: ابتدا نتیجهٔ محلی و سپس پیام مستقل ریشه می‌رسد. مدیر خوشه پیام ریشه را برای Workerهای ثبت‌شدهٔ خوشه می‌فرستد.
+
+F10 یک خط جلو می‌رود، F11 وارد تابع همان پردازه می‌شود، Shift+F11 از تابع برمی‌گردد و F5 ادامه می‌دهد. F11 از MQTT یا HTTP وارد سرور دیگر نمی‌شود؛ برای دیدن آن سمت، بخش گیرنده را جدا دیباگ و رویداد را تکرار کنید. دیباگر ممکن است کل پردازهٔ انتخابی را متوقف کند؛ بقیهٔ پردازه‌ها ادامه می‌دهند. ممکن است مهلت انتقال در این توقف تمام شود؛ نتیجهٔ ریشه در درخواست مستقلی ارسال می‌شود و به بدنهٔ پاسخ گزارش قبلی وابسته نیست.
+
+پس از ذخیرهٔ فایل، Ctrl+Shift+F5 بخش انتخابی را دوباره می‌سازد و اجرا می‌کند. Shift+F5 نسخهٔ Release را برمی‌گرداند. برای اجرای عادی، پروفایل Release موجود را انتخاب کنید. خروجی برنامه در Debug Console و ترمینال کار نمایش داده می‌شود. برنامه یا دادهٔ آزمایشی تازه‌ای به کد اضافه نشده است.
+
+### محل افزودن پارامتر واقعی در ادامه
+
+برای تست مسیر خالی فعلی نیازی به افزودن کد نیست؛ از Watch یا Logpoint روی پارامترهای جدول استفاده کنید. جدول زیر محل افزودن دادهٔ دلخواه در ادامه را مشخص می‌کند؛ فیلد یا مقدار آزمایشی در برنامه قرار داده نشده است.
+
+| مسیر | قرارداد و محل ساخت پیام فرستنده | قرارداد گیرنده |
+|---|---|---|
+| لبه به خوشه | ساختار Go به نام `Report` در `balancing/halo.go`؛ مقداردهی در `Halo.Report()` | `WorkerReport` در `algorithms/types.py` مدیر خوشه؛ خواندن در `on_worker_report` |
+| خوشه به ریشه | `ClusterSummary` مدیر خوشه در `types.py`؛ ساخت در `on_worker_report` و تحویل به `send_to_root` | `ClusterSummary` ریشه در `types.py` همان بخش؛ خواندن در `on_cluster_report` |
+| ریشه به خوشه | `ClusterUpdate` ریشه؛ ساخت در `on_cluster_report` و تحویل به `send_to_cluster` | `RootUpdate` مدیر خوشه؛ خواندن در `on_root_update` |
+| خوشه به لبه | `WorkerUpdate` مدیر خوشه؛ ساخت برای نتیجهٔ محلی یا ریشه و تحویل به `send_to_worker` | ساختار Go به نام `Update` در `balancing/halo.go`؛ مشاهده پیش از `Apply` |
+
+در دو طرف هر مسیر، نام فیلد JSON و نوع آن باید یکسان باشند: تگ JSON در Go و نام ویژگی dataclass در Python. هنگام ساخت پیام بعدی، مقدار را صریحاً منتقل کنید؛ افزودن فیلد به ساختار به‌تنهایی باعث انتقال مقدار به مرحلهٔ بعد نمی‌شود. جزئیات Worker در خوشه می‌ماند و فقط خلاصهٔ مورد نظر به ریشه می‌رود. پیش از تست، قراردادهای تغییرکرده را روی فرستنده و گیرنده مستقر کنید؛ تغییر فایل یک سرور به‌طور خودکار به Git سرورهای دیگر منتقل نمی‌شود. مقدار را در breakpoint فرستنده و سپس گیرندهٔ همان ردیف ببینید. هر فیلد جدید باید پس از اضافه‌شدن دوباره از ابتدا تا انتهای مسیر تست شود.
 
 ## ۱۱. دیباگ NetManager با ترافیک Load Generator
 
@@ -268,7 +303,7 @@ python3 debug-guide/helpers/linux/console.py restore cluster_service_manager
 
 ## ۱۲. دیباگ کلاس الگوریتم و بررسی پس از ریست سرور
 
-[استاندارد کلاس الگوریتم](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) واسط `Algorithm`، ساختار `Selector` و کلاس `Random` را توضیح می‌دهد. نمونهٔ انتخاب‌شده در همان فایل `algorithm.go` با `Default = NewSelector(&Random{})` ساخته می‌شود. الگوریتم انتخاب مقصد دیگری، ثبت پویا یا تنظیم انتخاب در راه‌اندازی اضافه نشده است. callbackهای خالی کنترل در بخش قبل، از این مسیر انتخاب Random جدا هستند. فایل‌های دادهٔ ساختگی، پروفایل تست مستقل کلاس و برنامهٔ تمرینی نیز حذف شده‌اند. تست‌های اصلی قبلی مخزن از مسیر اجرای برنامه جدا هستند.
+[استاندارد کلاس الگوریتم](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) واسط `Algorithm`، ساختار `Selector` و کلاس `Random` را توضیح می‌دهد. نمونهٔ انتخاب‌شده در فایل `algorithm.go` با `Default = NewSelector(Control)` ساخته می‌شود. `Control` همان کلاس `Halo` لبه است و متد `Pick` را از `Random` موجود می‌گیرد. متدهای کنترل و ارسال هم روی همین شیء هستند. ثبت پویا یا تنظیم انتخاب در راه‌اندازی اضافه نشده است. فایل‌های دادهٔ ساختگی، پروفایل تست مستقل کلاس و برنامهٔ تمرینی نیز حذف شده‌اند. تست‌های اصلی قبلی مخزن از مسیر اجرای برنامه جدا هستند.
 
 پیش از ریست سرور، دیباگر سرویس واقعی را با Shift+F5 متوقف کنید و منتظر پایان کار restore بمانید. توقف مدیر خوشه روی breakpoint می‌تواند ثبت Workerها را معطل کند. پس از ریست نیز برای راه‌اندازی روت و خوشه‌ها و اتصال دوبارهٔ Workerها زمان بدهید. در ترمینال سرور مربوط بررسی کنید:
 
