@@ -1,6 +1,6 @@
 # HALO implementation guide for the networking project
 
-These four documents specify HALO for this repository: cluster and root network-manager calculations, weight-table delivery, and edge WRR. They are an implementation plan. The HALO calculations, telemetry and policy messages remain proposed. The basic class registry and native routing hooks are implemented, as documented below.
+These four documents specify HALO for this repository: cluster and root network-manager calculations, weight-table delivery, and edge WRR. They are an implementation plan. The HALO calculations, telemetry and policy messages remain proposed. Only the small NetManager Random-class refactor is implemented, as documented below.
 
 ## Baseline and scope
 
@@ -30,85 +30,22 @@ Reference entry points: [LaTeX master](latex-reference/AUTthesis.tex), [matching
 
 ## Implemented algorithm-class standard
 
-The class/registration pattern from the old lab is now available in this checkout. The old lab's RR, WRR, LC, C3, L3, telemetry, struct extensions, database fields, deployment scripts and extra listeners were not copied. The existing random choice remains the edge baseline; the two manager baselines return the existing response unchanged. This framework does not implement HALO or calculate weights.
+This revision changes one existing production call site: the random destination choice in `node-net-manager/proxy/Datapath.go`. The expression now calls `balancing.Default.Select`, which delegates to an `Algorithm` implementation. `Random` is the only implementation and still uses the original `rand.IntN(len(candidates))` operation.
 
-| Role | Class contract and registration | Existing call point | Default |
-|---|---|---|---|
-| Root network manager | [algorithms](../root-service-manager/service-manager/algorithms/__init__.py), [Passthrough](../root-service-manager/service-manager/algorithms/passthrough.py) | [get_service_instances](../root-service-manager/service-manager/operations/instances_management.py), immediately before returning a successful routing response | `passthrough` |
-| Cluster network manager | [algorithms](../cluster-service-manager/service-manager/algorithms/__init__.py), [Passthrough](../cluster-service-manager/service-manager/algorithms/passthrough.py) | [MQTT table-query handler](../cluster-service-manager/service-manager/interfaces/mqtt_client.py), immediately before publishing its response | `passthrough` |
-| Source-edge NetManager | [Algorithm](../node-net-manager/balancing/algorithm.go), [Random](../node-net-manager/balancing/random.go) | [Datapath.resolveRoute](../node-net-manager/proxy/Datapath.go), after cache revalidation | `random` |
+| Added file | Purpose |
+|---|---|
+| [balancing/algorithm.go](../node-net-manager/balancing/algorithm.go) | `Algorithm.Pick` interface; `Selector` holds the selected object and checks its returned index |
+| [balancing/random.go](../node-net-manager/balancing/random.go) | Stateless `Random` implementation using the existing candidate list |
 
-The root initializes its selected object after Mongo initialization and before serving requests. The cluster initializes after Mongo and before MQTT. The same object is reused for subsequent calls and is also available as `app.extensions["load_balancing_algorithm"]`. Implementations that keep state must protect it against concurrent calls. No framework lock is held while their calculation runs.
+The selected object is constructed in `algorithm.go` as `Default = NewSelector(&Random{})`. There is no registry, environment selector or extra initialization in the existing startup code. The input remains the existing `TableEntry` slice; its fields, ordering, serialization and database representation are unchanged. No other algorithm or synthetic input is supplied.
 
-### Add one Python class
+The selector returns `(index, ok)`. An empty list, a missing selected object or an out-of-range result gives `ok=false`; the caller does not choose another destination. Existing flow caching and table refresh logic remain in Oakestra's original code. Root/cluster network managers and `ServiceResolver.go` are unchanged from the baseline before this class refactor.
 
-Add one file to the **owning manager's** `service-manager/algorithms` package:
+### Debug the changed code
 
-```python
-from . import Algorithm, register
+Use **OAK: NetManager on worker (F5 rebuild + launch)**. Place breakpoints at `balancing.Default.Select(...)` in `Datapath.go`, `s.algorithm.Pick(...)` in `algorithm.go`, and `rand.IntN(...)` in `random.go`. Supply actual application traffic from the load-generator server through the service-VIP/overlay path. An established flow can reuse its cached destination, so following a new selection requires a new flow. See the [development manual](../debug-guide/README.md#11-debug-netmanager-with-traffic-from-the-load-generator).
 
-
-@register
-class MyAlgorithm(Algorithm):
-    name = "my_algorithm"
-
-    def run(self, payload: dict) -> dict:
-        # Replace this baseline body with the calculation when it is ready.
-        return payload
-```
-
-Package discovery imports the file and the decorator registers the class. There is no additional import list, switch or endpoint to edit. Duplicate names, abstract classes and unknown selected names are errors. `run` must return a dictionary; an invalid result is rejected.
-
-The root currently receives the existing job/instance response dictionary, after its existing `_id` conversion. The cluster receives the existing `{app_name, instance_list, query_key}` dictionary. These are routing snapshots, not HALO CPU/ping telemetry windows. Preserve their current schema in this phase. Algorithms calculate from their input; database access, transport and persistence belong to the surrounding adapters.
-
-### Add one Go implementation
-
-Add one `.go` file to `node-net-manager/balancing`, in package `balancing`. Implement `Name`, `Pick`, `Reset` and `Forget`, then register the object from `init`. This scaffold delegates to the current baseline until its body is replaced:
-
-```go
-package balancing
-
-import (
-    "NetManager/TableEntryCache"
-    "net/netip"
-)
-
-type MyAlgorithm struct{}
-
-func init() { Register(&MyAlgorithm{}) }
-func (*MyAlgorithm) Name() string { return "my_algorithm" }
-func (*MyAlgorithm) Pick(ip netip.Addr, entries []TableEntryCache.TableEntry) int {
-    return (&Random{}).Pick(ip, entries)
-}
-func (*MyAlgorithm) Reset(jobName string)  {}
-func (*MyAlgorithm) Forget(jobName string) {}
-```
-
-`Pick` returns a **slice index**, not `Instancenumber`. An instance number may be sparse. The inputs are the existing `TableEntry` values and destination service address; no candidate/telemetry struct was added. Their order is the translation table's existing order. Treat the entries and their nested fields as read-only; do not sort the shared slice in place.
-
-Keep persistent selection state under the entries' `JobName`. The resolver invokes `Reset(jobName)` after a successful table installation/refresh or an instance removal, and `Forget(jobName)` after removing that job's entries. The registry invokes these callbacks outside its lock. A rejected or empty candidate list produces no destination; it does not silently select another replica.
-
-The hook runs for a new flow or a route that cannot be revalidated. Cached flows retain their existing destination, including after a table refresh while that destination remains present. This preserves TCP flow affinity and the existing fast path. A selection is not a measurement of an individual HTTP request.
-
-### Select the implementation at process startup
-
-| Target process environment variable | Default | Selection scope |
-|---|---|---|
-| `OAK_ROOT_ALGORITHM` | `passthrough` | One root service-manager process |
-| `OAK_CLUSTER_ALGORITHM` | `passthrough` | One cluster service-manager process |
-| `OAK_EDGE_ALGORITHM` | `random` | One NetManager process |
-
-Set the variable in the target process's deployment environment and restart/redeploy it. For a controller, that is the service container's environment; changing the environment of an attach client does not change an already-started container. The source deployment helper inherits that container environment for Debug and Release. For a worker, a Debug launch can set `env.OAK_EDGE_ALGORITHM` in its local generated workspace; source Release uses the `netmanager` systemd service's environment. Use a local systemd drop-in for persistent configuration, rather than editing the published unit.
-
-These are process-wide selectors. Per-service names, weights, resource measurements and policy delivery require the later wire/data-model work. Selecting `halo` now fails because no HALO implementation is registered. The defaults work without any added environment setting.
-
-### Verify and debug a class
-
-Use the real `root_service_manager`, `cluster_service_manager` and `NetManager` Debug/Release profiles in the [development manual](../debug-guide/README.md#12-debug-an-algorithm-class-and-check-a-reboot). Application traffic comes from the real load-generator server. Place breakpoints in the existing routing callbacks, `balancing.Select` and the selected class; no synthetic payload or candidate list is supplied.
-
-Root/cluster callbacks process actual route queries, while NetManager chooses a destination for a new flow. Existing flow/route caches can avoid those calls for subsequent traffic. A request must follow the application's service-VIP/overlay path to exercise selection; a direct request to an instance or the root API does not prove that this balancer ran. The framework still does not implement HALO weights.
-
-The core repository's [existing placement-class contract](https://github.com/ECTLab/oakestra-load-balancing-project/blob/lb_develop/load-balancing-docs/readme.md#existing-algorithm-class-standard) remains separate from traffic distribution.
+The HALO manager calculations and weight transport described elsewhere in these guides are future implementation plans. They are not installed by this minimal Random refactor. The core repository's [existing placement contract](https://github.com/ECTLab/oakestra-load-balancing-project/blob/lb_develop/load-balancing-docs/readme.md#existing-algorithm-class-standard) is separate from this packet-selection call.
 
 ## Responsibility boundary
 

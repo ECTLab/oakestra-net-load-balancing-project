@@ -228,24 +228,16 @@ The private inventory, SSH keys, passwords and live workload files must never be
 
 ## 10. Debug the real Python network managers
 
-Open the selected root or cluster host with `Develop.ps1` and choose its ordinary service Debug profile. Set breakpoints in the existing routing callback and the registered class:
-
-| Process | Routing callback | Class method |
-|---|---|---|
-| `root_service_manager` | `root-service-manager/service-manager/operations/instances_management.py`, `run_algorithm(job)` | The same manager's `algorithms/passthrough.py`, `return payload` |
-| `cluster_service_manager` | `cluster-service-manager/service-manager/interfaces/mqtt_client.py`, `run_algorithm(result)` | The same manager's `algorithms/passthrough.py`, `return payload` |
-
-F5 redeploys and attaches to the real process. Inspect its actual `job`, `result` or `payload`. Routing callbacks run when workers query routes; they are not called for every application request. A warm route cache can therefore leave a control-plane breakpoint untouched while traffic continues. Use F10/F11/Shift+F11 to step, then Continue. Ctrl+Shift+F5 rebuilds and starts a fresh Debug/Release run after edits; Shift+F5 stops Debug and restores Release.
+The current balancing change is confined to NetManager. Root and cluster service-manager code is restored to its pre-refactor baseline; no algorithm class is installed there. Their ordinary Debug profiles remain available for inspecting existing API/MQTT handlers and control-plane messages. They do not handle every application request. Start with NetManager below to inspect this revision's actual change.
 
 ## 11. Debug NetManager with traffic from the load generator
 
-Open a worker's `NetManager` workspace. Choose **OAK: NetManager on worker (F5 rebuild + launch)**. The code path is `Datapath.resolveRoute` → `balancing.Select` → the selected class's `Pick` method. Useful breakpoints are:
+Open a worker's `NetManager` workspace. Choose **OAK: NetManager on worker (F5 rebuild + launch)**. The code path is `Datapath.resolveRoute` → `balancing.Default.Select` → the selected class's `Pick` method. Useful breakpoints are:
 
 | File under `node-net-manager` | Statement | Inspect |
 |---|---|---|
-| `cmd/root.go` | `balancing.Configure(...)` | Startup algorithm selection |
-| `proxy/Datapath.go` | `balancing.Select(...)` | `lookup.Entries`, destination service address |
-| `balancing/algorithm.go` | `current().Pick(...)` | Actual candidates and returned `index` |
+| `proxy/Datapath.go` | `balancing.Default.Select(...)` | `lookup.Entries`, destination service address |
+| `balancing/algorithm.go` | `s.algorithm.Pick(...)` | Actual candidates and returned `index` |
 | `balancing/random.go` | `return rand.IntN(...)` | Current default implementation |
 | `proxy/Datapath.go` | `tableEntry := &lookup.Entries[index]` | Chosen instance/node after the assignment executes |
 
@@ -255,7 +247,7 @@ Generate traffic from the real load-generator server using section 7 and the dep
 
 ## 12. Debug an algorithm class and check a reboot
 
-The [class standard](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) defines the contracts and registration. Debug those classes through the real service profiles above. Test fixtures, class-test launch profiles and standalone practice programs are not part of the current guide. The repository's original upstream tests remain separate from application execution.
+The [class standard](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) defines `Algorithm`, `Selector` and `Random`. The selected object is constructed as `Default = NewSelector(&Random{})`; no registry, environment selection or lifecycle callback is added. Test fixtures, class-test launch profiles and standalone practice programs are not part of the current guide. The repository's original upstream tests remain separate from application execution.
 
 Before rebooting a host, stop its active real-component debugger with Shift+F5 and wait for the restore task to finish. A paused manager can hold up workers while they register. After reboot, allow the root/cluster services to initialize and workers to reconnect. Check the relevant role from its remote terminal:
 

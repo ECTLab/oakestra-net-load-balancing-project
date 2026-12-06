@@ -8,7 +8,7 @@ This document maps the inspected code to proposed integration points. Linked fil
 server.register -> proxy.New -> Env.Resolver -> Proxy.SetResolver -> Listen
 packet -> Datapath.outgoingProxy -> cache Lookup
        -> resolveRoute -> resolver table lookup -> cache Revalidate
-       -> balancing.Select -> registered class (random by default) -> cache Install
+       -> balancing.Default.Select -> selected Random class -> cache Install
 
 MQTT job update -> RefreshServiceTable -> responseParser
                -> ReplaceJobEntries -> generation increment
@@ -17,8 +17,8 @@ MQTT job update -> RefreshServiceTable -> responseParser
 | Existing file | Verified behavior | HALO integration |
 |---|---|---|
 | [server/server.go](../node-net-manager/server/server.go) | Worker registration, MQTT initialization, proxy construction | Create selector/prober before packet loops start |
-| [proxy/Datapath.go](../node-net-manager/proxy/Datapath.go) | `balancing.Select` in `resolveRoute`, with random baseline | Invoke HALO only for its policy; return `ok=false` when no destination can be selected |
-| [proxy/ProxyTunnel.go](../node-net-manager/proxy/ProxyTunnel.go) | Owns I/O and Datapath instance | Reuse the registered selector hook; keep optimization outside packet loops |
+| [proxy/Datapath.go](../node-net-manager/proxy/Datapath.go) | `balancing.Default.Select` in `resolveRoute`, with random baseline | Invoke HALO only for its policy; return `ok=false` when no destination can be selected |
+| [proxy/ProxyTunnel.go](../node-net-manager/proxy/ProxyTunnel.go) | Owns I/O and Datapath instance | Reuse the existing selector call; keep optimization outside packet loops |
 | [resolver/ServiceResolver.go](../node-net-manager/resolver/ServiceResolver.go) | Background resolution, installation, refresh | Validate policy versions before replacing tables |
 | [resolver/tableQueryRequests.go](../node-net-manager/resolver/tableQueryRequests.go) | Converts responses into `TableEntry` | Copy policy and real destination/cluster identity; currently assigns `Cluster: 0` |
 | [mqtt/Tablequery.go](../node-net-manager/mqtt/Tablequery.go) | `Sip` and `ServiceInstance` decoding | Add policy and cluster identity to the receive contract |
@@ -41,9 +41,9 @@ The current publisher ultimately returns `nil` and does not consistently expose 
 
 Suggested cluster methods are `on_report`, `compute_local`, `on_root_decision`, and `build_policy`; the root can expose `compute_shares`. These are proposed names, not existing interfaces. Inject transport/storage callbacks and keep numerical calculations separate from I/O.
 
-The existing Go class returns a candidate index and `balancing.Select` validates it into an explicit `(index, ok)` result. A negative/out-of-range index or empty list rejects selection. Use this contract rather than adding a second registry. Root/cluster already have Python package discovery and startup initialization. Their future HALO calculation methods and inputs remain to be implemented; see the [class standard](readme.md#implemented-algorithm-class-standard).
+The current selector checks the existing class's candidate index and returns `(index, ok)`. Its only implementation is `Random`. There is no algorithm registry, root/cluster class initialization or lifecycle hook in the current code; see the [minimal class standard](readme.md#implemented-algorithm-class-standard). The calculations, input types and manager integration in this plan remain proposed.
 
-Add future implementation tests beside their classes. Proposed test files are not production files. Keep the four existing English Markdown guides. The requested `latex-reference` directory is a reference snapshot, not an additional implementation guide.
+Keep the four existing English Markdown guides. The `latex-reference` directory is a reference snapshot, not an additional implementation guide.
 
 ## Cluster-manager edits
 

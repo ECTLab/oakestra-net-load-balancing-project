@@ -239,24 +239,16 @@ python3 debug-guide/helpers/linux/console.py restore cluster_service_manager
 
 ## ۱۰. دیباگ مدیرهای واقعی شبکه در Python
 
-با `Develop.ps1` سرور ریشه یا خوشه را باز کنید و پروفایل Debug همان سرویس را انتخاب کنید. در محل فراخوانی الگوریتم و داخل کلاس breakpoint بگذارید:
-
-| سرویس | محل فراخوانی | داخل کلاس |
-|---|---|---|
-| `root_service_manager` | فایل `root-service-manager/service-manager/operations/instances_management.py`، دستور `run_algorithm(job)` | فایل `algorithms/passthrough.py` همان مدیر، دستور `return payload` |
-| `cluster_service_manager` | فایل `cluster-service-manager/service-manager/interfaces/mqtt_client.py`، دستور `run_algorithm(result)` | فایل `algorithms/passthrough.py` همان مدیر، دستور `return payload` |
-
-با F5 سرویس واقعی دوباره مستقر و به دیباگر متصل می‌شود. متغیرهای واقعی `job`، `result` یا `payload` را بررسی کنید. این توابع هنگام دریافت پرس‌وجوی مسیر از Worker اجرا می‌شوند؛ لازم نیست به ازای هر درخواست برنامه اجرا شوند. بنابراین وجود مسیر در cache می‌تواند باعث شود با وجود ادامهٔ ترافیک، این breakpointها فعال نشوند. با F10 و F11 و Shift+F11 جلو بروید و سپس Continue بزنید. پس از تغییر و ذخیرهٔ کد، Ctrl+Shift+F5 اجرای تازه را شروع می‌کند. Shift+F5 دیباگ را متوقف و Release را بازیابی می‌کند.
+تغییر فعلی لودبالانسر فقط در NetManager است؛ کد ریشه و مدیر خوشه به نسخهٔ پیش از این تغییر برگشته و کلاس الگوریتمی به آن‌ها اضافه نشده است. برای بررسی رفتار اصلی Oakestra همچنان می‌توان با `Develop.ps1` سرور ریشه یا خوشه و پروفایل Debug همان سرویس را باز کرد و در تابع واقعی API یا MQTT breakpoint گذاشت. این کنترلرها پیام‌های مسیریابی را پردازش می‌کنند و محل عبور تک‌تک درخواست‌های برنامه نیستند. برای بررسی تغییر فعلی، از بخش بعد و NetManager شروع کنید.
 
 ## ۱۱. دیباگ NetManager با ترافیک Load Generator
 
-روی Worker، محیط `NetManager` و پروفایل **OAK: NetManager on worker (F5 rebuild + launch)** را انتخاب کنید. مسیر اجرا `Datapath.resolveRoute` سپس `balancing.Select` و در ادامه متد `Pick` کلاس انتخاب‌شده است. نقاط مناسب برای breakpoint عبارت‌اند از:
+روی Worker، محیط `NetManager` و پروفایل **OAK: NetManager on worker (F5 rebuild + launch)** را انتخاب کنید. مسیر اجرا `Datapath.resolveRoute` سپس `balancing.Default.Select` و در ادامه متد `Pick` کلاس `Random` است. نقاط مناسب برای breakpoint عبارت‌اند از:
 
 | فایل در `node-net-manager` | دستور | متغیر مورد بررسی |
 |---|---|---|
-| `cmd/root.go` | `balancing.Configure(...)` | انتخاب الگوریتم در شروع سرویس |
-| `proxy/Datapath.go` | `balancing.Select(...)` | مقصد سرویس و `lookup.Entries` |
-| `balancing/algorithm.go` | `current().Pick(...)` | مقصدهای واقعی و اندیس خروجی `index` |
+| `proxy/Datapath.go` | `balancing.Default.Select(...)` | مقصد سرویس و `lookup.Entries` |
+| `balancing/algorithm.go` | `s.algorithm.Pick(...)` | مقصدهای واقعی و اندیس خروجی `index` |
 | `balancing/random.go` | `return rand.IntN(...)` | اجرای الگوریتم پیش‌فرض فعلی |
 | `proxy/Datapath.go` | `tableEntry := &lookup.Entries[index]` | مقصد انتخاب‌شده، پس از اجرای خط انتساب |
 
@@ -266,7 +258,7 @@ python3 debug-guide/helpers/linux/console.py restore cluster_service_manager
 
 ## ۱۲. دیباگ کلاس الگوریتم و بررسی پس از ریست سرور
 
-[استاندارد کلاس الگوریتم](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) قراردادها و ثبت کلاس را توضیح می‌دهد. کلاس‌ها را با پروفایل سرویس واقعی بالا دیباگ کنید. فایل‌های دادهٔ ساختگی، پروفایل تست مستقل کلاس و برنامهٔ تمرینی در راهنمای فعلی وجود ندارند. تست‌های اصلی قبلی مخزن از مسیر اجرای برنامه جدا هستند.
+[استاندارد کلاس الگوریتم](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) واسط `Algorithm`، ساختار `Selector` و کلاس `Random` را توضیح می‌دهد. نمونهٔ انتخاب‌شده در همان فایل `algorithm.go` با `Default = NewSelector(&Random{})` ساخته می‌شود. فعلاً هیچ الگوریتم دیگر، ثبت پویا، تنظیم انتخاب در راه‌اندازی یا callback جدیدی وجود ندارد. فایل‌های دادهٔ ساختگی، پروفایل تست مستقل کلاس و برنامهٔ تمرینی نیز حذف شده‌اند. تست‌های اصلی قبلی مخزن از مسیر اجرای برنامه جدا هستند.
 
 پیش از ریست سرور، دیباگر سرویس واقعی را با Shift+F5 متوقف کنید و منتظر پایان کار restore بمانید. توقف مدیر خوشه روی breakpoint می‌تواند ثبت Workerها را معطل کند. پس از ریست نیز برای راه‌اندازی روت و خوشه‌ها و اتصال دوبارهٔ Workerها زمان بدهید. در ترمینال سرور مربوط بررسی کنید:
 

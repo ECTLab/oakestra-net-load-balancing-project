@@ -1,6 +1,6 @@
 # High-level HALO design for the networking project
 
-This plan integrates calculation and forwarding classes with this repository's existing processes. The [algorithm](algorithm.md) defines the mathematics; the [low-level plan](skeleton-implementation-low-level.md) defines exact files and contracts. The basic class registry and native routing hooks are implemented; the proposed HALO calculations and messages are not. See the [current class standard](readme.md#implemented-algorithm-class-standard).
+This plan integrates calculation and forwarding classes with this repository's existing processes. The [algorithm](algorithm.md) defines the mathematics; the [low-level plan](skeleton-implementation-low-level.md) defines exact files and contracts. Only the NetManager Random-class selection call is implemented; the proposed HALO calculations and messages are not. See the [current class standard](readme.md#implemented-algorithm-class-standard).
 
 ## Components and communication
 
@@ -40,9 +40,9 @@ Paths below are relative to this repository root. Every proposed file is new; no
 | `node-net-manager/balancing/types.go` | `HALOPolicy`, rows, destinations, and identities | MQTT decoding, service table, and selector |
 | `node-net-manager/telemetry/ping.go` | Independent probe schedule, aggregation, and publishing | After NetManager registration |
 
-The Python `algorithms` packages already contain the class contract, discovery and `register` decorator. Add each future algorithm as a registered subclass, keeping its future input/output types with it. Go uses the existing `balancing.Register` contract. Reuse these frameworks and the existing processes.
+Python algorithm packages, their startup initialization and calculation callbacks are future additions. No algorithm class is currently installed in root or cluster managers. NetManager currently has only the `Algorithm.Pick` contract and `Default = NewSelector(&Random{})` in `balancing/algorithm.go`.
 
-Framework initialization already occurs after Mongo and before MQTT/WSGI. It creates the configured class once per service-manager process and reuses it. The future HALO class still needs telemetry adapters and calculation callbacks; the current passthrough hook processes native route responses only.
+If manager algorithms are added later, initialize them after Mongo and before MQTT/WSGI, then reuse the selected object. Their HALO calculations and telemetry adapters are not part of the current minimal refactor.
 
 The instance can be stored in `app.extensions["load_balancing_algorithm"]`. Receive callbacks submit valid data to a computation worker; they do not run a solver or blocking HTTP request. Allow one active computation per service and coalesce later reports into its next input snapshot.
 
