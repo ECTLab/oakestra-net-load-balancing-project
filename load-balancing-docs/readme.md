@@ -1,6 +1,6 @@
 # HALO implementation guide for the networking project
 
-These four documents specify HALO for this repository: cluster and root network-manager calculations, weight-table delivery, and edge WRR. They are an implementation plan. The HALO calculations, telemetry and policy messages remain proposed. Only the small NetManager Random-class refactor is implemented, as documented below.
+These four documents specify HALO for this repository: cluster and root network-manager calculations, weight-table delivery, and edge WRR. They are an implementation plan. The HALO calculations, measurements and weight policies remain proposed. Random destination selection and the empty three-level control scaffold below are implemented.
 
 ## Baseline and scope
 
@@ -30,22 +30,67 @@ Reference entry points: [LaTeX master](latex-reference/AUTthesis.tex), [matching
 
 ## Implemented algorithm-class standard
 
-This revision changes one existing production call site: the random destination choice in `node-net-manager/proxy/Datapath.go`. The expression now calls `balancing.Default.Select`, which delegates to an `Algorithm` implementation. `Random` is the only implementation and still uses the original `rand.IntN(len(candidates))` operation.
+The Random refactor changes one existing packet-selection call site: the random destination choice in `node-net-manager/proxy/Datapath.go`. The expression now calls `balancing.Default.Select`, which delegates to an `Algorithm` implementation. `Random` is the only implementation and still uses the original `rand.IntN(len(candidates))` operation.
 
 | Added file | Purpose |
 |---|---|
 | [balancing/algorithm.go](../node-net-manager/balancing/algorithm.go) | `Algorithm.Pick` interface; `Selector` holds the selected object and checks its returned index |
 | [balancing/random.go](../node-net-manager/balancing/random.go) | Stateless `Random` implementation using the existing candidate list |
 
-The selected object is constructed in `algorithm.go` as `Default = NewSelector(&Random{})`. There is no registry, environment selector or extra initialization in the existing startup code. The input remains the existing `TableEntry` slice; its fields, ordering, serialization and database representation are unchanged. No other algorithm or synthetic input is supplied.
+The selected object is constructed in `algorithm.go` as `Default = NewSelector(&Random{})`. The Random selection needs no registry, environment selector or startup initialization. The input remains the existing `TableEntry` slice; its fields, ordering, serialization and database representation are unchanged. No other destination-selection algorithm or synthetic application input is supplied. The empty HALO control hooks below do not implement destination selection.
 
-The selector returns `(index, ok)`. An empty list, a missing selected object or an out-of-range result gives `ok=false`; the caller does not choose another destination. Existing flow caching and table refresh logic remain in Oakestra's original code. Root/cluster network managers and `ServiceResolver.go` are unchanged from the baseline before this class refactor.
+The selector returns `(index, ok)`. An empty list, a missing selected object or an out-of-range result gives `ok=false`; the caller does not choose another destination. Existing flow caching and table refresh logic remain in Oakestra's original code. `ServiceResolver.go`, the translation table, database models and placement code remain unchanged. Separate control hooks are now installed in the network managers.
 
 ### Debug the changed code
 
 Use **OAK: NetManager on worker (F5 rebuild + launch)**. Place breakpoints at `balancing.Default.Select(...)` in `Datapath.go`, `s.algorithm.Pick(...)` in `algorithm.go`, and `rand.IntN(...)` in `random.go`. Supply actual application traffic from the load-generator server through the service-VIP/overlay path. An established flow can reuse its cached destination, so following a new selection requires a new flow. See the [development manual](../debug-guide/README.md#11-debug-netmanager-with-traffic-from-the-load-generator).
 
-The HALO manager calculations and weight transport described elsewhere in these guides are future implementation plans. They are not installed by this minimal Random refactor. The core repository's [existing placement contract](https://github.com/ECTLab/oakestra-load-balancing-project/blob/lb_develop/load-balancing-docs/readme.md#existing-algorithm-class-standard) is separate from this packet-selection call.
+The HALO manager calculations and populated weight policies described elsewhere remain future implementation plans. The scaffold carries only empty control objects. The core repository's [existing placement contract](https://github.com/ECTLab/oakestra-load-balancing-project/blob/lb_develop/load-balancing-docs/readme.md#existing-algorithm-class-standard) is separate from this packet-selection call.
+
+## Implemented empty control scaffold
+
+```text
+NetManager Halo.Report() -> existing MQTT connection
+  nodes/<worker>/net/balancing/report: {}
+    -> cluster Halo.on_worker_report(worker_id, WorkerReport())
+       -> local WorkerUpdate() -> nodes/<worker>/net/balancing/update: {}
+       -> ClusterSummary() -> existing root HTTP address
+          POST /api/net/balancing/report
+          {cluster_address, cluster_name, summary: {}}
+            -> root Halo.on_cluster_report(registered_cluster_id, ClusterSummary())
+            <- ClusterUpdate(): {}
+       -> cluster Halo.on_root_update(RootUpdate())
+       -> WorkerUpdate() -> nodes/<worker>/net/balancing/update: {}
+    -> NetManager Halo.Apply(Update())
+```
+
+The worker sends one report after each successful MQTT connection/subscription. There is no sampling interval, periodic telemetry, measurement, capacity estimate, optimization or WRR in this scaffold. `{}` is the serialized empty contract requested for this phase, not generated measurement data. Worker IDs come from the existing MQTT topic; root cluster IDs come from the existing registered-cluster collection. Worker details are not forwarded to the root.
+
+| Code | Role |
+|---|---|
+| [worker halo.go](../node-net-manager/balancing/halo.go) | Empty `Report`/`Update`, `Controller` interface and selected `Halo` class |
+| [worker MQTT adapter](../node-net-manager/mqtt/Balancing.go) | Marshal/report and decode/apply through the existing MQTT client |
+| [cluster types](../cluster-service-manager/service-manager/algorithms/types.py), [Halo](../cluster-service-manager/service-manager/algorithms/halo.py), [selection](../cluster-service-manager/service-manager/algorithms/__init__.py) | Empty worker report, cluster summary, root update and worker update; protocol and selected class |
+| [cluster MQTT adapter](../cluster-service-manager/service-manager/interfaces/mqtt_client.py) | Execute local hook; publish local output before forwarding summary in a background thread; apply returned root output |
+| [root HTTP client](../cluster-service-manager/service-manager/interfaces/root_service_manager_requests.py) | Reuse root address/cluster identity; bounded HTTP timeout |
+| [root types](../root-service-manager/service-manager/algorithms/types.py), [Halo](../root-service-manager/service-manager/algorithms/halo.py), [selection](../root-service-manager/service-manager/algorithms/__init__.py) | Empty summary/update; protocol and selected root class |
+| [root API](../root-service-manager/service-manager/service_manager.py) | Receive summary, check existing cluster registration, invoke root class and return output |
+
+Each new algorithm supplies one class implementing the relevant interface. Select it explicitly in that layer's existing selection location (`Control` in Go or `algorithms/__init__.py` in Python). No registry, environment selector, service, database collection or broker is added. Root and cluster callbacks are control-plane events, not calls for each application request. Future stateful implementations must handle concurrent callbacks; the current classes are stateless no-ops.
+
+### Why these small transport additions are necessary
+
+The old `lab/netmanager/patched/mqtt/Tablequery.go` and table parser carried policy/weights in existing service responses. The old `lab/netmanager/balancing/report.go`, however, wrote a local file for lab tools to retrieve; it was not a worker-to-cluster-to-root telemetry route. Copying it would not supply the missing upward path. Its weight conversion/calculation is not copied either.
+
+The service-table query/cache and deployment-status routes keep their existing jobs. A report must not pretend to be a deployment or bypass a cache just to run the root. Two message names under the existing `nodes/<worker>/net/` prefix and one endpoint under the existing root `/api/net/` API reserve the control round trip without changing those routes, the translation table, MongoDB or the core repository. The cluster already subscribes to this prefix. Deployments with custom MQTT ACLs must permit these two names for the owning worker/cluster; no new listener or port is used.
+
+The root returns to the reporting cluster over the same HTTP request, and the cluster sends the result to the reporting worker. There is no root-wide broadcast or persistent policy store yet. Local output does not wait for root availability. Missing root configuration, rejection, timeout or an invalid reply leaves current Random routing active. This is not a finished asynchronous HALO policy-publication protocol.
+
+The existing MQTT publisher used to return `nil` after failures/timeouts; it now returns the actual error while retaining error logs. The reconnect subscription map is read under its existing lock. These small corrections are required by the new report sender; no new transport implementation is introduced.
+
+## Scaffold verification
+
+Production NetManager build and the existing proxy/table-cache tests passed. Reconnecting all four actual workers produced four empty reports, eight empty updates and four successful root HTTP reports. The real new hook breakpoints, locals and stepping were checked in root/cluster Python and worker Go without editing application source for the tests. All 28 source processes were restored to Release and cached tools were unchanged. This verifies the scaffold, not HALO optimization or request-level performance. See the [verification record](../debug-guide/reports/verification-2026-12-06.json).
 
 ## Responsibility boundary
 
@@ -72,7 +117,7 @@ Users may enter any cluster directly. A static host-port mapping, however, does 
 
 ## Delivery boundary
 
-This revision updates the four existing English guides and adds the requested `latex-reference` snapshot. No HALO runtime implementation or experimental result is added. The same reference copy is supplied to both repositories for citation; each guide still specifies only its own implementation and the shared boundary contracts.
+This revision updates the four existing English guides and adds the requested `latex-reference` snapshot. Only the empty control scaffold is added at runtime; no HALO calculation or experimental result is supplied. The same reference copy is supplied to both repositories for citation; each guide still specifies only its own implementation and the shared boundary contracts.
 
 ## Self-contained implementation boundary
 

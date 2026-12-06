@@ -1,5 +1,8 @@
 # Low-level HALO plan for the networking project
 
+Implemented scope: [empty control scaffold](readme.md#implemented-empty-control-scaffold). Its reports and updates are `{}` and are sent once on MQTT connection. Everything below describing measurements, capacities, policies, WRR, persistence or periodic collection is a future implementation specification, not an installed feature. Extend the existing scaffold types/classes when implementing that specification; do not add a parallel framework.
+
+
 This document maps the inspected code to proposed integration points. Linked files exist; new paths in backticks are proposals. The mathematics is defined in [algorithm.md](algorithm.md), not replaced by another objective here.
 
 ## Existing execution map
@@ -36,12 +39,12 @@ The current publisher ultimately returns `nil` and does not consistently expose 
 | `node-net-manager/balancing/types.go` | `HALOPolicy`, `HALORow`, `HALODestination`, and source/destination identities |
 | `node-net-manager/balancing/halo.go` | Go selector struct, policy installation, WRR state, cleanup, and explicit unavailable result |
 | `node-net-manager/telemetry/ping.go` | Independent probing interval, aggregation, validity, and publishing; probe-report types can stay here |
-| `cluster-service-manager/service-manager/algorithms/halo_cluster.py` | Cluster class, input types, per-service state, and solver outputs |
-| `root-service-manager/service-manager/algorithms/halo_root.py` | Root class, summaries, shares, and decision states |
+| `cluster-service-manager/service-manager/algorithms/halo.py` | Cluster class, input types, per-service state, and solver outputs |
+| `root-service-manager/service-manager/algorithms/halo.py` | Root class, summaries, shares, and decision states |
 
 Suggested cluster methods are `on_report`, `compute_local`, `on_root_decision`, and `build_policy`; the root can expose `compute_shares`. These are proposed names, not existing interfaces. Inject transport/storage callbacks and keep numerical calculations separate from I/O.
 
-The current selector checks the existing class's candidate index and returns `(index, ok)`. Its only implementation is `Random`. There is no algorithm registry, root/cluster class initialization or lifecycle hook in the current code; see the [minimal class standard](readme.md#implemented-algorithm-class-standard). The calculations, input types and manager integration in this plan remain proposed.
+The current selector checks the existing class's candidate index and returns `(index, ok)`. Its only implementation is `Random`. There is no algorithm registry. Root/cluster empty control hooks now exist; see the [minimal class standard](readme.md#implemented-algorithm-class-standard). The populated calculation/measurement types and policy integration in this plan remain proposed; the empty contracts above already exist.
 
 Keep the four existing English Markdown guides. The `latex-reference` directory is a reference snapshot, not an additional implementation guide.
 
@@ -56,7 +59,7 @@ Keep the four existing English Markdown guides. The `latex-reference` directory 
 | [network/tablequery/resolution.py](../cluster-service-manager/service-manager/network/tablequery/resolution.py) | Carry policy in `service_ip`; return a compatible policy and destination snapshot |
 | [operations/instances_management.py](../cluster-service-manager/service-manager/operations/instances_management.py) | Schedule recomputation on deployment/removal changes |
 
-The MQTT client already subscribes to `nodes/+/net/#`, but no HALO producer/handler exists yet. NodeEngine's proposed message is outside that wildcard and requires its own subscription.
+The MQTT client subscribes to `nodes/+/net/#` and handles the empty balancing report. A populated measurement producer/handler is still future work. NodeEngine's proposed message is outside that wildcard and requires its own subscription.
 
 For an existing job, `mongo_update_job` refreshes instances rather than weights. Add an explicit policy-writing function and publish only after storage completes. `mongo_init` drops the jobs cache, so startup must rebuild policies from valid reports.
 

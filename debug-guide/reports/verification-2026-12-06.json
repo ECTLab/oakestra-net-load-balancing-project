@@ -1251,7 +1251,8 @@
     "no_application_code_change_required": true,
     "server_checkouts_fast_forwarded_preserving_existing_edits": true
   },
-  "current_minimal_random_revision": {
+  "previous_minimal_random_revision": {
+    "historical": true,
     "date": "2026-12-06",
     "historical_verification_entries_above_include_now_removed_fixtures": true,
     "production_scope_relative_to_pre_refactor_baseline": [
@@ -1347,5 +1348,73 @@
     ],
     "new_synthetic_algorithm_input_generated": false,
     "production_build_and_release_deployment_passed": true
+  },
+  "empty_control_scaffold_revision": {
+    "source_commit_network": "3491fbdfd2b0670f2eb9b090fa6ff8054294cb7c",
+    "network_only_application_change": true,
+    "core_application_changed": false,
+    "empty_reports_on_mqtt_connection_only": true,
+    "periodic_measurement_or_weight_calculation_implemented": false,
+    "new_synthetic_application_input_generated": false,
+    "existing_go_proxy_and_table_cache_tests_passed": true,
+    "production_netmanager_build_passed": true,
+    "python_files_parsed": 53,
+    "round_trip": {
+      "passed": true,
+      "cluster_captures": [
+        {
+          "cluster": "oak-cluster-a",
+          "workers": 2,
+          "reports": 2,
+          "updates": 4,
+          "empty_contracts": true
+        },
+        {
+          "cluster": "oak-cluster-b",
+          "workers": 2,
+          "reports": 2,
+          "updates": 4,
+          "empty_contracts": true
+        }
+      ],
+      "root_successful_reports": 4,
+      "generated_application_data": false
+    },
+    "debugger_checks": {
+      "oak-cluster-a-debug": {
+        "component": "cluster_service_manager",
+        "actual_hook_breakpoints": [
+          "on_worker_report",
+          "on_root_update"
+        ],
+        "variables": true,
+        "step_over": true,
+        "source_unmodified": true
+      },
+      "oak-root-debug": {
+        "component": "root_service_manager",
+        "actual_hook_breakpoints": [
+          "on_cluster_report"
+        ],
+        "variables": true,
+        "step_over": true,
+        "source_unmodified": true
+      },
+      "oak-worker-a1-debug": {
+        "component": "NetManager",
+        "native_stepping": true,
+        "step_into": true,
+        "step_over": true,
+        "step_out": true,
+        "application_source_unmodified": true,
+        "breakpoint_line": 16,
+        "stack_and_variables": true,
+        "continued": true
+      }
+    },
+    "final_source_release_processes": 28,
+    "all_eight_hosts_checked": true,
+    "tools_reused_without_reinstallation": true,
+    "all_debuggers_restored": true
   }
 }

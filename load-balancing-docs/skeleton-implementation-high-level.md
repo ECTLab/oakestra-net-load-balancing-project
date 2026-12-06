@@ -1,6 +1,9 @@
 # High-level HALO design for the networking project
 
-This plan integrates calculation and forwarding classes with this repository's existing processes. The [algorithm](algorithm.md) defines the mathematics; the [low-level plan](skeleton-implementation-low-level.md) defines exact files and contracts. Only the NetManager Random-class selection call is implemented; the proposed HALO calculations and messages are not. See the [current class standard](readme.md#implemented-algorithm-class-standard).
+Implemented scope: [empty control scaffold](readme.md#implemented-empty-control-scaffold). Its reports and updates are `{}` and are sent once on MQTT connection. Everything below describing measurements, capacities, policies, WRR, persistence or periodic collection is a future implementation specification, not an installed feature. Extend the existing scaffold types/classes when implementing that specification; do not add a parallel framework.
+
+
+This plan integrates calculation and forwarding classes with this repository's existing processes. The [algorithm](algorithm.md) defines the mathematics; the [low-level plan](skeleton-implementation-low-level.md) defines exact files and contracts. Random selection and empty control hooks are implemented; populated HALO messages and calculations are not. See the [current class standard](readme.md#implemented-algorithm-class-standard).
 
 ## Components and communication
 
@@ -30,17 +33,17 @@ An edge may originate traffic without hosting the target service. It has a sourc
 
 ## Class locations and startup
 
-Paths below are relative to this repository root. Every proposed file is new; none is claimed to exist already.
+Paths below are relative to this repository root. The current empty class/type locations are listed in the scaffold link above. The table below describes their future responsibilities; reuse those classes.
 
 | Proposed file | Class or data | Existing startup point |
 |---|---|---|
-| `cluster-service-manager/service-manager/algorithms/halo_cluster.py` | `HALOClusterAlgorithm` and local types | [Cluster service_manager.py](../cluster-service-manager/service-manager/service_manager.py) |
-| `root-service-manager/service-manager/algorithms/halo_root.py` | `HALORootAlgorithm` and summary types | [Root service_manager.py](../root-service-manager/service-manager/service_manager.py) |
+| `cluster-service-manager/service-manager/algorithms/halo.py` | `Halo` and local types | [Cluster service_manager.py](../cluster-service-manager/service-manager/service_manager.py) |
+| `root-service-manager/service-manager/algorithms/halo.py` | `Halo` and summary types | [Root service_manager.py](../root-service-manager/service-manager/service_manager.py) |
 | `node-net-manager/balancing/halo.go` | Go `HALO` selector and WRR state | [server.register](../node-net-manager/server/server.go), then the Datapath selection hook |
 | `node-net-manager/balancing/types.go` | `HALOPolicy`, rows, destinations, and identities | MQTT decoding, service table, and selector |
 | `node-net-manager/telemetry/ping.go` | Independent probe schedule, aggregation, and publishing | After NetManager registration |
 
-Python algorithm packages, their startup initialization and calculation callbacks are future additions. No algorithm class is currently installed in root or cluster managers. NetManager currently has only the `Algorithm.Pick` contract and `Default = NewSelector(&Random{})` in `balancing/algorithm.go`.
+Empty Python algorithm packages and callbacks now exist in the managers, as documented in the current scaffold. Their numerical calculations and populated contracts remain future work. NetManager keeps `Default = NewSelector(&Random{})` for destination selection and has the separate empty `Controller` control hooks.
 
 If manager algorithms are added later, initialize them after Mongo and before MQTT/WSGI, then reuse the selected object. Their HALO calculations and telemetry adapters are not part of the current minimal refactor.
 

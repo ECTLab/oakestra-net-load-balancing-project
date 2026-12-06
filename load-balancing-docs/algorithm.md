@@ -1,5 +1,8 @@
 # HALO algorithm: networking-project responsibilities
 
+Implemented scope: [empty control scaffold](readme.md#implemented-empty-control-scaffold). Its reports and updates are `{}` and are sent once on MQTT connection. Everything below describing measurements, capacities, policies, WRR, persistence or periodic collection is a future implementation specification, not an installed feature. Extend the existing scaffold types/classes when implementing that specification; do not add a parallel framework.
+
+
 This document specifies the cluster network manager, root network manager, and edge selector. The [high-level plan](skeleton-implementation-high-level.md) maps their execution, and the [low-level plan](skeleton-implementation-low-level.md) maps existing code and proposed contracts. This version uses only the base cost method.
 
 ## Sources and calculation order
