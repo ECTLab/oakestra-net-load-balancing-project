@@ -3,6 +3,7 @@ package mqtt
 import (
 	"NetManager/logger"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -66,14 +67,21 @@ func InitNetMqttClient(clientid string, brokerurl string, brokerport string, mqt
 			log.Println("Connected to the MQTT broker")
 
 			topicsQosMap := make(map[string]byte)
+			netMqttClient.mqttTopicsMutex.RLock()
 			for key, _ := range netMqttClient.topics {
 				topicsQosMap[key] = 1
 			}
+			netMqttClient.mqttTopicsMutex.RUnlock()
 
 			//subscribe to all the topics
 			tqtoken := client.SubscribeMultiple(topicsQosMap, subscribeHandlerDispatcher)
 			tqtoken.Wait()
+			if tqtoken.Error() != nil {
+				logger.ErrorLogger().Printf("MQTT subscribe: %v", tqtoken.Error())
+				return
+			}
 			log.Printf("Subscribed to topics \n")
+			go netMqttClient.PublishBalancingReport()
 
 		}
 
@@ -85,6 +93,8 @@ func InitNetMqttClient(clientid string, brokerurl string, brokerport string, mqt
 			netMqttClient.tableQueryRequestCache.TablequeryResultMqttHandler
 		netMqttClient.topics[fmt.Sprintf("nodes/%s/net/subnetwork/result", netMqttClient.clientID)] =
 			subnetworkAssignmentMqttHandler
+		netMqttClient.topics[fmt.Sprintf("nodes/%s/net/balancing/update", netMqttClient.clientID)] =
+			balancingUpdateHandler
 
 		opts := mqtt.NewClientOptions()
 		opts.AddBroker(fmt.Sprintf("tcp://%s:%s", netMqttClient.brokerUrl, netMqttClient.brokerPort))
@@ -129,10 +139,15 @@ func (netmqtt *NetMqttClient) PublishToBroker(topic string, payload string) erro
 	logger.DebugLogger().Printf("MQTT - publish to - %s - the payload - %s", topic, payload)
 	token := netmqtt.mainMqttClient.Publish(fmt.Sprintf("nodes/%s/net/%s", netmqtt.clientID, topic), 1, false, payload)
 	netmqtt.mqttWriteMutex.Unlock()
-	if token.WaitTimeout(time.Second*5) && token.Error() != nil {
-		log.Printf("ERROR: MQTT PUBLISH: %s", token.Error())
+	if !token.WaitTimeout(time.Second * 5) {
+		err := errors.New("MQTT publish timed out")
+		log.Printf("ERROR: %v", err)
+		return err
 	}
-	return nil
+	if token.Error() != nil {
+		log.Printf("ERROR: MQTT PUBLISH: %v", token.Error())
+	}
+	return token.Error()
 }
 
 func (netmqtt *NetMqttClient) RegisterTopic(topic string, handler mqtt.MessageHandler) {

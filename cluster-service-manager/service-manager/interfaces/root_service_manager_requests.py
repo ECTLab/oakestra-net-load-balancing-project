@@ -24,6 +24,25 @@ def _cluster_identity_params():
     return params
 
 
+def root_balancing_report(summary):
+    """Reuse the root HTTP address and registered cluster identity."""
+    data = {**_cluster_identity_params(), "summary": summary}
+    try:
+        response = requests.post(
+            ROOT_SERVICE_MANAGER_ADDR + "/api/net/balancing/report",
+            json=data,
+            timeout=(2, 2),
+        )
+        response.raise_for_status()
+        result = response.json()
+        if not isinstance(result, dict):
+            raise ValueError("expected a JSON object")
+        return result
+    except (requests.exceptions.RequestException, ValueError):
+        logger.warning("Root balancing report unavailable; keeping local routing")
+        return None
+
+
 def root_service_manager_get_subnet():
     logger.info("get subnet - logging")
     try:

@@ -1,6 +1,10 @@
 import os
 import socket
 from datetime import timedelta
+from dataclasses import asdict
+
+from algorithms import default as balancing
+from algorithms.types import ClusterSummary
 
 from flask import Flask, request
 from flask_jwt_extended import JWTManager
@@ -11,6 +15,7 @@ from flask_swagger_ui import get_swaggerui_blueprint
 from blueprints.netinfo_blueprints import netinfoblp
 from interfaces.jwt_generator_requests import get_public_key
 from interfaces.mongodb_requests import mongo_init
+from interfaces.mongodb_requests import mongo_get_cluster_by_ip
 import logging
 from net_logging import configure_logging
 from network import subnetwork_management, routes_interests
@@ -205,8 +210,35 @@ def instance_undeployment(_id, instance_number):
     return instances_management.undeploy_request(str(_id), int(instance_number))
 
 
-# .............. Table query Endpoints .................#
+# .............. Balancing reports ....................#
 # ......................................................#
+
+
+@app.route("/api/net/balancing/report", methods=["POST"])
+def balancing_report():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return "Invalid report", 400
+    address = data.get("cluster_address")
+    summary = data.get("summary")
+    if not isinstance(address, str) or not address or not isinstance(summary, dict):
+        return "Invalid cluster address or summary", 400
+    cluster = mongo_get_cluster_by_ip(sanitize(address))
+    if cluster is None:
+        return "Cluster is not registered", 400
+    try:
+        report = ClusterSummary(**summary)
+    except TypeError:
+        return "Invalid summary fields", 400
+    try:
+        result = balancing.on_cluster_report(str(cluster["cluster_id"]), report)
+        return asdict(result), 200
+    except Exception:
+        logger.exception("Balancing calculation failed; existing routes remain active")
+        return "Balancing calculation failed", 500
+
+
+# .............. Table query Endpoints .................#
 
 
 @app.route("/api/net/service/<service_name>/instances", methods=["GET"])
