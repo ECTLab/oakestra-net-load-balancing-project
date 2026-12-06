@@ -2,10 +2,10 @@ package proxy
 
 import (
 	"NetManager/TableEntryCache"
+	"NetManager/balancing"
 	"NetManager/logger"
 	"NetManager/proxy/iputils"
 	"NetManager/resolver"
-	"math/rand/v2"
 	"net/netip"
 	"sync"
 )
@@ -429,10 +429,11 @@ func (d *Datapath) resolveRoute(key FlowKey, version uint8) (Route, <-chan struc
 		return route, nil, true
 	}
 
-	// TODO: only does round-robin so far; ServiceIP policies belong here.
-	// rand.IntN is safe for concurrent use unlike a shared *rand.Rand,
-	// needed since replay goroutines can call in here too.
-	tableEntry := &lookup.Entries[rand.IntN(len(lookup.Entries))]
+	index, selected := balancing.Select(key.DstServiceIP, lookup.Entries)
+	if !selected {
+		return Route{}, nil, false
+	}
+	tableEntry := &lookup.Entries[index]
 
 	entryDstIPnet := tableEntry.Nsip
 	if version == 6 {

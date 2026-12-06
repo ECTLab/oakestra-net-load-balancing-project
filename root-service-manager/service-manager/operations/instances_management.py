@@ -2,6 +2,7 @@ from network.routes_interests import notify_job_instance_deployment
 from network.subnetwork_management import *
 from interfaces import mongodb_requests
 from network import tablequery, routes_interests
+from algorithms import run as run_algorithm
 from network.utils import sanitize
 
 
@@ -75,7 +76,7 @@ def get_service_instances(name=None, ip=None, cluster_ip=None, cluster_name=None
     if job.get("_id") is not None:
         job["_id"] = str(job["_id"])
 
-    return job, 200
+    return run_algorithm(job), 200
 
 
 def _prepare_instance_dict(instance_number, cluster_id):

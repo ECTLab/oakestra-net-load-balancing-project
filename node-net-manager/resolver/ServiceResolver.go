@@ -2,6 +2,7 @@ package resolver
 
 import (
 	"NetManager/TableEntryCache"
+	"NetManager/balancing"
 	"NetManager/logger"
 	"NetManager/model"
 	"NetManager/mqtt"
@@ -211,6 +212,7 @@ func (r *ServiceResolver) resolveServiceIP(addr netip.Addr) error {
 	if err := r.translationTable.ReplaceJobEntries(jobName, entryList); err != nil {
 		return err
 	}
+	balancing.Reset(jobName)
 
 	r.registerInterest(jobName)
 	r.registerInterest(addr.String()) // avoid re-querying this address too
@@ -272,18 +274,30 @@ func (r *ServiceResolver) RefreshServiceTable(jobname string) {
 	}
 	if err := r.translationTable.ReplaceJobEntries(jobname, entryList); err != nil {
 		logger.ErrorLogger().Println(err)
+		return
 	}
+	balancing.Reset(jobname)
 }
 
 func (r *ServiceResolver) RemoveServiceEntries(jobname string) {
 	err := r.translationTable.RemoveByJobName(jobname)
 	if err != nil {
 		logger.ErrorLogger().Printf("CRITICAL-ERROR: %v", err)
+		return
 	}
+	balancing.Forget(jobname)
 }
 
 // RemoveNsIPEntry removes the translation table entry that owns ip. Used by
 // the container/unikernel teardown paths.
 func (r *ServiceResolver) RemoveNsIPEntry(ip net.IP) error {
-	return r.translationTable.RemoveByNsip(ip)
+	addr, _ := TableEntryCache.AddrFromIP(ip)
+	entry, exists := r.translationTable.SearchByNsIP(addr)
+	if err := r.translationTable.RemoveByNsip(ip); err != nil {
+		return err
+	}
+	if exists {
+		balancing.Reset(entry.JobName)
+	}
+	return nil
 }

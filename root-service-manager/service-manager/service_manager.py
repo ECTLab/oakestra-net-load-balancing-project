@@ -17,6 +17,7 @@ from network import subnetwork_management, routes_interests
 from network.utils import sanitize
 from operations import instances_management, cluster_management
 from operations import service_management
+from algorithms import initialize as initialize_algorithm
 
 my_logger = configure_logging()
 app = Flask(__name__)
@@ -257,6 +258,7 @@ if __name__ == "__main__":
     import eventlet
 
     mongo_init(app)
+    initialize_algorithm(app, "OAK_ROOT_ALGORITHM")
     eventlet.wsgi.server(
         eventlet.listen(("::", int(MY_PORT)), family=socket.AF_INET6),
         app,

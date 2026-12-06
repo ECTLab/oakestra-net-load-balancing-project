@@ -1,6 +1,6 @@
 # High-level HALO design for the networking project
 
-This plan integrates calculation and forwarding classes with this repository's existing processes. The [algorithm](algorithm.md) defines the mathematics; the [low-level plan](skeleton-implementation-low-level.md) defines exact files and contracts. Proposed integration points are not implemented yet.
+This plan integrates calculation and forwarding classes with this repository's existing processes. The [algorithm](algorithm.md) defines the mathematics; the [low-level plan](skeleton-implementation-low-level.md) defines exact files and contracts. The basic class registry and native routing hooks are implemented; the proposed HALO calculations and messages are not. See the [current class standard](readme.md#implemented-algorithm-class-standard).
 
 ## Components and communication
 
@@ -40,11 +40,11 @@ Paths below are relative to this repository root. Every proposed file is new; no
 | `node-net-manager/balancing/types.go` | `HALOPolicy`, rows, destinations, and identities | MQTT decoding, service table, and selector |
 | `node-net-manager/telemetry/ping.go` | Independent probe schedule, aggregation, and publishing | After NetManager registration |
 
-Each new Python package also receives an empty `__init__.py`. Keep manager-specific input/output types with their class. Do not add another algorithm-registration framework or standalone HALO process. This checkout has no ready `Algorithm.Register` mechanism.
+The Python `algorithms` packages already contain the class contract, discovery and `register` decorator. Add each future algorithm as a registered subclass, keeping its future input/output types with it. Go uses the existing `balancing.Register` contract. Reuse these frameworks and the existing processes.
 
-Create the cluster class after `mongo_init(app)` and before `mqtt_init(app)`. Create the root class after `mongo_init(app)` and before WSGI starts. Create one class instance per existing service-manager process, and reuse it for incoming messages.
+Framework initialization already occurs after Mongo and before MQTT/WSGI. It creates the configured class once per service-manager process and reuses it. The future HALO class still needs telemetry adapters and calculation callbacks; the current passthrough hook processes native route responses only.
 
-The instance can be stored in `app.extensions["halo"]`. Receive callbacks submit valid data to a computation worker; they do not run a solver or blocking HTTP request. Allow one active computation per service and coalesce later reports into its next input snapshot.
+The instance can be stored in `app.extensions["load_balancing_algorithm"]`. Receive callbacks submit valid data to a computation worker; they do not run a solver or blocking HTTP request. Allow one active computation per service and coalesce later reports into its next input snapshot.
 
 Both existing [cluster](../cluster-service-manager/service-manager/Dockerfile) and [root](../root-service-manager/service-manager/Dockerfile) Dockerfiles run `python service_manager.py`; preserve that command. Legacy `start-up.sh` files refer to other filenames and are not the startup baseline for this plan.
 

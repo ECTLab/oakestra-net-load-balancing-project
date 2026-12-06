@@ -59,6 +59,7 @@ def make_workspace(root, host, component, mode):
     configurations = [c for c in workspace['launch']['configurations']
                       if (component_of(c) in owned and owned[component_of(c)]['role'] == host['role'])
                       or c['name'].startswith('OAK: Go demo')
+                      or (not core and c['name'].startswith('OAK: ' + host['role'] + ' algorithm class tests'))
                       or ((c.get('mode') == 'test' or c.get('preLaunchTask', '').startswith('OAK: build CLI ')) and host['role'] == 'worker')]
     selected = [c for c in configurations if component_of(c) == component and bool(c.get('noDebug')) == (mode == 'release')]
     if len(selected) != 1:

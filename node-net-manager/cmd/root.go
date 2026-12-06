@@ -1,10 +1,12 @@
 package cmd
 
 import (
+	"NetManager/balancing"
 	"NetManager/logger"
 	"NetManager/model"
 	"NetManager/network"
 	"log"
+	"os"
 	"time"
 
 	"NetManager/server"
@@ -38,6 +40,10 @@ func init() {
 }
 
 func startNetManager() error {
+	if err := balancing.Configure(os.Getenv("OAK_EDGE_ALGORITHM")); err != nil {
+		return err
+	}
+	log.Printf("Load balancing algorithm: %s", balancing.ActiveName())
 
 	err := gonfig.GetConf(cfgFile, &model.NetConfig)
 	if err != nil {
