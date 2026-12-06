@@ -142,7 +142,7 @@ F5 ابتدا روت، بعد خوشه‌ها و سپس Workerها را به ت�
 | Debug Console | خروجی Python و Go، از جمله `print` و stderr. |
 | Terminal | خروجی ساخت و لاگ‌های سرویس و فایل‌های لاگ همان بخش. |
 
-در Python، ورود به کد معمول کتابخانه‌های خارجی با `justMyCode` محدود شده است. در Go، بهینه‌سازی و inline برای Debug غیرفعال‌اند. پروفایل CLI و تست Go روی Worker از دیباگ daemon جداست و daemonها را restart نمی‌کند. توقف یک سرویس توزیع‌شده روی breakpoint می‌تواند درخواست‌های وابسته به آن را معطل کند.
+در Python، ورود به کد معمول کتابخانه‌های خارجی با `justMyCode` محدود شده است. در Go، بهینه‌سازی و inline برای Debug غیرفعال‌اند. پروفایل CLI روی Worker از دیباگ daemon جداست و daemonها را restart نمی‌کند. توقف یک سرویس توزیع‌شده روی breakpoint می‌تواند درخواست‌های وابسته به آن را معطل کند.
 
 اگر حین اجرا کد را عوض کردید، جلسه را متوقف کنید، ذخیره کنید و دوباره F5 بزنید. breakpoint داخل یک handler فقط با رسیدن درخواست به همان handler فعال می‌شود؛ breakpoint ابتدای برنامه با شروع سرویس فعال می‌شود.
 
@@ -236,60 +236,37 @@ python3 debug-guide/helpers/linux/console.py restore cluster_service_manager
 
 فهرست خصوصی، رمزها، کلیدهای واقعی و فایل بار دارای آدرس هدف را stage نکنید. این تغییر، تاریخچهٔ قبلاً منتشرشدهٔ Git را بازنویسی نمی‌کند. مراجع عمومی: [Remote SSH](https://code.visualstudio.com/docs/remote/ssh)، [دیباگ VS Code](https://code.visualstudio.com/docs/debugtest/debugging)، [پیکربندی Tsung](https://tsung.readthedocs.io/en/stable/conf-client-server.html)، [فرمان‌های Tsung](https://tsung.readthedocs.io/en/stable/installation.html#running).
 
-## ۱۰. پایان کار: اجرای اولین کد تست در همین پروژه
 
-محیط Debug بخش `cluster_service_manager` را روی یکی از مدیرهای خوشه باز کنید. فایل ریموت زیر را باز کنید:
+## ۱۰. دیباگ مدیرهای واقعی شبکه در Python
 
-```text
-cluster-service-manager/service-manager/service_manager.py
-```
+با `Develop.ps1` سرور ریشه یا خوشه را باز کنید و پروفایل Debug همان سرویس را انتخاب کنید. در محل فراخوانی الگوریتم و داخل کلاس breakpoint بگذارید:
 
-درست پیش از خط `MY_PORT = os.environ.get("MY_PORT") or 10200`، این کد تمرینی را خودتان وارد کنید:
+| سرویس | محل فراخوانی | داخل کلاس |
+|---|---|---|
+| `root_service_manager` | فایل `root-service-manager/service-manager/operations/instances_management.py`، دستور `run_algorithm(job)` | فایل `algorithms/passthrough.py` همان مدیر، دستور `return payload` |
+| `cluster_service_manager` | فایل `cluster-service-manager/service-manager/interfaces/mqtt_client.py`، دستور `run_algorithm(result)` | فایل `algorithms/passthrough.py` همان مدیر، دستور `return payload` |
 
-```python
-def debug_demo(value):
-    adjusted = value + 1
-    return adjusted * 2
+با F5 سرویس واقعی دوباره مستقر و به دیباگر متصل می‌شود. متغیرهای واقعی `job`، `result` یا `payload` را بررسی کنید. این توابع هنگام دریافت پرس‌وجوی مسیر از Worker اجرا می‌شوند؛ لازم نیست به ازای هر درخواست برنامه اجرا شوند. بنابراین وجود مسیر در cache می‌تواند باعث شود با وجود ادامهٔ ترافیک، این breakpointها فعال نشوند. با F10 و F11 و Shift+F11 جلو بروید و سپس Continue بزنید. پس از تغییر و ذخیرهٔ کد، Ctrl+Shift+F5 اجرای تازه را شروع می‌کند. Shift+F5 دیباگ را متوقف و Release را بازیابی می‌کند.
 
+## ۱۱. دیباگ NetManager با ترافیک Load Generator
 
-demo_result = debug_demo(4)
-demo_result += 1
-print(f"Debug test: {demo_result}", flush=True)
-```
+روی Worker، محیط `NetManager` و پروفایل **OAK: NetManager on worker (F5 rebuild + launch)** را انتخاب کنید. مسیر اجرا `Datapath.resolveRoute` سپس `balancing.Select` و در ادامه متد `Pick` کلاس انتخاب‌شده است. نقاط مناسب برای breakpoint عبارت‌اند از:
 
-فایل را ذخیره کنید. روی خط `demo_result = debug_demo(4)` breakpoint بگذارید و پروفایل `OAK: cluster_service_manager (F5 redeploy + attach)` را انتخاب کنید. F5 بزنید. چون این کد در ابتدای سرویس است، رسیدن به breakpoint به تولید درخواست نیاز ندارد.
+| فایل در `node-net-manager` | دستور | متغیر مورد بررسی |
+|---|---|---|
+| `cmd/root.go` | `balancing.Configure(...)` | انتخاب الگوریتم در شروع سرویس |
+| `proxy/Datapath.go` | `balancing.Select(...)` | مقصد سرویس و `lookup.Entries` |
+| `balancing/algorithm.go` | `current().Pick(...)` | مقصدهای واقعی و اندیس خروجی `index` |
+| `balancing/random.go` | `return rand.IntN(...)` | اجرای الگوریتم پیش‌فرض فعلی |
+| `proxy/Datapath.go` | `tableEntry := &lookup.Entries[index]` | مقصد انتخاب‌شده، پس از اجرای خط انتساب |
 
-با F11 وارد تابع شوید، با F10 جلو بروید و با Shift+F11 برگردید. متغیر `demo_result` را به Watch اضافه کنید: پس از تابع **10** و پس از افزایش **11** می‌شود. اجرا را ادامه دهید و `Debug test: 11` را در Debug Console ببینید.
+طبق بخش ۷، بار را از سرور واقعی Load Generator به آدرس قابل دسترس برنامهٔ مستقرشده بفرستید. مسیر ورود درخواست باید به انتخاب مقصد سرویس در Worker برسد. درخواست به Swagger روت یا آدرس مستقیم یک اینستنس که این انتخاب را دور می‌زند، لودبالانسر را اجرا نمی‌کند. در این روش، سرویس نمونه، فهرست مقصد ساختگی یا ورودی آزمایشی به برنامه اضافه نمی‌شود.
 
-Debug را متوقف کنید. پروفایل Release همان بخش را اجرا کنید؛ چاپ ابتدای برنامه را در ترمینال لاگ می‌بینید و روی breakpoint متوقف نمی‌شود. در پایان فقط بلوک تمرینی خودتان را حذف، ذخیره و دوباره مستقر کنید. نصب این راهنما هیچ کد تستی را خودکار به برنامهٔ اصلی اضافه نمی‌کند.
-
-## ۱۱. نمونهٔ Go برای تمرین دیباگ
-
-یکی از workspaceهای آمادهٔ Root، Cluster یا Worker را باز کنید و به فایل `debug-guide/examples/go-demo/main.go` بروید. پروفایل **OAK: Go demo (Debug)** را انتخاب کنید، روی خط `result := calculate(4)` یک breakpoint بگذارید و F5 بزنید. در ترمینال همان سرور دستور زیر را اجرا کنید:
-
-```bash
-curl http://localhost:18080/debug-demo
-```
-
-درخواست روی breakpoint متوقف می‌شود. با F11 وارد تابع `calculate` شوید و با F10 خط‌ها را جلو ببرید. پس از اجرای خط انتساب، مقدار `adjusted` برابر `5` می‌شود. با Shift+F11 به تابع فراخواننده برگردید. پس از پایان انتساب نتیجه، مقدار `result` برابر `10` است و با اجرای `result++` به `11` می‌رسد. Continue بزنید؛ پاسخ `{"result":11}` در ترمینال درخواست و پیام `Go debug test: 11` در Debug Console دیده می‌شود. هر بار اجرای curl، همان تابع را در همان سشن دوباره اجرا می‌کند و دوباره به breakpoint می‌رسد.
-
-برای اجرای نسخهٔ تازه از ابتدا، کد نمونه را تغییر دهید و **Ctrl+Shift+F5** بزنید. برای اجرای عادی، پروفایل **OAK: Go demo (Release; no breakpoints)** را انتخاب کنید و همان میان‌بر را بزنید. حالت Release روی breakpoint توقف نمی‌کند. برای بازگشت به Debug نیز پروفایل Debug را انتخاب کنید و همان میان‌بر را بزنید.
-
-این نمونه روی سرور انتخاب‌شده و فقط روی localhost اجرا می‌شود. با Shift+F5 متوقفش کنید. برای کد واقعی Go، پروفایل daemon همان Worker را انتخاب کنید؛ schedulerهای پروژهٔ core نیز Go هستند. در پروفایل‌های واقعی، استقرار بخش‌های دیگر مانند قبل خودکار انجام می‌شود.
+متد `Pick` برای جریان جدید اجرا می‌شود و جریان برقرارشده مقصد قبلی خود را نگه می‌دارد. برای مشاهدهٔ انتخاب‌های تازه، اتصال‌های تازه بسازید. پیش‌فرض فعلی `random` است و قالب کلاس هنوز وزن‌های HALO را محاسبه نمی‌کند. توقف روی breakpoint، ترافیک وابسته را معطل می‌کند؛ اندازه‌گیری کارایی را در Release انجام دهید.
 
 ## ۱۲. دیباگ کلاس الگوریتم و بررسی پس از ریست سرور
 
-[استاندارد کلاس الگوریتم](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) محل فایل‌ها، ثبت کلاس، ورودی‌ها و نقطهٔ فراخوانی را توضیح می‌دهد. در این مرحله فقط قالب فراخوانی آماده شده است؛ پیاده‌سازی HALO، افزودن داده‌های اندازه‌گیری و تغییر ساختار داده یا دیتابیس به مرحلهٔ بعد تعلق دارد.
-
-| نقش سرور | پروفایل تست کلاس | محل breakpoint |
-|---|---|---|
-| روت | `OAK: root algorithm class tests (Debug)` | خط `return payload` در `root-service-manager/service-manager/algorithms/passthrough.py` |
-| مدیر خوشه | `OAK: cluster algorithm class tests (Debug)` | خط `return payload` در `cluster-service-manager/service-manager/algorithms/passthrough.py` |
-| Worker | `OAK: Go algorithm class tests (Debug)` | خط `return rand.IntN(...)` در `node-net-manager/balancing/random.go` |
-
-سرور را با `Develop.ps1` باز کنید تا workspace به‌روز شود. پروفایل مناسب را انتخاب کنید و F5 بزنید. تست‌های Python، استفادهٔ دوباره از کلاس و فراخوانی آن در مسیر پاسخ HTTP یا MQTT را بررسی می‌کنند؛ دسترسی دیتابیس و ارسال پیام در این تست‌ها شبیه‌سازی شده است. تست کوتاه Go با نام `TestDefaultSingleReplica` فقط یک مقصد دارد: شمارهٔ اینستنس `4` است، اما اندیس آن در فهرست `0` است. ورودی‌ها را در Variables ببینید، با F11 و F10 و Shift+F11 جلو بروید و سپس Continue بزنید تا تست تمام شود. خروجی موفق `OK` یا `PASS` در Debug Console دیده می‌شود.
-
-برای هرکدام، پروفایل متناظر **`(Release; no breakpoints)`** هم وجود دارد. آن را انتخاب کنید و Ctrl+Shift+F5 بزنید تا همان تست بدون توقف روی breakpoint اجرا شود. تست کلاس‌ها سرویس‌های Oakestra را متوقف یا مستقر نمی‌کند. برای دیباگ سرویس واقعی، پروفایل عادی همان بخش را انتخاب کنید؛ breakpoint داخل کلاس در این حالت به یک پاسخ مسیریابی موفق یا جریان جدید نیاز دارد. تست‌های مستقل، اجرای تکرارپذیر کلاس را بدون ساخت رکورد در دیتابیس فراهم می‌کنند.
+[استاندارد کلاس الگوریتم](../load-balancing-docs/readme.md#implemented-algorithm-class-standard) قراردادها و ثبت کلاس را توضیح می‌دهد. کلاس‌ها را با پروفایل سرویس واقعی بالا دیباگ کنید. فایل‌های دادهٔ ساختگی، پروفایل تست مستقل کلاس و برنامهٔ تمرینی در راهنمای فعلی وجود ندارند. تست‌های اصلی قبلی مخزن از مسیر اجرای برنامه جدا هستند.
 
 پیش از ریست سرور، دیباگر سرویس واقعی را با Shift+F5 متوقف کنید و منتظر پایان کار restore بمانید. توقف مدیر خوشه روی breakpoint می‌تواند ثبت Workerها را معطل کند. پس از ریست نیز برای راه‌اندازی روت و خوشه‌ها و اتصال دوبارهٔ Workerها زمان بدهید. در ترمینال سرور مربوط بررسی کنید:
 

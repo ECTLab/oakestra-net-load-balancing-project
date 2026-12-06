@@ -104,9 +104,9 @@ These are process-wide selectors. Per-service names, weights, resource measureme
 
 ### Verify and debug a class
 
-The [development manual](../debug-guide/README.md#12-debug-an-algorithm-class-and-check-a-reboot) contains prepared class-test profiles for root, cluster and worker, including Debug and Release. They execute the class contracts and existing response hooks without accessing the real database or replacing running services.
+Use the real `root_service_manager`, `cluster_service_manager` and `NetManager` Debug/Release profiles in the [development manual](../debug-guide/README.md#12-debug-an-algorithm-class-and-check-a-reboot). Application traffic comes from the real load-generator server. Place breakpoints in the existing routing callbacks, `balancing.Select` and the selected class; no synthetic payload or candidate list is supplied.
 
-For the real processes, use the existing `root_service_manager`, `cluster_service_manager` and `NetManager` deployment profiles. A breakpoint in `run` or `Pick` needs the matching routing query/new flow; startup alone does not call a traffic-selection method. Pure class tests do not demonstrate an implemented HALO control loop or performance improvement.
+Root/cluster callbacks process actual route queries, while NetManager chooses a destination for a new flow. Existing flow/route caches can avoid those calls for subsequent traffic. A request must follow the application's service-VIP/overlay path to exercise selection; a direct request to an instance or the root API does not prove that this balancer ran. The framework still does not implement HALO weights.
 
 The core repository's [existing placement-class contract](https://github.com/ECTLab/oakestra-load-balancing-project/blob/lb_develop/load-balancing-docs/readme.md#existing-algorithm-class-standard) remains separate from traffic distribution.
 
