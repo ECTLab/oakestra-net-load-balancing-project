@@ -663,6 +663,15 @@
       "http_200_requests": 6
     },
     "no_new_tool_installation_required": true,
-    "english_and_persian_debug_manuals_updated": true
+    "english_and_persian_debug_manuals_updated": true,
+    "legacy_boot_replay_fix": {
+      "detected_unit": "oakestra-lab.service",
+      "conflicting_stock_compose_replay_disabled": true,
+      "existing_data_volumes_preserved_without_database_reset": true,
+      "guarded_provisioning_cases_passed_per_project": 4,
+      "additional_root_and_two_cluster_reboots_verified": true,
+      "checked_beyond_180_seconds_after_boot": true,
+      "legacy_unit_still_disabled_and_inactive": true
+    }
   }
 }

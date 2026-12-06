@@ -21,6 +21,30 @@ def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
+def disable_legacy_boot_replay():
+    """Retire only the known lab installer replay; Docker keeps source services up."""
+    unit = 'oakestra-lab.service'
+    result = subprocess.run(['systemctl', 'cat', unit], capture_output=True, text=True)
+    if result.returncode or not all(marker in result.stdout for marker in (
+        'Description=Oakestra lab stack (replay compose at boot)',
+        'ExecStart=/usr/local/sbin/oak-boot',
+    )):
+        return  # An absent or unrelated service is outside this setup's scope.
+    enabled = subprocess.run(['systemctl', 'is-enabled', unit], capture_output=True, text=True).stdout.strip()
+    active = subprocess.run(['systemctl', 'is-active', unit], capture_output=True, text=True).stdout.strip()
+    if enabled == 'disabled' and active == 'inactive':
+        return
+    backup = Path.home() / '.cache/oakestra-debug/legacy-boot'
+    backup.mkdir(parents=True, exist_ok=True, mode=0o700)
+    snapshot = backup / 'before.json'
+    if not snapshot.exists():
+        snapshot.write_text(json.dumps({'unit': result.stdout, 'enabled': enabled, 'active': active}, indent=2))
+        snapshot.chmod(0o600)
+    run('systemctl', 'disable', '--now', unit)
+    subprocess.run(['systemctl', 'reset-failed', unit], capture_output=True)
+    print('Legacy installer replay disabled; source services use their own restart policies.')
+
+
 def ensure_go():
     found = shutil.which('go')
     if found:
@@ -90,6 +114,8 @@ def main():
         if not helper.is_dir():
             raise RuntimeError('Update the debug-guide files in this checkout before provisioning; no source was reset.')
         repos.append((repo, helper))
+    if role in ('root', 'cluster'):
+        disable_legacy_boot_replay()
     for repo, helper in repos:
         if role != 'loadgen':
             owned = json.loads((repo / 'debug-guide/config/components.json').read_text())
