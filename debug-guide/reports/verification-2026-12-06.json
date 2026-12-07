@@ -2060,5 +2060,139 @@
         "source_release_running": true
       }
     }
+  },
+  "worker_registration_debug_lifecycle_review": {
+    "date": "2026-12-07",
+    "scope": "NetManager worker registration and debug-session lifecycle; no HALO numerical implementation",
+    "user_launch_action": "F5 redeploy/attach profiles in all component windows",
+    "application_source_revision": {
+      "project": "oakestra-net-load-balancing-project",
+      "revision": "920000abcbfcd1689b7988c8af08cfaee8032f19",
+      "change": "Send the first balancing report only after registration Shutdown has completed the NodeEngine HTTP response",
+      "file": "node-net-manager/server/server.go",
+      "initial_report_line": 208,
+      "algorithm_payload_fields_or_ports_or_routes_added": false
+    },
+    "debug_helper_revisions": {
+      "oakestra-net-load-balancing-project": "28c6608359d6906b0d2f9f51d87fa0bfc5092a67",
+      "oakestra-load-balancing-project": "52322dd37a475b8d78a60677004ba5b0bd9db68d"
+    },
+    "shared_worker_helper": {
+      "required_nodeengine_started_even_if_previously_inactive": true,
+      "registration_socket_wait_has_no_sixty_second_expiry": true,
+      "restore_after_debug_target_exit_without_postDebugTask": true,
+      "old_prelaunch_task_ends_after_automatic_restore": true,
+      "paused_debug_target_is_not_restored": true,
+      "private_error_log": "~/.cache/oakestra-debug/<repository>/worker-resume.log"
+    },
+    "delayed_start_actual_delve_test": {
+      "debugger_delay_seconds": 62,
+      "previous_nodeengine_inactive": true,
+      "nodeengine_started_automatically": true,
+      "real_SendToCluster_breakpoint_hit": true,
+      "held_breakpoint_seconds": 18,
+      "nodeengine_survived_registration_client_timeout_window": true,
+      "nodeengine_pid_unchanged_while_paused": true
+    },
+    "actual_user_worker_breakpoint_and_recovery_test": {
+      "all_user_breakpoints_hit": true,
+      "events": [
+        {
+          "function": "balancing.(*Halo).SendToCluster",
+          "line": 30,
+          "nodeengine_stable_while_paused_seconds": 18
+        },
+        {
+          "function": "balancing.(*Halo).Report",
+          "line": 24
+        },
+        {
+          "function": "mqtt.(*NetMqttClient).PublishBalancingReport",
+          "line": 20,
+          "value": "42"
+        },
+        {
+          "function": "mqtt.balancingUpdateHandler",
+          "line": 31,
+          "value": "42"
+        },
+        {
+          "function": "mqtt.balancingUpdateHandler",
+          "line": 31,
+          "value": "42"
+        }
+      ],
+      "registration_ack_before_report": true,
+      "nodeengine_alive_after_eighteen_second_pause": true,
+      "automatic_restore_without_postDebugTask": true,
+      "background_prelaunch_task_ended": true,
+      "source_release_services_restored": true
+    },
+    "native_vscode_observation": {
+      "profile": "OAK: NetManager on worker (F5 rebuild + launch)",
+      "actual_prelaunch_task_started": true,
+      "observed_stops": [
+        {
+          "function": "balancing.(*Halo).SendToCluster",
+          "line": 30
+        },
+        {
+          "function": "mqtt.(*NetMqttClient).PublishBalancingReport",
+          "line": 20,
+          "value": "42"
+        },
+        {
+          "function": "mqtt.balancingUpdateHandler",
+          "line": 31,
+          "value": "42"
+        }
+      ],
+      "complete_ui_verification": false,
+      "limitation": "The editor session closed before the full UI observer completed; all requested worker breakpoints and cleanup were verified separately through the actual Delve DAP workflow"
+    },
+    "temporary_probe": {
+      "value": 42,
+      "provided_by_user_in_remote_working_copies": true,
+      "user_source_edits_preserved": true,
+      "probe_committed": false,
+      "probe_source_or_payload_changed_for_this_test": false
+    },
+    "worker_source_releases_current": [
+      {
+        "host": "oak-worker-a1",
+        "release_source_current": true,
+        "release_rebuilt": true,
+        "user_edits_preserved": 1
+      },
+      {
+        "host": "oak-worker-a2",
+        "release_source_current": true,
+        "release_rebuilt": false,
+        "user_edits_preserved": 0
+      },
+      {
+        "host": "oak-worker-b1",
+        "release_source_current": true,
+        "release_rebuilt": false,
+        "user_edits_preserved": 0
+      },
+      {
+        "host": "oak-worker-b2",
+        "release_source_current": true,
+        "release_rebuilt": false,
+        "user_edits_preserved": 0
+      }
+    ],
+    "temporary_ui_verification_extensions_removed": true,
+    "global_vscode_settings_changed": false,
+    "cached_tool_binaries_changed": false,
+    "after_test": {
+      "reachable_hosts": 8,
+      "source_release_backends": 28,
+      "all_owned_debug_targets_and_tasks_cleaned": true,
+      "temporary_worker_debug_dropins_removed": true,
+      "source_release_workers_match_current_working_sources": true,
+      "base_dependencies_ready": true
+    }
   }
 }
