@@ -193,17 +193,19 @@ func register(writer http.ResponseWriter, request *http.Request) {
 
 	handlers.SetEnvironmentForAllManagers(Env)
 
-	// Subnetwork assignment has registered this worker in the cluster's existing
-	// node registry, so root-derived updates can now include it as a recipient.
-	balancing.Control.SendToCluster(mqtt.GetNetMqttClient().PublishBalancingReport)
-
 	logger.InfoLogger().Printf("NetManager is now running 🟢")
 	writer.WriteHeader(http.StatusOK)
 
 	// Shut down stage 1 server so HandleRequests proceeds to stage 2
 	if initServer != nil {
 		go func() {
-			_ = initServer.Shutdown(context.Background())
+			if err := initServer.Shutdown(context.Background()); err != nil {
+				logger.ErrorLogger().Printf("Registration shutdown: %v", err)
+				return
+			}
+			// Shutdown waits for the registration handler and its response to
+			// finish. A breakpoint in the report cannot delay NodeEngine's ACK.
+			balancing.Control.SendToCluster(mqtt.GetNetMqttClient().PublishBalancingReport)
 		}()
 	}
 }
