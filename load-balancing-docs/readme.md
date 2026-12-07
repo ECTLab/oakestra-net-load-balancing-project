@@ -34,7 +34,7 @@ The Random refactor changes one existing packet-selection call site: the random 
 
 | Added file | Purpose |
 |---|---|
-| [balancing/algorithm.go](../node-net-manager/balancing/algorithm.go) | `Algorithm.Pick` interface; `Selector` holds the selected object and checks its returned index |
+| [balancing/algorithm.go](../node-net-manager/balancing/algorithm.go) | Shared `Algorithm`/`Controller`, empty `Report`/`Update`, class selection, and candidate-index validation |
 | [balancing/random.go](../node-net-manager/balancing/random.go) | Stateless `Random` implementation using the existing candidate list |
 
 The selected object is constructed in `algorithm.go` as `Default = NewSelector(Control)`. `Control` is the worker `Halo` instance; Go promotes its embedded `Random.Pick` method. The same worker object owns collection, upward sending, update reception and destination selection. No second selection implementation is added. The Random selection needs no registry, environment selector or startup initialization. The input remains the existing `TableEntry` slice; its fields, ordering, serialization and database representation are unchanged. No other destination-selection algorithm or synthetic application input is supplied. The worker class reuses Random for destination selection until a real weight policy is implemented.
@@ -53,30 +53,32 @@ There are three layer classes, each named `Halo` in its own component. Protocol/
 
 | Layer | Class file | Receive/collect | Send methods |
 |---|---|---|---|
-| Worker | [balancing/halo.go](../node-net-manager/balancing/halo.go) | `Report()`, `Apply(Update)`; promoted `Random.Pick` | `SendToCluster(send)` |
+| Worker | [balancing/halo.go](../node-net-manager/balancing/halo.go) | `Run(ctx, send)`, `Report()`, `Apply(Update)`; promoted `Random.Pick` | `SendToCluster(send)` |
 | Cluster | [algorithms/halo.py](../cluster-service-manager/service-manager/algorithms/halo.py) | `on_worker_report`, `on_root_update` | `send_to_root`, `send_to_worker` |
 | Root | [algorithms/halo.py](../root-service-manager/service-manager/algorithms/halo.py) | `on_cluster_report` | `send_to_cluster` |
 
 ```text
 Worker Halo.SendToCluster -> Report -> existing MQTT adapter
   nodes/<worker>/net/balancing/report: {}
-    -> Cluster Halo.on_worker_report
-       -> Halo.send_to_worker -> MQTT update -> Worker Halo.Apply
+    -> Cluster Halo.on_worker_report -> pending input
+       -> local tick
+       -> Halo.process_worker_report -> Halo.send_to_worker -> MQTT update -> Worker Halo.Apply
        -> Halo.send_to_root -> POST /api/net/balancing/report
           {cluster_address, cluster_name, summary: {}}
           -> HTTP 202 receipt (no algorithm result)
-          -> Root Halo.on_cluster_report
+          -> Root Halo.on_cluster_report -> pending input
+             -> local tick -> Halo.process_cluster_report
              -> Halo.send_to_cluster -> separate POST /api/net/balancing/update: {}
                 -> HTTP 202 receipt
                 -> Cluster Halo.on_root_update
                    -> Halo.send_to_worker -> MQTT update -> Worker Halo.Apply
 ```
 
-The worker sends once at the end of successful NetManager registration, after the existing subnetwork handshake, environment setup and completion of the NodeEngine HTTP registration response. The call is in `server/server.go`, in the existing shutdown goroutine after `initServer.Shutdown(...)` returns. This lets a debugger pause the report without delaying the registration acknowledgement. At that point the cluster has already stored this worker in its existing network-node registry, so a fast root callback can include the new worker. A broker-only reconnect does not emit another report in this revision; a later measurement producer can call the same `SendToCluster` method. There is no measurement timer, populated telemetry, capacity model, cost calculation or WRR yet. All algorithm payloads remain `{}`. Worker identity is the existing MQTT node ID; the root receives the existing registered cluster record and an empty cluster summary, without worker details.
+The worker starts its class-owned `Run` loop after the subnetwork handshake, environment setup and completion of the NodeEngine HTTP registration response. The existing shutdown goroutine calls it after `initServer.Shutdown(...)` returns, so a report breakpoint cannot delay the registration acknowledgement. `Run` sends once immediately, then every five seconds by default; it uses the existing MQTT client even after broker reconnection. Cluster and root each own an independent five-second thread. Receivers retain the latest pending input per sender, and `tick` consumes that interval's batch outside the lock. The cluster sends one summary for its complete cycle, after local report processing. The current `process_worker_report` / `process_cluster_report` hooks send empty results, with no populated measurements, capacity model, cost calculation or WRR yet. All algorithm payloads remain `{}`. Worker identity is the existing MQTT node ID; the root receives the existing registered cluster record and an empty cluster summary, without worker details.
 
 Worker sending runs in a Go goroutine. Cluster-to-root and root-to-cluster sending run in background threads. HTTP receivers queue their class callback and return `202`; this acknowledges receipt, not calculation completion. MQTT publishing uses the existing non-waiting paho API on the cluster. No calculation waits for a neighbouring layer's result. Transport acknowledgement/timeouts occur in the send task, away from packet selection and local calculation. Return data is an independent event, including when the original report's HTTP sender has timed out.
 
-The local worker update is sent before requesting the root. A root update is applied independently and sent to the IDs in the existing cluster network-node registry. No new recipient list, database field, collection or source-worker identity is sent to the root. There is no root-wide broadcast or durable policy store in this phase. Future stateful calculations must handle concurrent callbacks; the scaffold currently has no numerical state.
+When a cluster cycle consumes its pending batch, it sends the local worker updates and one summary to root. A root update is applied independently and sent to the IDs in the existing cluster network-node registry. No new recipient list, database field, collection or source-worker identity is sent to the root. There is no root-wide broadcast or durable policy store in this phase. The class lock protects pending input only; future numerical state must also be protected when callbacks and a cycle share it. The scaffold currently has no numerical state.
 
 | Existing adapter or contract file | Small integration |
 |---|---|
@@ -88,7 +90,7 @@ The local worker update is sent before requesting the root. A root update is app
 | [root API](../root-service-manager/service-manager/service_manager.py), [cluster client](../root-service-manager/service-manager/interfaces/clusters_interface.py) | Validate existing registration, queue root callback and reuse the existing HTTP notifier for the separate update |
 | [cluster types](../cluster-service-manager/service-manager/algorithms/types.py), [root types](../root-service-manager/service-manager/algorithms/types.py) | Empty dataclasses and method protocols |
 
-Select the worker object at `Control` in `halo.go`; select Python objects in each `algorithms/__init__.py`. Each further algorithm implements the same layer contract in one class. There is no registry, discovery service, environment selector, broker, port or core-code change.
+Select the worker object at `Control` in `balancing/algorithm.go`; select Python objects in each `algorithms/__init__.py`. Timer startup, batching, interval configuration and adding an independent L3 class are documented in the [class lifecycle walkthrough](../debug-guide/README.md#10-three-layer-algorithms-timers-and-breakpoints). Each further algorithm implements the same layer contract in one class. There is no registry, discovery service, environment selector, broker, port or core-code change.
 
 ### Why these transport additions are needed
 
@@ -117,7 +119,7 @@ This networking repository:
 
 This repository owns weights, path probing, and network forwarding. The core repository owns container resource measurements, CPU allocation, request-observation integration, and deployment. See the [core guide](https://github.com/ECTLab/oakestra-load-balancing-project/blob/lb_develop/load-balancing-docs/readme.md) and its [telemetry production contract](https://github.com/ECTLab/oakestra-load-balancing-project/blob/lb_develop/load-balancing-docs/skeleton-implementation-low-level.md).
 
-The network cluster manager is not the core `cluster_manager`. The local HALO solver belongs in this repository's `cluster-service-manager`. Likewise, `root-service-manager` is distinct from the core `system_manager`. These Net processes already carry routing decisions and their MQTT/HTTP distribution; Core schedulers choose where to deploy new instances. Container CPU measurements remain in Core NodeEngine. Connecting those real measurements to the empty HALO contracts is future work, not an already implemented feed. For class methods, exact breakpoint lines and simultaneous root/cluster/worker windows, use the [three-layer debug walkthrough](../debug-guide/README.md#10-debug-the-three-layer-classes-together).
+The network cluster manager is not the core `cluster_manager`. The local HALO solver belongs in this repository's `cluster-service-manager`. Likewise, `root-service-manager` is distinct from the core `system_manager`. These Net processes already carry routing decisions and their MQTT/HTTP distribution; Core schedulers choose where to deploy new instances. Container CPU measurements remain in Core NodeEngine. Connecting those real measurements to the empty HALO contracts is future work, not an already implemented feed. For class methods, exact breakpoint lines and simultaneous root/cluster/worker windows, use the [three-layer debug walkthrough](../debug-guide/README.md#10-three-layer-algorithms-timers-and-breakpoints).
 
 ## Execution limits that must remain explicit
 

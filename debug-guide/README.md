@@ -1,7 +1,5 @@
 # Oakestra network: complete remote development manual
 
-[فارسی](README.fa.md)
-
 This is the single English manual for this project's development environment. Run every Windows command below from this repository's root. Application source stays on Linux; the laptop provides VS Code, a password store and the launcher. Debug, Release and Tsung run on the selected Linux hosts.
 
 This repository owns the network service managers and worker NetManager. Core orchestrators, placement schedulers and NodeEngine belong to the separate core repository.
@@ -237,36 +235,55 @@ On this project's worker, substitute `NetManager`. Do not use a global Docker cl
 The private inventory, SSH keys, passwords and live workload files must never be staged. Existing published Git history is not rewritten by this guide. General documentation: [Remote SSH](https://code.visualstudio.com/docs/remote/ssh), [debugging](https://code.visualstudio.com/docs/debugtest/debugging), [Tsung configuration](https://tsung.readthedocs.io/en/stable/conf-client-server.html), [Tsung command line](https://tsung.readthedocs.io/en/stable/installation.html#running).
 
 
-## 10. Debug the three layer classes together
+## 10. Three-layer algorithms, timers and breakpoints
 
-Paths below are relative to this network checkout; on Linux its root is `/opt/oakestra-dev/oakestra-net-load-balancing-project`. Edit the Remote SSH source, not a laptop copy.
+The three network-layer objects use the existing control transports. The worker still selects destinations with the original Random operation. HALO measurements, capacity estimates, cost minimization and WRR are not implemented by this scaffold.
 
-### Why these classes belong here
+These processes already own destination selection, local routing and cluster notifications. Core schedulers place instances; the routing classes remain in Net. Container CPU observations remain in Core NodeEngine, and its real measurement feed into the HALO contracts is still future work.
 
-For request/flow routing, the existing Net processes already contain the required execution points: NetManager selects a destination, the cluster service manager has local routes and the worker MQTT client, and the root service manager has registered clusters and cluster HTTP notifications. Keeping the three decision classes there reuses those paths. Core's schedulers place new instances; moving routing decisions there would require an extra handoff back to Net.
+### Class ownership and execution
 
-Container CPU measurement remains in Core's NodeEngine (`go_node_engine/model/Service.go`, `mqtt/MqttClient.go`). It is not moved into NetManager. The real measurement feed into HALO and the numerical algorithm are not implemented in this scaffold; all report/update contracts remain empty.
-
-| Layer | Class file | Methods |
+| Layer | Class and shared contract | Class-owned execution |
 |---|---|---|
-| Worker | `node-net-manager/balancing/halo.go` | `Report()` constructs the upward report; `SendToCluster(send)` queues its send; `Apply(update)` receives the result. Embedded `Random.Pick` keeps destination selection unchanged. |
-| Cluster | `cluster-service-manager/service-manager/algorithms/halo.py` | `on_worker_report(worker_id, report)` receives from a worker; `send_to_root(summary)` sends upward; `on_root_update(update)` receives from root; `send_to_worker(worker_id, update)` sends downward. |
-| Root | `root-service-manager/service-manager/algorithms/halo.py` | `on_cluster_report(cluster, report)` receives a registered cluster's summary; `send_to_cluster(cluster, update)` sends its independent result downward. |
+| Worker | `node-net-manager/balancing/halo.go`; `Controller`, `Report` and `Update` in `balancing/algorithm.go` | `Run(ctx, send)` sends once after registration, then every `Interval`. `Report` builds input, `SendToCluster` sends upward, `Apply` receives downward, and embedded `Random.Pick` selects a destination. |
+| Cluster | `cluster-service-manager/service-manager/algorithms/halo.py`; protocol/DTOs in `algorithms/types.py` | `start` starts one thread. `on_worker_report` retains the latest pending report per worker. Each `tick` takes that batch, calls `process_worker_report` for local updates, then sends one cluster summary for the whole cycle. `on_root_update` immediately sends the independent root result downward. |
+| Root | `root-service-manager/service-manager/algorithms/halo.py`; protocol/DTOs in `algorithms/types.py` | `start` starts one thread. `on_cluster_report` retains the latest pending summary per existing `cluster_id`. Each `tick` takes that batch and calls `process_cluster_report`, which currently sends an empty update. |
 
-`Selector` and `Random` are the worker selection helpers; `Algorithm`/`Controller` and the Python protocols define the contracts. Existing `Datapath.resolveRoute` delegates to the selector, and existing `NetMqttClient` carries the worker messages. Manager API handlers and transport functions call the classes; no additional manager class or database schema is introduced.
+All three default to **5 seconds** and run independently. Worker startup calls `Control.Run` only after the NodeEngine HTTP registration response completes, at `server/server.go:208`. The cluster calls `balancing.start()` after Mongo/MQTT initialization. Root calls it after `mongo_init(app)` in its existing main entry point. Importing an algorithm does not start a thread, socket or database connection.
 
-### Open three windows and start the receivers first
+The Python receive methods only update a short locked dictionary. At a tick, the class swaps that dictionary for an empty one and processes the old batch outside the lock. Repeated arrivals from one sender are coalesced to the latest arrival in that interval. An arrival during processing belongs to the next batch. A cycle with no new reports sends nothing. There is no durable report store or added database field.
 
-From this repository's Windows root, run the following using aliases in your private inventory. These aliases describe the prepared lab; substitute yours when adding hosts. No addresses or passwords belong in these commands or guides.
+`_run` invokes `tick` serially and logs an exception before continuing with the next cycle. Python waits the configured interval between completed cycles, so a long calculation does not overlap itself. `stop` signals the loop to end; startup is idempotent on one object, and a new process creates a new object. Go uses its existing ticker/goroutine style with context cancellation. `SendToCluster` permits only one in-flight report send, so slow MQTT or a stopped report breakpoint cannot accumulate sender goroutines. The existing transport timeouts remain in their adapters.
+
+Network sends do not wait for another layer's calculation. HTTP acknowledgement remains receipt-only; results return as separate events. Packet forwarding continues with the installed selector while control cycles run. Root updates are applied when received, without waiting for the cluster's next timer.
+
+Set intervals when selecting the class:
+
+- Worker: `var Control Controller = &Halo{Interval: 5 * time.Second}` in `balancing/algorithm.go`; add the standard-library `time` import when using this explicit value. Leaving the field zero uses five seconds; a negative interval is rejected.
+- Each Python manager: `default: Algorithm = Halo(interval_seconds=5.0)` in its `algorithms/__init__.py`. Zero, negative and non-finite values are rejected before startup.
+
+These are independent class settings; no new service port, transport path, database schema or dependency is needed.
+
+### Add another algorithm, for example L3
+
+1. Create one class file per layer, using that layer's `halo` file as a template. Keep the shared contracts in `algorithm.go` / `types.py`. Rename the new type/class and its method receivers to `L3`; the existing Halo files stay available.
+2. In Go, change the single `Control` construction in `balancing/algorithm.go` to `&L3{}`. `Default = NewSelector(Control)` already sends packet selection to that same object. The class must implement `Controller`; keeping embedded `Random` preserves the baseline until its own `Pick` is implemented.
+3. In each Python `algorithms/__init__.py`, import `L3` from its new module and construct `default: Algorithm = L3()`. Implement the same protocol, including `start`, `stop` and `tick`. The template keeps the timer, pending input and send/receive methods inside the class.
+4. Put the actual calculation in the new class. The template's `process_*_report` methods are empty-result hooks, not L3 or HALO implementations. A calculation needing the whole batch belongs in `tick`, which already owns that batch.
+5. Save and run that component's OAK profile. The Go compiler checks `Controller`; the Python predeployment check verifies the selected class against its protocol. The startup and transport adapters need no changes for the new class.
+
+This keeps the old project's useful pattern: one implementation per algorithm, shared contracts, and one selection point. Its other algorithms, ingress listeners, telemetry models and database additions are not copied into this checkout.
+
+### Open the three real processes
+
+The aliases below are logical inventory aliases, not committed server addresses. Replace them with your private inventory aliases when needed:
 
 ```powershell
 $dev = '.\debug-guide\Develop.ps1'
-& $dev -Action Open -HostAlias oak-root -Component root_service_manager -Mode Debug -NewWindow
-& $dev -Action Open -HostAlias oak-cluster-a -Component cluster_service_manager -Mode Debug -NewWindow
-& $dev -Action Open -HostAlias oak-worker-a1 -Component NetManager -Mode Debug -NewWindow
+& $dev -HostAlias oak-root -Component root_service_manager -Mode Debug -NewWindow
+& $dev -HostAlias oak-cluster-a -Component cluster_service_manager -Mode Debug -NewWindow
+& $dev -HostAlias oak-worker-a1 -Component NetManager -Mode Debug -NewWindow
 ```
-
-For each window press Ctrl+Shift+D and choose its exact profile:
 
 | Window | Run and Debug profile |
 |---|---|
@@ -274,53 +291,76 @@ For each window press Ctrl+Shift+D and choose its exact profile:
 | Cluster | **OAK: cluster_service_manager (F5 redeploy + attach)** |
 | Worker | **OAK: NetManager on worker (F5 rebuild + launch)** |
 
-Set the receiver breakpoints below with F9. Press F5 in Root first and let initialization finish, then Cluster and let its root registration finish, then Worker. Avoid startup breakpoints in the managers during this walkthrough: original registration APIs must be running before a worker can report. Opening a window alone does not start a debugger.
+Start Root, then Cluster, then Worker. Let each manager finish initialization before starting the next layer. Set F9 breakpoints on executable statements; a window alone does not launch its process. Lines below refer to the committed baseline; your uncommitted test fields or later edits can shift them.
 
-Line numbers refer to this revision; use the statement if later edits move it.
-
-| Window | File and line | Statement / Watch |
+| Layer / event | File and line | Inspect |
 |---|---|---|
-| Worker send | `node-net-manager/mqtt/Balancing.go:20` | Publish call. Watch `report` and `string(payload)`; the serialized payload is `"{}"`. |
-| Cluster receive | `cluster-service-manager/service-manager/algorithms/halo.py:14` | First call in `on_worker_report`. Watch `worker_id` and `report`. |
-| Cluster send to root | Same file, line 22 | `Thread(...)`. Watch `summary`; the transport receives `asdict(summary)`. |
-| Root receive | `root-service-manager/service-manager/algorithms/halo.py:12` | Call in `on_cluster_report`. Watch `cluster` and `report`. |
-| Root send | Same file, line 15 | `Thread(...)`. Watch `update` and `cluster`. |
-| Cluster receive from root | Cluster `halo.py:18` | Loop in `on_root_update`. Watch `update`. This line repeats for each registered worker: set its breakpoint **Hit Count** to `1`, or disable it after the first hit, then Continue. |
-| Cluster send to worker | Cluster `halo.py:34` | MQTT publish call. Watch `worker_id` and `update`; it runs for both the local and root-derived update. |
-| Worker receive | `node-net-manager/mqtt/Balancing.go:31` | `balancing.Control.Apply(*update)`. Watch `update`. `Apply` is empty, so use its caller. |
+| Worker periodic execution | `node-net-manager/balancing/halo.go:37` | `h.SendToCluster(send)`; `h.Interval`, then `Report`. The initial send occurs before the loop. |
+| Worker report | `node-net-manager/balancing/halo.go:42` | Returned `Report`; its baseline fields are empty. |
+| Worker upward send | `node-net-manager/mqtt/Balancing.go:20` | `report` and `string(payload)`. |
+| Cluster receive | `cluster-service-manager/service-manager/algorithms/halo.py:48` | `worker_id`, `report`; it is queued for the next local tick. |
+| Cluster periodic execution | `cluster-service-manager/service-manager/algorithms/halo.py:54` | The latest pending `reports` batch. |
+| Cluster local calculation hook | `cluster-service-manager/service-manager/algorithms/halo.py:59` | `worker_id`, `report`; current result is empty. |
+| Cluster upward send | `cluster-service-manager/service-manager/algorithms/halo.py:67` | `summary`; `asdict(summary)` reaches the existing HTTP adapter. |
+| Root receive | `root-service-manager/service-manager/algorithms/halo.py:46` | Registered `cluster` and summary `report`; no worker details. |
+| Root periodic execution | `root-service-manager/service-manager/algorithms/halo.py:52` | Pending cluster reports. |
+| Root downward send | `root-service-manager/service-manager/algorithms/halo.py:59` | `cluster`, `update`. |
+| Cluster root result | `cluster-service-manager/service-manager/algorithms/halo.py:62` | `update`; one iteration per existing registered worker. |
+| Cluster downward send | `cluster-service-manager/service-manager/algorithms/halo.py:78` | Existing MQTT adapter; both local and root-derived updates use it. |
+| Worker result | `node-net-manager/mqtt/Balancing.go:31` | `balancing.Control.Apply(*update)` and `update`. |
 
-To see the worker class itself, add breakpoints at `balancing/halo.go:23` (`SendToCluster`) and line 18 (`Report`). The initial call is `server/server.go:208`: environment setup and the subnetwork handshake have completed, and the registration server has finished the NodeEngine HTTP response. The report runs in the existing shutdown goroutine, so pausing its breakpoint cannot hold the registration acknowledgement. Use the statement names if your local test edits have shifted these lines. No five-second sampling timer or broker-reconnect report is present yet.
+The committed payloads are still `{}`. No demonstration field or fabricated traffic is installed. If you add a temporary field yourself, add it to the matching shared DTOs at every participating receiver, including other clusters addressed by root updates. Python HTTP receivers reject unknown fields with HTTP 400. Inspect the field through these hooks and keep temporary probe changes uncommitted unless you intend to publish them.
 
-A Python breakpoint on a multiline call can stop twice before the call finishes. Continue that window again before waiting for the next layer. For a single-message walkthrough, a Hit Count of `1` on the Python receiver breakpoints avoids repeated stops. Remove and re-add those breakpoints before replaying another message to reset their counts.
+### Add a field to an existing message
 
-Continue after each inspection. A worker first receives the cluster's local update, then a separate root-derived update. Root reception and the worker's local reception can overlap; continue the stopped windows so the callback can run. The cluster's root-update loop may address other registered workers before the selected one. Empty `Report()`, `WorkerReport()`, `ClusterSummary()`, `RootUpdate()` and `{}` are expected: no test field or measurement was added.
-
-To repeat the event while keeping all three sessions, use **Ctrl+Shift+F5 in the Worker window**. Only that target is rebuilt/restarted; the root and cluster debug sessions are preserved. When the worker is in ordinary Release and only a manager is being debugged, the original startup event can instead be replayed from that worker's SSH terminal:
-
-```bash
-systemctl stop nodeengine
-systemctl restart netmanager
-systemctl start nodeengine
-```
-
-This briefly interrupts that worker's overlay. Do not run those service commands over an active worker debugger. NetManager needs NodeEngine registration; restarting NetManager alone is insufficient.
-
-F10 steps over, F11 enters a function in the same process, Shift+F11 returns, and F5 continues. For a new thread/goroutine, set a breakpoint inside its target. F11 does not cross MQTT/HTTP: the receiving window's breakpoint shows that hop. A paused process can cause transport timeouts; root returns its result through an independent callback, not the report response. Startup can still need the original APIs even though debug-peer preparation skips health waits.
-
-Shift+F5 restores the selected target to source Release; stop each window separately when finished. Logs appear in Debug Console and the deployment/log task terminal. This three-debugger round trip and preparation while root was paused were tested on the actual servers; no application source or payload was changed for the test. Section 11 separately covers actual packet selection.
-
-### Data contracts when you add a real parameter
-
-No source edit is needed to test the current empty round trip. This test covers the control messages only; it does not prove a hit in `Random.Pick`. Section 11 requires real traffic through a deployed overlay service for that separate breakpoint. Use Watch or a VS Code logpoint for the parameters above. The following table tells you exactly where a later field goes; no diagnostic field or value has been inserted into the application.
-
-| Hop | Sender contract and construction | Receiver contract |
+| Hop | Sender contract and construction | Receiver contract and method |
 |---|---|---|
-| Worker → cluster | Go `Report` in `balancing/halo.go`; create it in `Halo.Report()` | Cluster `WorkerReport` in `algorithms/types.py`; read in `on_worker_report` |
-| Cluster → root | Cluster `ClusterSummary` in `types.py`; construct in `on_worker_report`, pass to `send_to_root` | Root `ClusterSummary` in its `types.py`; read in `on_cluster_report` |
-| Root → cluster | Root `ClusterUpdate` in `types.py`; construct in `on_cluster_report`, pass to `send_to_cluster` | Cluster `RootUpdate` in its `types.py`; read in `on_root_update` |
-| Cluster → worker | Cluster `WorkerUpdate` in `types.py`; construct for local/root updates, pass to `send_to_worker` | Go `Update` in `balancing/halo.go`; inspect before `Apply` |
+| Worker to cluster | Go `Report` in `balancing/algorithm.go`; construct it in `Halo.Report()` | Cluster `WorkerReport` in `algorithms/types.py`; receive in `on_worker_report`, process on the next `tick`. |
+| Cluster to root | Cluster `ClusterSummary` in `algorithms/types.py`; construct once in `tick` after processing its batch and pass to `send_to_root` | Root `ClusterSummary` in its `algorithms/types.py`; receive in `on_cluster_report`, process on the next `tick`. |
+| Root to cluster | Root `ClusterUpdate` in its `algorithms/types.py`; construct in `process_cluster_report` and pass to `send_to_cluster` | Cluster `RootUpdate` in its `algorithms/types.py`; apply through `on_root_update`. |
+| Cluster to worker | Cluster `WorkerUpdate` in `algorithms/types.py`; construct for local/root results and pass to `send_to_worker` | Go `Update` in `balancing/algorithm.go`; inspect the decoded value before `Apply`. |
 
-Use one matching JSON field name and type at both ends of that hop (Go JSON tag and Python dataclass attribute). Copy a value explicitly when constructing the next message; adding a dataclass field alone does not forward it. Keep worker details in the cluster and forward only the intended summary. Deploy the changed contracts on the actual sending/receiving hosts before testing; editing one server does not synchronize the other Git checkouts. Verify the value at the sender and receiver breakpoints in this table. A new field is a new change and needs its own end-to-end check.
+Use the same JSON field name and compatible type at both ends: a Go JSON tag and a Python dataclass attribute. Forward a value explicitly when constructing the next message; declaring a field does not populate it. Keep worker details inside the cluster and send only the intended summary to root. Source edits are not copied automatically between hosts. Deploy the matching contracts to all affected hosts, then inspect both sender and receiver. A new field needs its own end-to-end check.
+
+F10 steps over, F11 enters the current process's function, and F5 continues. F11 does not cross MQTT or HTTP; stop in the receiving process to inspect that layer. Set a breakpoint in a new thread/goroutine's target to follow it. For a repeated receiver loop, use Hit Count `1` or disable its breakpoint after inspection. A stopped cycle can coalesce later inputs; every layer keeps operating independently when it is running.
+
+Continue each paused window so its callbacks can run. **Ctrl+Shift+F5** rebuilds/restarts only the selected component and preserves the other tracked debug sessions. **Shift+F5** stops that session and restores its source Release. Keep all three sessions running to observe later five-second reports without redeploying. Inspect stdout/stderr in Debug Console and logs in the task terminal.
+
+### Tests and integration footprint
+
+The change to the existing process entry points is one call per layer: worker `Control.Run`, cluster `balancing.start()`, root `balancing.start()`. The original packet-selection call, HTTP/MQTT adapters, routing table, registered identities and database schemas are reused. Lifecycle state, pending inputs and calculations stay in each algorithm class. No algorithm implementation is added to the Core orchestrators.
+
+Run `go test ./balancing/... ./proxy/... ./TableEntryCache/...` from `node-net-manager`, and run `pytest tests/balancing_algorithm_test.py` separately from each Python service-manager directory. These tests use local test doubles only and are not runtime data sources. The [verification record](reports/verification-2026-12-06.json) records live-server checks separately from unit tests and historical revisions.
+
+### Files changed for the periodic class standard
+
+Paths in the first table are relative to this networking repository. Unit-test files are not deployed test services or sources of application traffic.
+
+| File | Reason |
+|---|---|
+| `node-net-manager/balancing/algorithm.go` | Keep shared DTOs, lifecycle contract and the worker selection point independent of a particular algorithm. |
+| `node-net-manager/balancing/halo.go` | Own the report interval, context cancellation and one in-flight sender inside the worker class; preserve Random selection. |
+| `node-net-manager/server/server.go` | Start the selected class loop after registration acknowledgement. |
+| `cluster-service-manager/service-manager/algorithms/halo.py` | Own timer lifecycle, pending worker reports, processing and both send directions. |
+| `cluster-service-manager/service-manager/algorithms/types.py` | Add the common `start`, `stop` and `tick` contract without payload fields. |
+| `cluster-service-manager/service-manager/service_manager.py` | Start the selected class after the existing Mongo/MQTT initialization. |
+| `root-service-manager/service-manager/algorithms/halo.py` | Own timer lifecycle, pending cluster summaries, processing and downward sending. |
+| `root-service-manager/service-manager/algorithms/types.py` | Add the same lifecycle contract without payload fields. |
+| `root-service-manager/service-manager/service_manager.py` | Start the selected class after the existing Mongo initialization. |
+| `node-net-manager/balancing/halo_test.go` | Check periodic reporting, cancellation, invalid settings and bounded concurrent sending. |
+| `cluster-service-manager/service-manager/tests/balancing_algorithm_test.py` | Check coalescing, arrivals during processing, one timer and recovery after a failed cycle. |
+| `root-service-manager/service-manager/tests/balancing_algorithm_test.py` | Check the same lifecycle and input-batch behavior at root. |
+
+| Documentation file | Reason |
+|---|---|
+| `debug-guide/README.md` in both repositories | Keep one English manual per project; explain lifecycle, selection and debugging in the owning project. |
+| `debug-guide/README.fa.md` in both repositories, removed | Remove the duplicated Persian manual; its history remains in Git. |
+| `load-balancing-docs/readme.md` in both repositories | Update implemented scope and link the owning class standard. |
+| `load-balancing-docs/algorithm.md` in Net | Distinguish installed empty periodic hooks from the proposed mathematical algorithm. |
+| `load-balancing-docs/skeleton-implementation-high-level.md` in Net | Update the same implementation-status note. |
+| `load-balancing-docs/skeleton-implementation-low-level.md` in Net | Update the same implementation-status note. |
+| `SKILLS/troubleshoot-oakestra.md` in Core | Keep startup and troubleshooting instructions consistent with the companion network classes. |
+| `debug-guide/reports/verification-2026-12-06.json` in both repositories | Append dated evidence while retaining previous verification history. |
 
 ## 11. Debug NetManager with traffic from the load generator
 

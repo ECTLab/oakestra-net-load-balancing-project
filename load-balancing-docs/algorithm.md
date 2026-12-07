@@ -1,6 +1,6 @@
 # HALO algorithm: networking-project responsibilities
 
-Implemented scope: [empty control scaffold](readme.md#implemented-empty-control-scaffold). Its reports and updates are `{}`; the worker sends after completing its existing network registration, not on raw MQTT connection. Everything below describing measurements, capacities, policies, WRR, persistence or periodic collection is a future implementation specification, not an installed feature. Extend the existing scaffold types/classes when implementing that specification; do not add a parallel framework.
+Implemented scope: [empty control scaffold](readme.md#implemented-empty-control-scaffold). Class-owned worker/cluster/root control cycles now run independently, with a five-second default. Worker reporting starts after network registration; Python receivers coalesce the latest pending input per sender until their next local cycle. DTOs and calculated results remain empty. Measurements, capacity estimation, cost optimization, WRR and persistence below remain implementation plans. Reuse the existing classes/contracts and [lifecycle selection points](../debug-guide/README.md#10-three-layer-algorithms-timers-and-breakpoints).
 
 
 This document specifies the cluster network manager, root network manager, and edge selector. The [high-level plan](skeleton-implementation-high-level.md) maps their execution, and the [low-level plan](skeleton-implementation-low-level.md) maps existing code and proposed contracts. This version uses only the base cost method.

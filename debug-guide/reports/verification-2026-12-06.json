@@ -2194,5 +2194,252 @@
       "source_release_workers_match_current_working_sources": true,
       "base_dependencies_ready": true
     }
+  },
+  "periodic_algorithm_class_standard_20261208": {
+    "date": "2026-12-08",
+    "scope": "Periodic algorithm-class standard; original Random destination selection; empty numerical hooks",
+    "source_revisions": {
+      "class_owned_loops": "739a4f9fbf33861a05bf598de7eede8ffdc1c16a",
+      "one_summary_per_cluster_cycle": "c7a37d04300ec643e7e6f29becad70fa4dd7428a"
+    },
+    "application_code_changed": {
+      "oakestra-net-load-balancing-project": true,
+      "oakestra-load-balancing-project": false
+    },
+    "runtime_contract": {
+      "default_interval_seconds": {
+        "worker": 5,
+        "cluster": 5,
+        "root": 5
+      },
+      "timer_and_state_owned_by_each_algorithm_class": true,
+      "worker_run_started_after_nodeengine_registration_response": true,
+      "worker_context_cancellation_and_single_inflight_report": true,
+      "python_start_idempotent_stop_supported_and_cycle_exceptions_logged": true,
+      "python_pending_inputs_coalesced_per_sender_and_drained_per_cycle": true,
+      "one_cluster_summary_for_the_whole_local_cycle": true,
+      "independent_root_updates_applied_as_events": true,
+      "algorithm_payloads_empty": true,
+      "original_random_pick_unchanged": true,
+      "halo_or_l3_numerical_algorithm_implemented": false,
+      "new_runtime_ports_routes_dependencies_or_database_fields": false
+    },
+    "selection_points": {
+      "worker": "node-net-manager/balancing/algorithm.go: Control",
+      "cluster": "cluster-service-manager/service-manager/algorithms/__init__.py: default",
+      "root": "root-service-manager/service-manager/algorithms/__init__.py: default"
+    },
+    "existing_process_startup_changes": [
+      "node-net-manager/server/server.go: Control.Run",
+      "cluster-service-manager/service-manager/service_manager.py: balancing.start",
+      "root-service-manager/service-manager/service_manager.py: balancing.start"
+    ],
+    "unit_and_build_checks": {
+      "linux_netmanager_production_build_passed": true,
+      "go_balancing_proxy_and_table_cache_tests_passed": true,
+      "go_source_unchanged_since_that_build": true,
+      "root_python_full_suite": {
+        "passed": 62
+      },
+      "cluster_python_full_suite": {
+        "passed": 17
+      },
+      "new_tests_cover": [
+        "periodic_report_and_context_stop",
+        "no_overlapping_worker_sends",
+        "invalid_interval_rejection",
+        "latest_pending_input_per_sender",
+        "arrivals_during_processing_preserved",
+        "single_timer_and_recovery_after_cycle_failure",
+        "one_cluster_summary_per_cycle"
+      ],
+      "test_doubles_not_used_as_runtime_inputs": true
+    },
+    "new_class_extension_check": {
+      "example_name": "L3",
+      "one_class_file_and_one_selection_point_per_layer": true,
+      "go_production_build_with_selected_L3_template_passed": true,
+      "python_deployment_interpreter_checks": [
+        {
+          "layer": "root",
+          "class": "L3",
+          "protocol_methods_valid": true,
+          "import_started_no_thread": true,
+          "one_class_file_and_selection_only": true
+        },
+        {
+          "layer": "cluster",
+          "class": "L3",
+          "protocol_methods_valid": true,
+          "import_started_no_thread": true,
+          "one_class_file_and_selection_only": true
+        }
+      ],
+      "prototype_used_only_in_private_worktrees_and_removed": true,
+      "actual_L3_algorithm_or_vendor_code_copied": false
+    },
+    "actual_debug_workflow": {
+      "passed": true,
+      "source_revision": "c7a37d04300ec643e7e6f29becad70fa4dd7428a",
+      "simultaneous_debuggers": 3,
+      "class_timer_breakpoints_hit": true,
+      "worker_report_interval_seconds": 4.994,
+      "nodeengine_pid_stable_across_report_breakpoints": true,
+      "receiver_and_periodic_processing_methods_hit": true,
+      "root_send_step_into_and_step_over": true,
+      "independent_root_callback_and_worker_updates_received": true,
+      "peer_debugger_containers_preserved": true,
+      "application_source_or_payload_modified_for_this_test": false,
+      "events": [
+        {
+          "host": "oak-root",
+          "function": "_run",
+          "line": 37
+        },
+        {
+          "host": "oak-cluster-a",
+          "function": "_run",
+          "line": 37
+        },
+        {
+          "host": "oak-worker-a1",
+          "function": "mqtt.(*NetMqttClient).PublishBalancingReport",
+          "line": 20
+        },
+        {
+          "host": "oak-worker-a1",
+          "function": "mqtt.(*NetMqttClient).PublishBalancingReport",
+          "line": 20
+        },
+        {
+          "host": "oak-cluster-a",
+          "function": "on_worker_report",
+          "line": 47
+        },
+        {
+          "host": "oak-cluster-a",
+          "function": "process_worker_report",
+          "line": 59
+        },
+        {
+          "host": "oak-worker-a1",
+          "function": "mqtt.balancingUpdateHandler",
+          "line": 31
+        },
+        {
+          "host": "oak-root",
+          "function": "on_cluster_report",
+          "line": 45
+        },
+        {
+          "host": "oak-root",
+          "function": "process_cluster_report",
+          "line": 55
+        },
+        {
+          "host": "oak-root",
+          "function": "send_to_cluster",
+          "line": 58
+        },
+        {
+          "host": "oak-cluster-a",
+          "function": "on_root_update",
+          "line": 62
+        },
+        {
+          "host": "oak-worker-a1",
+          "function": "mqtt.balancingUpdateHandler",
+          "line": 31
+        }
+      ]
+    },
+    "actual_release_workflow": {
+      "actual_release_workflow_passed": true,
+      "seconds": 26.08,
+      "all_peers_prepared_from_source": true
+    },
+    "standard_release_roundtrip": {
+      "passed": true,
+      "source_release_mode": true,
+      "four_workers_in_two_clusters": true,
+      "clusters": [
+        {
+          "cluster": "oak-cluster-a",
+          "workers": 2,
+          "reports": 8,
+          "updates": 14,
+          "report_gaps_seconds": [
+            4.979,
+            5.0,
+            4.999,
+            5.0,
+            5.001,
+            5.0
+          ],
+          "all_algorithm_payloads_empty": true,
+          "accepted_root_callbacks": 4,
+          "rejected_root_callbacks": 0
+        },
+        {
+          "cluster": "oak-cluster-b",
+          "workers": 2,
+          "reports": 8,
+          "updates": 16,
+          "report_gaps_seconds": [
+            5.0,
+            4.999,
+            5.001,
+            5.0,
+            5.001,
+            4.999
+          ],
+          "all_algorithm_payloads_empty": true,
+          "accepted_root_callbacks": 5,
+          "rejected_root_callbacks": 0
+        }
+      ],
+      "accepted_root_reports": 10,
+      "existing_mqtt_and_http_routes_reused": true,
+      "generated_application_or_algorithm_data": false
+    },
+    "verification_transport_interruption": {
+      "ssh_connections_reset_with_windows_error_10054": true,
+      "all_eight_hosts_reachable_on_followup": true,
+      "only_owned_verification_agents_signalled_for_graceful_cleanup": true,
+      "debug_ownership_restored_after_interruption": true,
+      "final_three_debugger_retry_passed": true,
+      "no_application_code_change_for_the_transport_retry": true
+    },
+    "previous_user_probe": {
+      "original_sources_backed_up_before_migration": true,
+      "probe_fields_and_forwarding_preserved_during_first_debug_test": true,
+      "current_runtime_uses_standard_empty_contracts": true,
+      "private_patch_outside_checkout": "/root/.cache/oakestra-debug/periodic-classes-20261208/user-probe.patch",
+      "patch_base_recorded_beside_patch": true,
+      "archive_hosts": [
+        "oak-root",
+        "oak-cluster-a",
+        "oak-worker-a1"
+      ],
+      "originals_or_probe_committed": false
+    },
+    "documentation": {
+      "one_english_debug_guide_per_repository": "debug-guide/README.md",
+      "duplicate_persian_manual_removed_with_history_retained_in_git": true,
+      "tracked_markdown_checked": {
+        "oakestra-net-load-balancing-project": 13,
+        "oakestra-load-balancing-project": 39
+      },
+      "all_project_markdown_english": true,
+      "class_methods_intervals_DTO_hops_breakpoints_L3_selection_and_changed_files_documented": true
+    },
+    "after_test": {
+      "reachable_hosts": 8,
+      "source_release_backends": 28,
+      "owned_debuggers_and_load_sessions_left": false,
+      "cached_tools_unchanged": true,
+      "global_vscode_settings_changed": false,
+      "base_dependencies_ready": true
+    }
   }
 }
