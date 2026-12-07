@@ -3,6 +3,7 @@ package balancing
 
 import (
 	"NetManager/TableEntryCache"
+	"context"
 	"net/netip"
 )
 
@@ -10,6 +11,22 @@ import (
 type Algorithm interface {
 	Pick(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) int
 }
+
+// Report and Update reserve the worker's upward and downward contracts.
+// Measurements and weights are deliberately not defined in this revision.
+type Report struct{}
+type Update struct{}
+
+type Controller interface {
+	Algorithm
+	Run(context.Context, func(Report)) error
+	Report() Report
+	Apply(Update)
+	SendToCluster(func(Report))
+}
+
+// Change this one selection when installing another worker algorithm.
+var Control Controller = &Halo{}
 
 // Selector holds the one algorithm used at the packet-selection point.
 type Selector struct {
@@ -20,7 +37,7 @@ func NewSelector(algorithm Algorithm) *Selector {
 	return &Selector{algorithm: algorithm}
 }
 
-// The worker class embeds the existing Random destination choice.
+// Packet selection and the control loop use the same worker object.
 var Default = NewSelector(Control)
 
 func (s *Selector) Select(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) (int, bool) {

@@ -287,6 +287,7 @@ if __name__ == "__main__":
     import eventlet
 
     mongo_init(app)
+    balancing.start()
     eventlet.wsgi.server(
         eventlet.listen(("::", int(MY_PORT)), family=socket.AF_INET6),
         app,

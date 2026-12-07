@@ -27,6 +27,7 @@ socketio = SocketIO(
 app.config["LOGGING_FILTERS"] = ["flask.logging.threaded"]
 mongo_init(app)
 mqtt_init(app)
+balancing.start()
 
 logger = logging.getLogger("cluster_service_manager")
 

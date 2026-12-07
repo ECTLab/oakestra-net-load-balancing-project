@@ -205,7 +205,9 @@ func register(writer http.ResponseWriter, request *http.Request) {
 			}
 			// Shutdown waits for the registration handler and its response to
 			// finish. A breakpoint in the report cannot delay NodeEngine's ACK.
-			balancing.Control.SendToCluster(mqtt.GetNetMqttClient().PublishBalancingReport)
+			if err := balancing.Control.Run(context.Background(), mqtt.GetNetMqttClient().PublishBalancingReport); err != nil {
+				logger.ErrorLogger().Printf("Balancing loop: %v", err)
+			}
 		}()
 	}
 }

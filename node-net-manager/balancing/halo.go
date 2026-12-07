@@ -1,29 +1,53 @@
 package balancing
 
-// Report and Update reserve the worker's upward and downward contracts.
-// Measurements and weights are deliberately not defined in this revision.
-type Report struct{}
-type Update struct{}
-
-type Controller interface {
-	Algorithm
-	Report() Report
-	Apply(Update)
-	SendToCluster(func(Report))
-}
+import (
+	"context"
+	"errors"
+	"sync/atomic"
+	"time"
+)
 
 // Halo holds the worker hooks and reuses Random for destination selection.
-type Halo struct{ Random }
+type Halo struct {
+	Random
+	Interval time.Duration // Zero selects the five-second default.
+	sending  atomic.Bool
+}
+
+// Run owns the report timer. Call it once after NodeEngine registration.
+func (h *Halo) Run(ctx context.Context, send func(Report)) error {
+	interval := h.Interval
+	if interval == 0 {
+		interval = 5 * time.Second
+	}
+	if interval < 0 || send == nil {
+		return errors.New("balancing requires a positive interval and a report sender")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	h.SendToCluster(send)
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+			h.SendToCluster(send)
+		}
+	}
+}
 
 func (*Halo) Report() Report { return Report{} }
 func (*Halo) Apply(Update)   {}
 
-// SendToCluster does not wait for the transport or the cluster's calculation.
+// SendToCluster queues at most one send; a slow peer cannot build up goroutines.
 func (h *Halo) SendToCluster(send func(Report)) {
-	if send != nil {
-		go func() { send(h.Report()) }()
+	if send != nil && h.sending.CompareAndSwap(false, true) {
+		go func() {
+			defer h.sending.Store(false)
+			send(h.Report())
+		}()
 	}
 }
-
-// Control follows the same explicit class selection as Default (Random).
-var Control Controller = &Halo{}
