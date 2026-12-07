@@ -117,7 +117,7 @@ This networking repository:
 
 This repository owns weights, path probing, and network forwarding. The core repository owns container resource measurements, CPU allocation, request-observation integration, and deployment. See the [core guide](https://github.com/ECTLab/oakestra-load-balancing-project/blob/lb_develop/load-balancing-docs/readme.md) and its [telemetry production contract](https://github.com/ECTLab/oakestra-load-balancing-project/blob/lb_develop/load-balancing-docs/skeleton-implementation-low-level.md).
 
-The network cluster manager is not the core `cluster_manager`. The local HALO solver belongs in this repository's `cluster-service-manager`. Likewise, `root-service-manager` is distinct from the core `system_manager`.
+The network cluster manager is not the core `cluster_manager`. The local HALO solver belongs in this repository's `cluster-service-manager`. Likewise, `root-service-manager` is distinct from the core `system_manager`. These Net processes already carry routing decisions and their MQTT/HTTP distribution; Core schedulers choose where to deploy new instances. Container CPU measurements remain in Core NodeEngine. Connecting those real measurements to the empty HALO contracts is future work, not an already implemented feed. For class methods, exact breakpoint lines and simultaneous root/cluster/worker windows, use the [three-layer debug walkthrough](../debug-guide/README.md#10-debug-the-three-layer-classes-together).
 
 ## Execution limits that must remain explicit
 
