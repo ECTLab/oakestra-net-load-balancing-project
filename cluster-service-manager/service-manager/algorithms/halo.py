@@ -52,10 +52,11 @@ class Halo:
             reports, self._pending = self._pending, {}
         for worker_id, report in reports.items():
             self.process_worker_report(worker_id, report)
+        if reports:
+            self.send_to_root(ClusterSummary())
 
     def process_worker_report(self, worker_id: str, report: WorkerReport) -> None:
         self.send_to_worker(worker_id, WorkerUpdate())
-        self.send_to_root(ClusterSummary())
 
     def on_root_update(self, update: RootUpdate) -> None:
         for worker_id in mongodb_requests.mongo_get_node_ids():

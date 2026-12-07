@@ -10,6 +10,7 @@ from algorithms.types import WorkerReport
 def test_tick_coalesces_latest_report_per_worker():
     algorithm = Halo()
     algorithm.process_worker_report = Mock()
+    algorithm.send_to_root = Mock()
     first, latest, other = WorkerReport(), WorkerReport(), WorkerReport()
     algorithm.on_worker_report("first", first)
     algorithm.on_worker_report("first", latest)
@@ -27,6 +28,7 @@ def test_tick_coalesces_latest_report_per_worker():
 
 def test_arrival_during_processing_survives_until_next_tick():
     algorithm = Halo()
+    algorithm.send_to_root = Mock()
     first, later = WorkerReport(), WorkerReport()
     algorithm.on_worker_report("worker", first)
     algorithm.process_worker_report = Mock(
@@ -36,6 +38,19 @@ def test_arrival_during_processing_survives_until_next_tick():
     algorithm.process_worker_report = Mock()
     algorithm.tick()
     algorithm.process_worker_report.assert_called_once_with("worker", later)
+
+
+def test_cluster_sends_one_summary_for_the_whole_cycle():
+    algorithm = Halo()
+    algorithm.send_to_worker = Mock()
+    algorithm.send_to_root = Mock()
+    algorithm.on_worker_report("first", WorkerReport())
+    algorithm.on_worker_report("other", WorkerReport())
+    algorithm.tick()
+    assert algorithm.send_to_worker.call_count == 2
+    algorithm.send_to_root.assert_called_once()
+    algorithm.tick()
+    algorithm.send_to_root.assert_called_once()
 
 
 def test_timer_is_single_and_recovers_after_a_failed_cycle():
