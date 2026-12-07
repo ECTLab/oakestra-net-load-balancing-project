@@ -22,6 +22,72 @@ ROOT = Path(__file__).resolve().parents[3]
 COMPONENTS = json.loads((ROOT / 'debug-guide/config/components.json').read_text())
 CACHE = Path.home() / '.cache/oakestra-debug' / ROOT.name
 
+PYTHON_CHECK = r'''
+import ast, inspect, json, sys, traceback
+from pathlib import Path
+
+config = json.load(sys.stdin)
+root = Path('/workspace')
+errors = 0
+count = 0
+
+def error(path, line, message, column=1):
+    global errors
+    errors += 1
+    try: path = str(Path(config['display_root']) / Path(path).relative_to(root))
+    except ValueError: path = str(path)
+    print(f'OAK_ERROR {path}:{line}:{column}: {message}', file=sys.stderr, flush=True)
+
+for folder in config['folders']:
+    for path in sorted((root / folder).rglob('*.py')):
+        if any(part in ('.venv', '__pycache__', '.git', 'node_modules') for part in path.parts):
+            continue
+        try:
+            compile(path.read_bytes(), str(path), 'exec')
+            count += 1
+        except SyntaxError as exc:
+            error(path, exc.lineno or 1, exc.msg, exc.offset or 1)
+if errors:
+    raise SystemExit(1)
+
+source = root / config['source']
+if (source / 'algorithms/types.py').is_file() and (source / 'algorithms/__init__.py').is_file():
+    sys.path.insert(0, str(source))
+    try:
+        from algorithms import default
+        from algorithms.types import Algorithm
+        cls = type(default)
+        path = Path(inspect.getsourcefile(cls))
+        line = inspect.getsourcelines(cls)[1]
+        node = next(n for n in ast.walk(ast.parse(path.read_bytes()))
+                    if isinstance(n, ast.ClassDef) and n.name == cls.__name__ and n.lineno == line)
+        required = {name: value for name, value in vars(Algorithm).items()
+                    if not name.startswith('_') and callable(value)}
+        seen = set()
+        for method in node.body:
+            if isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)) and method.name in required:
+                if method.name in seen:
+                    error(path, method.lineno, f'duplicate method {cls.__name__}.{method.name}')
+                seen.add(method.name)
+        for name, prototype in required.items():
+            actual = getattr(default, name, None)
+            if not callable(actual):
+                error(path, line, f'{cls.__name__} is missing required method {name}')
+                continue
+            parameters = list(inspect.signature(prototype).parameters.values())[1:]
+            args = [None for p in parameters if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+            kwargs = {p.name: None for p in parameters if p.kind == p.KEYWORD_ONLY}
+            try: inspect.signature(actual).bind(*args, **kwargs)
+            except TypeError as exc:
+                error(path, line, f'incompatible method {cls.__name__}.{name}: {exc}')
+    except Exception as exc:
+        traceback.print_exc()
+        error(source / 'algorithms/__init__.py', 1, f'algorithm import/check failed: {type(exc).__name__}: {exc}')
+if errors:
+    raise SystemExit(1)
+print(f"OAK: {config['component']} Python compilation and algorithm contract passed ({count} files)", flush=True)
+'''
+
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
@@ -133,6 +199,19 @@ def refresh_auth(debug_wait=False):
                 run('docker','restart','--timeout','5',dependent)
         stamp.write_text(fingerprint);stamp.chmod(0o600)
 
+def validate_python(name, image):
+    c = COMPONENTS[name]
+    python = '/oakestra/.venv/bin/python' if c.get('package') else '/usr/local/bin/python'
+    folders = [c['source']] + (['libraries'] if c.get('package') else [])
+    # No application entry point, network, database initialization or listener
+    # is started. Check with the same interpreter/dependencies as deployment.
+    run('docker', 'run', '--rm', '-i', '--network', 'none', '--read-only',
+        '--tmpfs', '/tmp', '-v', str(ROOT) + ':/workspace:ro', '-w', '/tmp',
+        '--entrypoint', python, image, '-B', '-c', PYTHON_CHECK,
+        input=json.dumps({'component': name, 'source': c['source'],
+                          'folders': folders, 'display_root': str(ROOT)}),
+        text=True, timeout=120)
+
 def build(name, release=False):
     c = COMPONENTS[name]
     deployed = inspect(name)
@@ -170,6 +249,7 @@ def build(name, release=False):
                 '[shutil.copy2(p,dst/p.name) for p in src.glob("*_pb2*") if p.is_file()]')
         run('docker', 'run', '--rm', '-v', str(ROOT) + ':/workspace',
             '--entrypoint', '/oakestra/.venv/bin/python', image, '-c', code)
+    validate_python(name, image)
     return image
 
 def restore(name):
@@ -225,6 +305,8 @@ def restore(name):
 def start(name, baseline=False):
     c = COMPONENTS[name]
     folder, statefile, file = paths(name)
+    # Build and validate before restore/stop/rename/recreate touches a service.
+    image = build(name, release=baseline)
     if statefile.exists():
         restore(name)
     repeat_baseline = False
@@ -244,7 +326,6 @@ def start(name, baseline=False):
                 probe.bind(('127.0.0.1', c['debug_port']))
             except OSError as exc:
                 raise RuntimeError('Debug port is already in use') from exc
-    image = build(name, release=baseline)  # Build failures leave the running service untouched.
     mode = old['HostConfig']['NetworkMode']
     if mode in ('host', 'none') or mode.startswith('container:'):
         raise RuntimeError('This guide requires a bridge-network container')
@@ -420,4 +501,15 @@ def main():
             restore(args.component)
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except subprocess.CalledProcessError as exc:
+        print('OAK: manager operation stopped; command failed (exit '
+              + str(exc.returncode) + '). See the error above.', file=sys.stderr)
+        sys.exit(1)
+    except subprocess.TimeoutExpired:
+        print('OAK: manager operation stopped; a command timed out.', file=sys.stderr)
+        sys.exit(1)
+    except (RuntimeError, OSError, ValueError) as exc:
+        print('OAK: manager operation stopped: ' + str(exc), file=sys.stderr)
+        sys.exit(1)

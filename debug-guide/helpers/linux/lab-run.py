@@ -155,4 +155,13 @@ def main():
         os.environ.pop('SSHPASS',None)
         os.execv(sys.executable,[sys.executable,str(GUIDE/'helpers/linux/console.py'),'follow',a.component])
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    try:
+        main()
+    except subprocess.CalledProcessError as exc:
+        print('OAK: launch stopped; a build, validation or deployment command failed '
+              '(exit '+str(exc.returncode)+'). See the error above.', file=sys.stderr)
+        sys.exit(1)
+    except (RuntimeError, OSError, ValueError) as exc:
+        print('OAK: launch stopped: '+str(exc), file=sys.stderr)
+        sys.exit(1)
