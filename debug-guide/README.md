@@ -125,6 +125,12 @@ For an invalid component or host-role mismatch, the launcher offers the valid ch
 
 F5 prepares root, clusters and workers in dependency order, then deploys the selected target. Running peer releases with unchanged source are reused; changed/stopped releases are rebuilt or started from their own checkouts. Existing tracked peer debuggers are preserved, including a peer paused at a breakpoint; preparation skips its API health wait. Open separate windows with `-NewWindow` to debug different components together. Do not launch two sessions for the same component, or both worker daemons on one worker: worker preparation coordinates that pair. An interrupted peer debugger must be restored using section 9. Source edits are not copied between servers; use Git when the same change must run elsewhere.
 
+Before replacing each component, the launcher requires its build/check to succeed in both Debug and Release. Go uses `go build` for the selected binary. Python sources (including shared library sources for packaged services) are compiled with the deployment image's interpreter. For a Python routing algorithm, a separate check imports the selected object and checks the existing `Algorithm` protocol: required methods must exist, accept the expected arguments, and have no duplicate definitions. This check starts no application listener or database initialization.
+
+A failed build/check exits before the component is stopped, renamed or recreated. VS Code's project workspace sets `debug.onTaskErrors=abort`; compiler/check errors appear in the task terminal, and Debug-task errors are also linked in Problems. Fix the indicated source and run again. If you explicitly stopped a previous debugger to restart it, that stop has already restored its Release service. Runtime errors depending on actual requests are still inspected in the debugger after startup. Existing toolchains and cached images are reused.
+
+When editing one algorithm method, replace that method's body and preserve the other methods in the class. For example, adding a second `on_cluster_report` in place of `send_to_cluster` removes the send method; the predeployment contract check rejects that class. Temporary test fields stay in your remote working copy unless you deliberately commit them.
+
 | Key or view | Use |
 |---|---|
 | F10 | Step Over the current statement. |
@@ -280,6 +286,8 @@ Line numbers refer to this revision; use the statement if later edits move it.
 | Worker receive | `node-net-manager/mqtt/Balancing.go:31` | `balancing.Control.Apply(*update)`. Watch `update`. `Apply` is empty, so use its caller. |
 
 To see the worker class itself, add breakpoints at `balancing/halo.go:23` (`SendToCluster`) and line 18 (`Report`). The initial call is `server/server.go:198`, after `handlers.SetEnvironmentForAllManagers(Env)` and the subnetwork acknowledgement. No five-second sampling timer or broker-reconnect report is present yet.
+
+A Python breakpoint on a multiline call can stop twice before the call finishes. Continue that window again before waiting for the next layer. For a single-message walkthrough, a Hit Count of `1` on the Python receiver breakpoints avoids repeated stops. Remove and re-add those breakpoints before replaying another message to reset their counts.
 
 Continue after each inspection. A worker first receives the cluster's local update, then a separate root-derived update. Root reception and the worker's local reception can overlap; continue the stopped windows so the callback can run. The cluster's root-update loop may address other registered workers before the selected one. Empty `Report()`, `WorkerReport()`, `ClusterSummary()`, `RootUpdate()` and `{}` are expected: no test field or measurement was added.
 

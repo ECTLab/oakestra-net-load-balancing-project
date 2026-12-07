@@ -1751,5 +1751,287 @@
       "oakestra_tool_fingerprints_unchanged": true,
       "base_dependencies_ready": true
     }
+  },
+  "predeployment_validation_review": {
+    "date": "2026-12-07",
+    "debug_helper_revisions": {
+      "network": "a84acdc3607ab9f43ec9fc0a79097d6fc564cdef",
+      "core": "2f00e654cd45865bd98a9e2f3c850c636ffb6c47"
+    },
+    "python_uses_deployment_interpreter": true,
+    "validation_starts_no_application_listener_or_database_initialization": true,
+    "python_negative_cases": [
+      {
+        "case": "duplicate_and_missing_method",
+        "blocked_before_deployment": true,
+        "container_and_pid_unchanged": true
+      },
+      {
+        "case": "syntax_error",
+        "blocked_before_deployment": true,
+        "container_and_pid_unchanged": true
+      },
+      {
+        "case": "incompatible_method_signature",
+        "blocked_before_deployment": true,
+        "container_and_pid_unchanged": true
+      }
+    ],
+    "go_negative_case": {
+      "type_error_blocked": true,
+      "prior_output_retained": true,
+      "running_services_unchanged": true
+    },
+    "controller_build_checks": [
+      {
+        "host": "oak-root",
+        "components": [
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "system_manager",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 3.6
+          },
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "jwt_generator",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 2.59
+          },
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "root_resource_abstractor",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 2.6
+          },
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "root_addons_manager",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 2.53
+          },
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "root_addons_monitor",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 2.45
+          },
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "marketplace_manager",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 3.2
+          },
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "root_scheduler",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 25.82
+          },
+          {
+            "project": "oakestra-net-load-balancing-project",
+            "component": "root_service_manager",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 3.97
+          }
+        ]
+      },
+      {
+        "host": "oak-cluster-a",
+        "components": [
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "cluster_manager",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 5.45
+          },
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "cluster_resource_abstractor",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 3.16
+          },
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "cluster_addons_manager",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 3.18
+          },
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "cluster_addons_monitor",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 3.32
+          },
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "cluster_scheduler",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 28.71
+          },
+          {
+            "project": "oakestra-net-load-balancing-project",
+            "component": "cluster_service_manager",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 7.79
+          }
+        ]
+      },
+      {
+        "host": "oak-cluster-b",
+        "components": [
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "cluster_manager",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 6.41
+          },
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "cluster_resource_abstractor",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 2.77
+          },
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "cluster_addons_manager",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 2.65
+          },
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "cluster_addons_monitor",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 2.76
+          },
+          {
+            "project": "oakestra-load-balancing-project",
+            "component": "cluster_scheduler",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 28.4
+          },
+          {
+            "project": "oakestra-net-load-balancing-project",
+            "component": "cluster_service_manager",
+            "build_and_validation": true,
+            "running_service_unchanged": true,
+            "seconds": 3.89
+          }
+        ]
+      }
+    ],
+    "controller_components_checked": 20,
+    "worker_builds": [
+      {
+        "component": "NetManager",
+        "mode": "debug",
+        "compiled": true
+      },
+      {
+        "component": "NetManager",
+        "mode": "release",
+        "compiled": true
+      },
+      {
+        "component": "nodeengined",
+        "mode": "debug",
+        "compiled": true
+      },
+      {
+        "component": "nodeengined",
+        "mode": "release",
+        "compiled": true
+      }
+    ],
+    "workspace_task_errors_abort_launch": true,
+    "problems_matcher_checked_against_actual_python_errors": true,
+    "source_build_failure_leaves_running_component_unchanged": true,
+    "user_edit_repair": {
+      "component": "root_service_manager",
+      "issue": "duplicate on_cluster_report replaced send_to_cluster",
+      "duplicate_removed_and_original_send_method_restored": true,
+      "user_probe_preserved": true,
+      "temporary_probe_committed": false
+    },
+    "actual_user_probe_round_trip": {
+      "passed": true,
+      "value": 42,
+      "simultaneous_debuggers": 3,
+      "events": [
+        {
+          "host": "oak-worker-a1",
+          "function": "mqtt.(*NetMqttClient).PublishBalancingReport",
+          "line": 20,
+          "value": 42
+        },
+        {
+          "host": "oak-cluster-a",
+          "function": "on_worker_report",
+          "line": 14,
+          "value": 42
+        },
+        {
+          "host": "oak-worker-a1",
+          "function": "mqtt.balancingUpdateHandler",
+          "line": 31,
+          "value": 42
+        },
+        {
+          "host": "oak-root",
+          "function": "on_cluster_report",
+          "line": 14,
+          "value": 42
+        },
+        {
+          "host": "oak-root",
+          "function": "send_to_cluster",
+          "line": 19,
+          "value": 42
+        },
+        {
+          "host": "oak-cluster-a",
+          "function": "on_root_update",
+          "line": 22,
+          "value": 42
+        },
+        {
+          "host": "oak-worker-a1",
+          "function": "mqtt.balancingUpdateHandler",
+          "line": 31,
+          "value": 42
+        }
+      ],
+      "step_into_restored_send_method": true,
+      "step_over": true,
+      "root_paused_during_peer_preparation": true,
+      "source_or_payload_modified_by_test_agent": false
+    },
+    "global_vscode_settings_changed": false,
+    "algorithm_ports_or_routes_added": false,
+    "after_test": {
+      "reachable_hosts": 8,
+      "source_release_backends": 28,
+      "targets_restored_and_no_owned_debuggers_left": true,
+      "cached_tools_unchanged": true
+    }
   }
 }
