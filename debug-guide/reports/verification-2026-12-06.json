@@ -2032,6 +2032,33 @@
       "source_release_backends": 28,
       "targets_restored_and_no_owned_debuggers_left": true,
       "cached_tools_unchanged": true
+    },
+    "selected_component_gate": {
+      "revisions": {
+        "oakestra-net-load-balancing-project": "e008cca0194199ed71a3f52bb4105f498c826a3e",
+        "oakestra-load-balancing-project": "2251afe9fd469bd4ad81af4ea9ee0fc8434e1628"
+      },
+      "before_any_peer_preparation": true,
+      "failed_launch_checks": [
+        {
+          "mode": "debug",
+          "invalid_selected_source_blocked_before_peer_preparation": true,
+          "debugger_not_started": true,
+          "all_running_controller_container_ids_and_pids_unchanged": true
+        },
+        {
+          "mode": "release",
+          "invalid_selected_source_blocked_before_peer_preparation": true,
+          "debugger_not_started": true,
+          "all_running_controller_container_ids_and_pids_unchanged": true
+        }
+      ],
+      "valid_release_workflow": {
+        "mode": "release",
+        "actual_workflow_passed": true,
+        "selected_compilation_before_peer_preparation": true,
+        "source_release_running": true
+      }
     }
   }
 }
