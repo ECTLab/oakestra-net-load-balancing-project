@@ -49,8 +49,43 @@ def resume():
             # NodeEngine is a required peer even if its previous attempt failed.
             run('systemctl', 'start', 'nodeengine')
             print('NodeEngine started for the prepared NetManager debugger', flush=True)
+            try:
+                owner_inode = STATE.stat().st_ino
+            except FileNotFoundError:
+                return
+            watch_debugger(owner_inode)
             return
         time.sleep(0.4)
+
+def watch_debugger(owner_inode):
+    """Recover when closing the editor skips its postDebugTask."""
+    binary = str(ROOT / 'debug-guide/.runtime/NetManager')
+    last_seen = time.monotonic()
+    def same_owner():
+        try: return STATE.stat().st_ino == owner_inode
+        except FileNotFoundError: return False
+    while same_owner():
+        alive = False
+        for process in Path('/proc').glob('[0-9]*/exe'):
+            try:
+                if os.readlink(process).removesuffix(' (deleted)') == binary:
+                    alive = True
+                    break
+            except OSError:
+                pass
+        if alive:
+            last_seen = time.monotonic()
+        elif time.monotonic() - last_seen > 5:
+            with open('/run/oakestra-worker-debug.lock', 'w') as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                if same_owner():
+                    print('Debugger target exited; restoring worker services', flush=True)
+                    restore()
+            run(sys.executable, str(ROOT / 'debug-guide/helpers/linux/console.py'),
+                'stop', 'NetManager')
+            return
+        time.sleep(0.5)
+
 def prepare(component):
     if STATE.exists():
         raise RuntimeError('Another worker debug session exists; stop it and run restore first')
