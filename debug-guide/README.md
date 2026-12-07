@@ -74,7 +74,7 @@ Use saved root password for <alias> [<address>]? [Y/n]:
 
 Press **Enter** for Yes. Answer **N** to enter and replace that host's password. Passwords are separate for each address and never stored in a Markdown file, workspace, command-line argument or Linux configuration file. The local UI extension supplies them to the F5 deployment task in memory. No SSH login key is installed and the servers' authentication method is unchanged.
 
-Remote SSH and F5 do not ask for the same saved passwords again. Workspace Trust or a newly changed SSH host key is a separate editor/host-verification decision. The launcher reuses the Oakestra window; it does not create a new window for each authentication step or close unrelated VS Code windows.
+Remote SSH and F5 do not ask for the same saved passwords again. Workspace Trust or a newly changed SSH host key is a separate editor/host-verification decision. The launcher reuses the Oakestra window by default. Add `-NewWindow` to keep another host/component open in a separate Oakestra window. Authentication does not create extra windows, and unrelated VS Code windows are left open.
 
 Running the launcher with no arguments starts a guided menu: **Action → Server → Component → Debug/Release**. Enter a listed number or name; press **Enter** to accept the displayed `[default]`. Invalid menu input is retried. The component list comes from this repository's manifests and is filtered by the selected host's role, so adding inventory hosts does not require editing the launcher. **Ctrl+C** cancels.
 
@@ -90,6 +90,7 @@ Running the launcher with no arguments starts a guided menu: **Action → Server
 | XML output / Run ID | Unique private XML path / unique run name; Enter keeps the generated value. Existing output files are protected; overwrite defaults to No. |
 | `InventoryPath` | `%LOCALAPPDATA%\Oakestra\Lab\inventory.json`; use `Configure` to edit the private inventory, or supply a different private path. |
 | `NoOpen` | Off; the guided Open flow asks whether to open VS Code, default Yes. `Check` never opens it. |
+| `NewWindow` | Off; reuse the editor window. Add this switch for separate concurrent host/component windows. |
 | `ForceSetup` | Off; the guided refresh question defaults to No and reuses the cached editor. |
 | `Edit` | Off for an explicit Configure command; the guided Configure flow offers Notepad with default Yes. |
 | Saved password / new host key | Reuse password: Yes. Trust a newly reviewed host key: No. |
@@ -122,7 +123,7 @@ For an invalid component or host-role mismatch, the launcher offers the valid ch
 3. Set a breakpoint on an executable statement and press **F5**.
 4. Enter the saved-password reuse answer only in the laptop launcher; the deployment task receives its credentials automatically.
 
-F5 prepares root, clusters and workers in dependency order. Running peer releases with unchanged source are reused. Changed/stopped peers are rebuilt or started from their own checkouts. Only the selected target runs under its debugger. This does not copy edited source from one server to another; use Git when the same change must run elsewhere.
+F5 prepares root, clusters and workers in dependency order, then deploys the selected target. Running peer releases with unchanged source are reused; changed/stopped releases are rebuilt or started from their own checkouts. Existing tracked peer debuggers are preserved, including a peer paused at a breakpoint; preparation skips its API health wait. Open separate windows with `-NewWindow` to debug different components together. Do not launch two sessions for the same component, or both worker daemons on one worker: worker preparation coordinates that pair. An interrupted peer debugger must be restored using section 9. Source edits are not copied between servers; use Git when the same change must run elsewhere.
 
 | Key or view | Use |
 |---|---|
@@ -226,29 +227,63 @@ On this project's worker, substitute `NetManager`. Do not use a global Docker cl
 The private inventory, SSH keys, passwords and live workload files must never be staged. Existing published Git history is not rewritten by this guide. General documentation: [Remote SSH](https://code.visualstudio.com/docs/remote/ssh), [debugging](https://code.visualstudio.com/docs/debugtest/debugging), [Tsung configuration](https://tsung.readthedocs.io/en/stable/conf-client-server.html), [Tsung command line](https://tsung.readthedocs.io/en/stable/installation.html#running).
 
 
-## 10. Debug the three layer classes
+## 10. Debug the three layer classes together
 
-All paths below are relative to this networking checkout. On Linux its root is `/opt/oakestra-dev/oakestra-net-load-balancing-project`. Use the Remote SSH files, not a laptop copy. Debug one component at a time; F5 keeps its peers in Release. Stop with Shift+F5 before switching layers.
+Paths below are relative to this network checkout; on Linux its root is `/opt/oakestra-dev/oakestra-net-load-balancing-project`. Edit the Remote SSH source, not a laptop copy.
 
-Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\debug-guide\Develop.ps1` from this Windows checkout and choose:
+### Why these classes belong here
 
-| Layer | Host role | Component |
+For request/flow routing, the existing Net processes already contain the required execution points: NetManager selects a destination, the cluster service manager has local routes and the worker MQTT client, and the root service manager has registered clusters and cluster HTTP notifications. Keeping the three decision classes there reuses those paths. Core's schedulers place new instances; moving routing decisions there would require an extra handoff back to Net.
+
+Container CPU measurement remains in Core's NodeEngine (`go_node_engine/model/Service.go`, `mqtt/MqttClient.go`). It is not moved into NetManager. The real measurement feed into HALO and the numerical algorithm are not implemented in this scaffold; all report/update contracts remain empty.
+
+| Layer | Class file | Methods |
 |---|---|---|
-| Worker | A worker, for example `oak-worker-a1` | `NetManager` |
-| Cluster | A cluster controller, for example `oak-cluster-a` | `cluster_service_manager` |
-| Root | The root controller | `root_service_manager` |
+| Worker | `node-net-manager/balancing/halo.go` | `Report()` constructs the upward report; `SendToCluster(send)` queues its send; `Apply(update)` receives the result. Embedded `Random.Pick` keeps destination selection unchanged. |
+| Cluster | `cluster-service-manager/service-manager/algorithms/halo.py` | `on_worker_report(worker_id, report)` receives from a worker; `send_to_root(summary)` sends upward; `on_root_update(update)` receives from root; `send_to_worker(worker_id, update)` sends downward. |
+| Root | `root-service-manager/service-manager/algorithms/halo.py` | `on_cluster_report(cluster, report)` receives a registered cluster's summary; `send_to_cluster(cluster, update)` sends its independent result downward. |
 
-In VS Code press Ctrl+Shift+D, choose that component's **OAK** Debug profile from the top dropdown, and open the following file. Click left of an executable line number, or press F9 there. A filled red breakpoint should bind after launch. Press F5.
+`Selector` and `Random` are the worker selection helpers; `Algorithm`/`Controller` and the Python protocols define the contracts. Existing `Datapath.resolveRoute` delegates to the selector, and existing `NetMqttClient` carries the worker messages. Manager API handlers and transport functions call the classes; no additional manager class or database schema is introduced.
 
-| Layer | Class file | Breakpoints and Watch values |
+### Open three windows and start the receivers first
+
+From this repository's Windows root, run the following using aliases in your private inventory. These aliases describe the prepared lab; substitute yours when adding hosts. No addresses or passwords belong in these commands or guides.
+
+```powershell
+$dev = '.\debug-guide\Develop.ps1'
+& $dev -Action Open -HostAlias oak-root -Component root_service_manager -Mode Debug -NewWindow
+& $dev -Action Open -HostAlias oak-cluster-a -Component cluster_service_manager -Mode Debug -NewWindow
+& $dev -Action Open -HostAlias oak-worker-a1 -Component NetManager -Mode Debug -NewWindow
+```
+
+For each window press Ctrl+Shift+D and choose its exact profile:
+
+| Window | Run and Debug profile |
+|---|---|
+| Root | **OAK: root_service_manager (F5 redeploy + attach)** |
+| Cluster | **OAK: cluster_service_manager (F5 redeploy + attach)** |
+| Worker | **OAK: NetManager on worker (F5 rebuild + launch)** |
+
+Set the receiver breakpoints below with F9. Press F5 in Root first and let initialization finish, then Cluster and let its root registration finish, then Worker. Avoid startup breakpoints in the managers during this walkthrough: original registration APIs must be running before a worker can report. Opening a window alone does not start a debugger.
+
+Line numbers refer to this revision; use the statement if later edits move it.
+
+| Window | File and line | Statement / Watch |
 |---|---|---|
-| Worker | `node-net-manager/balancing/halo.go` | `SendToCluster`: `if send != nil`; `Report`: return line. Inspect `h`/`send` in the send method. `Pick` is the embedded existing `Random.Pick`; see section 11. |
-| Cluster | `cluster-service-manager/service-manager/algorithms/halo.py` | First call in `on_worker_report`, the `Thread(...)` in `send_to_root`, the publish call in `send_to_worker`, and the loop in `on_root_update`. Inspect `worker_id`, `report`, `summary`, `update` where each is a parameter. |
-| Root | `root-service-manager/service-manager/algorithms/halo.py` | The call in `on_cluster_report` and `Thread(...)` in `send_to_cluster`. Inspect `cluster`, `report`, `update`. |
+| Worker send | `node-net-manager/mqtt/Balancing.go:20` | Publish call. Watch `report` and `string(payload)`; the serialized payload is `"{}"`. |
+| Cluster receive | `cluster-service-manager/service-manager/algorithms/halo.py:14` | First call in `on_worker_report`. Watch `worker_id` and `report`. |
+| Cluster send to root | Same file, line 22 | `Thread(...)`. Watch `summary`; the transport receives `asdict(summary)`. |
+| Root receive | `root-service-manager/service-manager/algorithms/halo.py:12` | Call in `on_cluster_report`. Watch `cluster` and `report`. |
+| Root send | Same file, line 15 | `Thread(...)`. Watch `update` and `cluster`. |
+| Cluster receive from root | Cluster `halo.py:18` | Loop in `on_root_update`. Watch `update`. This line repeats for each registered worker: set its breakpoint **Hit Count** to `1`, or disable it after the first hit, then Continue. |
+| Cluster send to worker | Cluster `halo.py:34` | MQTT publish call. Watch `worker_id` and `update`; it runs for both the local and root-derived update. |
+| Worker receive | `node-net-manager/mqtt/Balancing.go:31` | `balancing.Control.Apply(*update)`. Watch `update`. `Apply` is empty, so use its caller. |
 
-For reception on the worker, break at `balancing.Control.Apply(*update)` in `node-net-manager/mqtt/Balancing.go`; inspect `update`. `Apply` is empty, so its caller is the useful breakpoint.
+To see the worker class itself, add breakpoints at `balancing/halo.go:23` (`SendToCluster`) and line 18 (`Report`). The initial call is `server/server.go:198`, after `handlers.SetEnvironmentForAllManagers(Env)` and the subnetwork acknowledgement. No five-second sampling timer or broker-reconnect report is present yet.
 
-Starting the worker debugger generates its report after successful network registration. The startup call is in `node-net-manager/server/server.go`, immediately after `handlers.SetEnvironmentForAllManagers(Env)`; place an additional breakpoint on `balancing.Control.SendToCluster(...)` there to inspect startup order. Subnetwork acknowledgement must precede the first report so the root result can reach a newly registered worker. To replay the same real event while debugging a manager, run these commands in a chosen worker's SSH terminal, in order:
+Continue after each inspection. A worker first receives the cluster's local update, then a separate root-derived update. Root reception and the worker's local reception can overlap; continue the stopped windows so the callback can run. The cluster's root-update loop may address other registered workers before the selected one. Empty `Report()`, `WorkerReport()`, `ClusterSummary()`, `RootUpdate()` and `{}` are expected: no test field or measurement was added.
+
+To repeat the event while keeping all three sessions, use **Ctrl+Shift+F5 in the Worker window**. Only that target is rebuilt/restarted; the root and cluster debug sessions are preserved. When the worker is in ordinary Release and only a manager is being debugged, the original startup event can instead be replayed from that worker's SSH terminal:
 
 ```bash
 systemctl stop nodeengine
@@ -256,11 +291,11 @@ systemctl restart netmanager
 systemctl start nodeengine
 ```
 
-This briefly interrupts that worker's overlay. NetManager needs NodeEngine registration; restarting NetManager alone is insufficient. There is no five-second producer yet; a broker-only reconnect does not invoke this startup report. Continue through multiple hits: the worker gets a local update, then a separate root-derived update, and a cluster can forward the root event to all its registered workers.
+This briefly interrupts that worker's overlay. Do not run those service commands over an active worker debugger. NetManager needs NodeEngine registration; restarting NetManager alone is insufficient.
 
-F10 steps over, F11 enters a local function, Shift+F11 returns from it, and F5 continues. For a function scheduled in a new thread/goroutine, put a separate breakpoint inside that function. F11 does not cross MQTT/HTTP to another process or server: debug that receiver's component and replay the event instead. A debugger can pause its entire selected process, while other processes continue. Background delivery can time out during that pause; the root result is a separate callback, not the original report's HTTP body.
+F10 steps over, F11 enters a function in the same process, Shift+F11 returns, and F5 continues. For a new thread/goroutine, set a breakpoint inside its target. F11 does not cross MQTT/HTTP: the receiving window's breakpoint shows that hop. A paused process can cause transport timeouts; root returns its result through an independent callback, not the report response. Startup can still need the original APIs even though debug-peer preparation skips health waits.
 
-Ctrl+Shift+F5 rebuilds/restarts the selected profile after saving; Shift+F5 restores Release. Choose the existing Release profile for ordinary execution. Logs remain in Debug Console/the task terminal. No fixture, practice application or extra launcher is needed.
+Shift+F5 restores the selected target to source Release; stop each window separately when finished. Logs appear in Debug Console and the deployment/log task terminal. This three-debugger round trip and preparation while root was paused were tested on the actual servers; no application source or payload was changed for the test. Section 11 separately covers actual packet selection.
 
 ### Data contracts when you add a real parameter
 

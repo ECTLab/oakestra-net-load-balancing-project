@@ -1654,5 +1654,102 @@
     },
     "production_netmanager_build_and_existing_proxy_cache_tests_passed": true,
     "core_application_changed": false
+  },
+  "simultaneous_layer_debugging_review": {
+    "date": "2026-12-07",
+    "purpose": "Keep three real layer debuggers active while preparing another target",
+    "production_algorithm_source_changed": false,
+    "debug_helper_revisions": {
+      "network": "cf2102aee8a01827269a46730f8df7abf85ed7c9",
+      "core": "5f4ec706ee2335aae78e2ad3bbd16460409124f9"
+    },
+    "simultaneous_real_debuggers": 3,
+    "components": [
+      "root_service_manager",
+      "cluster_service_manager",
+      "NetManager"
+    ],
+    "round_trip": [
+      {
+        "layer": "oak-worker-a1",
+        "function": "mqtt.(*NetMqttClient).PublishBalancingReport",
+        "line": 20,
+        "file": "node-net-manager/mqtt/Balancing.go"
+      },
+      {
+        "layer": "oak-cluster-a",
+        "function": "on_worker_report",
+        "line": 14,
+        "file": "cluster-service-manager/service-manager/algorithms/halo.py"
+      },
+      {
+        "layer": "oak-worker-a1",
+        "function": "mqtt.balancingUpdateHandler",
+        "line": 31,
+        "file": "node-net-manager/mqtt/Balancing.go"
+      },
+      {
+        "layer": "oak-root",
+        "function": "on_cluster_report",
+        "line": 12,
+        "file": "root-service-manager/service-manager/algorithms/halo.py"
+      },
+      {
+        "layer": "oak-cluster-a",
+        "function": "on_root_update",
+        "line": 18,
+        "file": "cluster-service-manager/service-manager/algorithms/halo.py"
+      },
+      {
+        "layer": "oak-worker-a1",
+        "function": "mqtt.balancingUpdateHandler",
+        "line": 31,
+        "file": "node-net-manager/mqtt/Balancing.go"
+      }
+    ],
+    "real_report_and_local_and_root_updates_observed": true,
+    "empty_contracts_unchanged": true,
+    "source_or_payload_modified_for_test": false,
+    "root_paused_during_peer_preparation": true,
+    "peer_preparation_checks": [
+      {
+        "host": "oak-root",
+        "seconds": 5.77,
+        "preserved_components": 2
+      },
+      {
+        "host": "oak-cluster-a",
+        "seconds": 4.37,
+        "preserved_components": 2
+      },
+      {
+        "host": "oak-worker-a1",
+        "seconds": 0.39,
+        "preserved_components": 4
+      }
+    ],
+    "manager_container_and_worker_debugger_identities_preserved": true,
+    "paired_nodeengine_pid_preserved_during_preparation": true,
+    "cluster_root_loop_breakpoint_hit_count": 1,
+    "project_only_editor_windows": {
+      "count": 3,
+      "roles": [
+        "root",
+        "cluster",
+        "worker"
+      ],
+      "version": "1.149.0",
+      "current_client_matching_server_cached": true,
+      "existing_extensions_reused": true,
+      "terminal_pty_checked_on_all_three": true,
+      "global_editor_settings_changed": false
+    },
+    "after_test": {
+      "reachable_hosts": 8,
+      "source_release_backends": 28,
+      "debug_sessions_removed_and_targets_restored": true,
+      "oakestra_tool_fingerprints_unchanged": true,
+      "base_dependencies_ready": true
+    }
   }
 }
