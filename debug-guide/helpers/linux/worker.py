@@ -38,18 +38,19 @@ def restore():
     print('Installed worker services restored; no installed binary was changed')
 def resume():
     # NetManager must create its registration socket before NodeEngine starts.
-    for _ in range(150):
+    # Editor startup or an early breakpoint may take longer than one minute.
+    while STATE.exists():
         if not STATE.exists():
             return
         state = json.loads(STATE.read_text())
         if state['component'] != 'NetManager':
             return
-        if Path('/etc/netmanager/netmanager.sock').exists():
-            if state['nodeengine']:
-                run('systemctl', 'start', 'nodeengine')
+        if Path('/etc/netmanager/netmanager.sock').is_socket():
+            # NodeEngine is a required peer even if its previous attempt failed.
+            run('systemctl', 'start', 'nodeengine')
+            print('NodeEngine started for the prepared NetManager debugger', flush=True)
             return
         time.sleep(0.4)
-    print('NetManager socket was not created; run worker.py restore', file=sys.stderr)
 def prepare(component):
     if STATE.exists():
         raise RuntimeError('Another worker debug session exists; stop it and run restore first')
@@ -77,9 +78,13 @@ def prepare(component):
             run('systemctl', 'daemon-reload')
             run('systemctl', 'start', 'netmanager')
             Path('/etc/netmanager/netmanager.sock').unlink(missing_ok=True)
-            subprocess.Popen([sys.executable, str(Path(__file__).resolve()), 'resume'],
-                             start_new_session=True, stdin=subprocess.DEVNULL,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            RELEASE_STATE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            logfile = RELEASE_STATE.parent / 'worker-resume.log'
+            with logfile.open('ab') as output:
+                logfile.chmod(0o600)
+                subprocess.Popen([sys.executable, str(Path(__file__).resolve()), 'resume'],
+                                 start_new_session=True, stdin=subprocess.DEVNULL,
+                                 stdout=output, stderr=output)
     except BaseException:
         restore()
         raise
