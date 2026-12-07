@@ -132,6 +132,14 @@ def main():
                           'peer_mode':'preserve tracked debuggers; prepare other source releases','selected_mode':'debug or release'},indent=2));return
     PASSWORDS = read_passwords()
     if not PASSWORDS and not os.environ.get('SSHPASS'):p.error('Open Develop.ps1 to provide saved credentials; no services have been changed')
+    # Reject invalid selected source before preparing/deploying any peers.
+    print('OAK: checking selected source before peer preparation', flush=True)
+    if c.get('worker'):
+        run('bash', str(GUIDE/'helpers/linux/build-worker.sh'), a.component,
+            'release' if a.action=='release' else 'debug')
+    else:
+        flags = ['--release'] if a.action=='release' else []
+        run('python3', str(GUIDE/'helpers/linux/manager.py'), 'build', a.component, *flags)
     # Root first, then cluster controllers, then workers. A selected component
     # still runs in release during dependency preparation, before it is swapped
     # for its debugger. Already tracked peer debuggers retain their sessions.

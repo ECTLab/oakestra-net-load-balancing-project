@@ -465,7 +465,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['start', 'restore', 'status', 'build', 'baseline', 'ensure', 'reseed-cache', 'refresh-auth'])
     parser.add_argument('component', choices=COMPONENTS)
+    parser.add_argument('--release', action='store_true', help='Use optimized Go compilation with the build action')
     args = parser.parse_args()
+    if args.release and args.action != 'build':
+        parser.error('--release is only used with build')
     if os.geteuid() != 0:
         parser.error('Run on the target server as root')
     if args.action == 'reseed-cache':
@@ -484,7 +487,7 @@ def main():
         elif args.action == 'start':
             start(args.component)
         elif args.action == 'build':
-            build(args.component)
+            build(args.component, release=args.release)
         elif args.action == 'baseline':
             start(args.component, baseline=True)
         elif args.action == 'ensure':
