@@ -9,6 +9,8 @@ Show the guided questions for options not supplied on the command line.
 .PARAMETER NonInteractive
 Use defaults without prompts. Invalid input, required missing values or missing
 saved passwords fail with a message. This switch never accepts a new SSH host key.
+.PARAMETER NewWindow
+Open a separate project-only VS Code window for this host/component.
 .EXAMPLE
 powershell -NoProfile -ExecutionPolicy Bypass -File .\debug-guide\Develop.ps1
 .EXAMPLE
@@ -29,6 +31,7 @@ param(
     [ValidateRange(1,1000000)][int]$MaxUsers = 1000,
     [string]$RunId,
     [switch]$NoOpen,
+    [switch]$NewWindow,
     [switch]$ForceSetup,
     [switch]$Edit,
     [switch]$Interactive,
@@ -640,7 +643,8 @@ $prepare = 'python3 ' + (Quote-OakShell "$remoteRepo/debug-guide/helpers/linux/p
 Invoke-OakSsh $server $prepare
 $workspace = "$remoteRepo/debug-guide/.runtime/workspaces/$Mode-$Component.code-workspace"
 if ($NoOpen -or $Action -eq 'Check') { Write-Host "Ready: $($server.alias) $workspace"; return }
-& $setup.CodePath --user-data-dir $setup.UserDataPath --extensions-dir $setup.ExtensionsPath --reuse-window --remote "ssh-remote+$($server.alias)" $workspace
+$windowOption = if ($NewWindow) { '--new-window' } else { '--reuse-window' }
+& $setup.CodePath --user-data-dir $setup.UserDataPath --extensions-dir $setup.ExtensionsPath $windowOption --remote "ssh-remote+$($server.alias)" $workspace
 if ($LASTEXITCODE -ne 0) { throw 'VS Code could not open the remote workspace.' }
 Write-Host "Ready: $($server.alias), $Component, $Mode. F5 starts the selected profile; Ctrl+Shift+F5 rebuilds and runs it again."
 } catch {

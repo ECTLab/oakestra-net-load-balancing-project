@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""VS Code prelaunch: ensure peer releases, then deploy only the selected debugger."""
+"""VS Code prelaunch: prepare releases, preserve peer debuggers, deploy the target."""
 from lab_config import load_servers, known_hosts_path
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -67,12 +67,32 @@ def ready(name, c):
         time.sleep(.5)
     raise RuntimeError(name + ' did not become ready: ' + url)
 
+def peer_debugger(repo, name, c):
+    """Reuse the existing debug ownership records; never probe a paused API."""
+    if c.get('worker'):
+        state = Path('/run/oakestra-worker-debug.json')
+        if not state.exists(): return False
+        if json.loads(state.read_text()).get('component') not in ('NetManager', 'nodeengined'):
+            raise RuntimeError('Unknown worker debug owner; inspect /run/oakestra-worker-debug.json before restore')
+        # Worker preparation deliberately coordinates both paired daemons.
+        return True
+    state = Path.home() / '.cache/oakestra-debug' / repo.name / name / 'state.json'
+    if not state.exists(): return False
+    probe = subprocess.run(['docker', 'inspect', name], capture_output=True, text=True)
+    current = json.loads(probe.stdout)[0] if probe.returncode == 0 else None
+    if not current or not current['State']['Running'] or current['Config'].get('Labels', {}).get('oak.debug') != 'true':
+        raise RuntimeError(name + ': interrupted peer debugger; run its restore command first')
+    return True
+
 def ensure_local(skip=None):
     if not MY_HOST: raise RuntimeError('Hostname is absent from the private inventory')
     for repo, name, c in manifests():
         if c['role'] != MY_HOST['role']: continue
         if skip==name and repo==ROOT:
             print(name+': keep current release until the selected debugger starts',flush=True)
+            continue
+        if peer_debugger(repo, name, c):
+            print(name + ': preserving peer debug session; health wait skipped', flush=True)
             continue
         script = 'worker.py' if c.get('worker') else 'manager.py'
         run('python3',str(repo/'debug-guide/helpers/linux'/script),'ensure',name)
@@ -109,12 +129,12 @@ def main():
     if c['role'] != MY_HOST['role']:p.error('This component belongs on a '+c['role']+' host')
     if a.action=='plan':
         print(json.dumps({'selected':a.component,'host':MY_HOST['alias'],'phases':['root','cluster','worker'],
-                          'peer_mode':'source release','selected_mode':'debug or release'},indent=2));return
+                          'peer_mode':'preserve tracked debuggers; prepare other source releases','selected_mode':'debug or release'},indent=2));return
     PASSWORDS = read_passwords()
     if not PASSWORDS and not os.environ.get('SSHPASS'):p.error('Open Develop.ps1 to provide saved credentials; no services have been changed')
     # Root first, then cluster controllers, then workers. A selected component
     # still runs in release during dependency preparation, before it is swapped
-    # for its debugger. Peers remain ordinary running services.
+    # for its debugger. Already tracked peer debuggers retain their sessions.
     for role in ('root','cluster','worker'):
         hosts=[h for h in INVENTORY if h['role']==role]
         def deploy(host):
