@@ -221,6 +221,15 @@ class Halo:
         result = {"service": plan["service"], "service_ip": source["service_ip"],
                   "source_ip": source["source_ip"], "status": "unavailable", "weights": []}
         if demand <= 0:
+            # Zero demand fixes every assigned rate at zero, but must not block
+            # the next request after an idle window. Keep a local standby row
+            # using only this fresh plan's eligible, calibrated capacities.
+            total = math.fsum(item["usable"] for item in plan["instances"])
+            if total > 0:
+                result["status"] = "local"
+                result["weights"] = [
+                    {**{k: item[k] for k in ("id", "namespace_ip", "instance_ip")},
+                     "weight": item["usable"] / total} for item in plan["instances"]]
             return result
         weights = []
         for instance in plan["instances"]:

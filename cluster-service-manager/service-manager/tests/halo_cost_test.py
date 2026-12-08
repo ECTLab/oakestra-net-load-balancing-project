@@ -85,6 +85,19 @@ def test_external_only_and_no_destination():
     assert algorithm.compose_row(plan, plan["rows"][0], external)["weights"][0]["weight"] == 1
 
 
+def test_idle_source_keeps_a_local_standby_row_without_reserving_load():
+    algorithm = Halo()
+    plan = algorithm.local_plan("web", [source("caller", 0, {"A1": .001, "A2": .006})],
+                                [instance("A1", 100), instance("A2", 60)])
+    row = algorithm.compose_row(plan, plan["rows"][0])
+    assert row["status"] == "local"
+    assert [item["weight"] for item in row["weights"]] == pytest.approx([.625, .375])
+    assert [item["reserved"] for item in plan["instances"]] == [0, 0]
+    assert plan["overflow"] == 0 and plan["eta"] == 1
+    empty = algorithm.local_plan("web", [source("caller", 0, {})], [])
+    assert algorithm.compose_row(empty, empty["rows"][0])["status"] == "unavailable"
+
+
 def test_missing_ping_is_not_zero_delay():
     with pytest.raises(ValueError, match="measured costs"):
         Halo().local_plan("web", [source("src", 10, {})], [instance("A1", 100)])
