@@ -429,7 +429,7 @@ func (d *Datapath) resolveRoute(key FlowKey, version uint8) (Route, <-chan struc
 		return route, nil, true
 	}
 
-	index, selected := balancing.Default.Select(key.DstServiceIP, lookup.Entries)
+	index, selected := balancing.Default.SelectForSource(key.SrcIP, key.DstServiceIP, lookup.Entries)
 	if !selected {
 		return Route{}, nil, false
 	}

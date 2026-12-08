@@ -1,4 +1,5 @@
 from threading import Event
+import time
 from unittest.mock import Mock
 
 import pytest
@@ -7,17 +8,23 @@ from algorithms.halo import Halo
 from algorithms.types import ClusterSummary
 
 
+def summary(sequence=1):
+    now = time.time()
+    return ClusterSummary(epoch="cluster-startup", sequence=sequence,
+                          generated_at=now, valid_until=now + 10)
+
+
 def test_tick_coalesces_latest_summary_per_cluster():
     algorithm = Halo()
     algorithm.process_cluster_report = Mock()
     cluster = {"cluster_id": "cluster"}
-    first, latest = ClusterSummary(), ClusterSummary()
+    first, latest = summary(1), summary(2)
     algorithm.on_cluster_report(cluster, first)
     algorithm.on_cluster_report(cluster, latest)
     algorithm.process_cluster_report.assert_not_called()
     algorithm.tick()
     algorithm.process_cluster_report.assert_called_once_with(cluster, latest)
-    assert algorithm.process_cluster_report.call_args.args[1] is latest
+    assert algorithm.process_cluster_report.call_args.args[1] is not latest
     algorithm.process_cluster_report.reset_mock()
     algorithm.tick()
     algorithm.process_cluster_report.assert_not_called()
@@ -26,7 +33,7 @@ def test_tick_coalesces_latest_summary_per_cluster():
 def test_arrival_during_processing_survives_until_next_tick():
     algorithm = Halo()
     cluster = {"cluster_id": "cluster"}
-    first, later = ClusterSummary(), ClusterSummary()
+    first, later = summary(1), summary(2)
     algorithm.on_cluster_report(cluster, first)
     algorithm.process_cluster_report = Mock(
         side_effect=lambda *_: algorithm.on_cluster_report(cluster, later)

@@ -1,25 +1,50 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 
 @dataclass(frozen=True)
 class WorkerReport:
-    pass
+    schema: int = 1
+    kind: str = "paths"
+    epoch: str = ""
+    sequence: int = 0
+    start: float = 0.0
+    end: float = 0.0
+    instances: list[dict] = field(default_factory=list)
+    sources: list[dict] = field(default_factory=list)
+    paths: list[dict] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
 class ClusterSummary:
-    pass
+    schema: int = 1
+    epoch: str = ""
+    sequence: int = 0
+    generated_at: float = 0.0
+    valid_until: float = 0.0
+    services: list[dict] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
 class RootUpdate:
-    pass
+    schema: int = 1
+    epoch: str = ""
+    sequence: int = 0
+    generated_at: float = 0.0
+    valid_until: float = 0.0
+    basis: dict = field(default_factory=dict)
+    services: list[dict] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
 class WorkerUpdate:
-    pass
+    schema: int = 1
+    epoch: str = ""
+    sequence: int = 0
+    generated_at: float = 0.0
+    valid_until: float = 0.0
+    rows: list[dict] = field(default_factory=list)
+    probes: list[dict] = field(default_factory=list)
 
 
 class Algorithm(Protocol):

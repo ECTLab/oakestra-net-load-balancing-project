@@ -1,7 +1,6 @@
 import os
 import socket
 from datetime import timedelta
-from threading import Thread
 
 from algorithms import default as balancing
 from algorithms.types import ClusterSummary
@@ -228,11 +227,11 @@ def balancing_report():
         return "Cluster is not registered", 400
     try:
         report = ClusterSummary(**summary)
-    except TypeError:
+        # The class only validates/coalesces here. Its own loop does the solve;
+        # a report storm does not create an unbounded extra receiver thread.
+        balancing.on_cluster_report(cluster, report)
+    except (TypeError, ValueError, KeyError):
         return "Invalid summary fields", 400
-    Thread(
-        target=balancing.on_cluster_report, args=(cluster, report), daemon=True
-    ).start()
     return {}, 202
 
 

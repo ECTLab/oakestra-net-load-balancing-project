@@ -12,10 +12,11 @@ type Algorithm interface {
 	Pick(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) int
 }
 
-// Report and Update reserve the worker's upward and downward contracts.
-// Measurements and weights are deliberately not defined in this revision.
-type Report struct{}
-type Update struct{}
+// SourceAlgorithm optionally keeps one weight row per calling instance.
+// Random and existing Algorithm implementations retain the original contract.
+type SourceAlgorithm interface {
+	PickForSource(sourceIP, serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) int
+}
 
 type Controller interface {
 	Algorithm
@@ -41,9 +42,18 @@ func NewSelector(algorithm Algorithm) *Selector {
 var Default = NewSelector(Control)
 
 func (s *Selector) Select(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) (int, bool) {
+	return s.SelectForSource(netip.Addr{}, serviceIP, candidates)
+}
+
+func (s *Selector) SelectForSource(sourceIP, serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) (int, bool) {
 	if s == nil || s.algorithm == nil || len(candidates) == 0 {
 		return 0, false
 	}
-	index := s.algorithm.Pick(serviceIP, candidates)
+	var index int
+	if algorithm, ok := s.algorithm.(SourceAlgorithm); ok {
+		index = algorithm.PickForSource(sourceIP, serviceIP, candidates)
+	} else {
+		index = s.algorithm.Pick(serviceIP, candidates)
+	}
 	return index, index >= 0 && index < len(candidates)
 }

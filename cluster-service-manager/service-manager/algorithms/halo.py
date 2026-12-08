@@ -1,24 +1,248 @@
 import atexit
 import logging
 import math
+import time
+import uuid
+from copy import deepcopy
 from dataclasses import asdict
 from threading import Event, Lock, Thread
 
 from algorithms.types import ClusterSummary, RootUpdate, WorkerReport, WorkerUpdate
-from interfaces import mongodb_requests, root_service_manager_requests
 
 
 class Halo:
-    """Execution points only; no capacity, cost or weight calculation yet."""
+    """Local base-cost solver; the root sees only capacity left after this plan.
 
-    def __init__(self, interval_seconds: float = 5.0):
+    Rates use requests/second, CPU time uses core-seconds, and every delay uses
+    seconds. A missing measurement is unavailable, never a measured zero.
+    """
+
+    def __init__(self, interval_seconds: float = 5.0, *, safety_margin: float = 0.1,
+                 queue_weight: float = 1.0, failure_penalty: float = 1.0):
         if not math.isfinite(interval_seconds) or interval_seconds <= 0:
             raise ValueError("Algorithm interval must be a finite positive number")
         self.interval_seconds = interval_seconds
+        if not 0 < safety_margin < 1:
+            raise ValueError("Safety margin must be between zero and one")
+        if not math.isfinite(queue_weight) or queue_weight <= 0:
+            raise ValueError("Queue weight must be finite and positive")
+        if not math.isfinite(failure_penalty) or failure_penalty < 0:
+            raise ValueError("Failure penalty must be finite and nonnegative")
+        self.safety_margin = safety_margin
+        self.queue_weight = queue_weight
+        self.failure_penalty = failure_penalty
+        self._epoch = uuid.uuid4().hex
+        self._sequence = 0
         self._stopped = Event()
         self._lock = Lock()
         self._thread: Thread | None = None
-        self._pending: dict[str, WorkerReport] = {}
+        self._pending: dict[tuple[str, str], tuple[str, WorkerReport]] = {}
+        self._reports: dict[tuple[str, str], WorkerReport] = {}
+        self._streams: dict[tuple[str, str], dict] = {}
+        self._estimates: dict[str, dict] = {}
+        self._plans: dict[str, dict] = {}
+        self._known_sources: dict[tuple[str, str], dict] = {}
+        self._revision = 0
+        self._planned_revision = -1
+        self._cycle_lock = Lock()
+        self._root_update: RootUpdate | None = None
+        self._root_stream: dict = {}
+        self._outbox: ClusterSummary | None = None
+        self._sending_root = False
+        self._summary: ClusterSummary | None = None
+
+    @staticmethod
+    def number(value, name: str, *, positive: bool = False) -> float:
+        """Reject booleans, non-finite values and negative measured quantities."""
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(name + " must be numeric")
+        result = float(value)
+        if not math.isfinite(result) or result < 0 or (positive and result == 0):
+            raise ValueError(name + " is outside its valid range")
+        return result
+
+    def capacity(self, observation: dict, duration: float) -> tuple[float, float]:
+        """Estimate mu=N*g/T_cpu from a whole-container measurement window.
+
+        `processed` counts requests that actually finished processing, including
+        executed failures. Rejections before execution must not enter that count.
+        The runtime must verify the allocated core budget before marking it valid.
+        """
+        duration = self.number(duration, "window duration", positive=True)
+        cores = self.number(observation["allocated_cores"], "allocated cores", positive=True)
+        cpu = self.number(observation["cpu_seconds"], "CPU seconds", positive=True)
+        processed = self.number(observation["processed"], "processed requests", positive=True)
+        if observation.get("allocation_valid") is not True or cpu > cores * duration * 1.02:
+            raise ValueError("Unverified or inconsistent container CPU allocation")
+        mu = processed * cores / cpu
+        if not math.isfinite(mu) or mu <= 0:
+            raise ValueError("Invalid capacity estimate")
+        return mu, (1.0 - self.safety_margin) * mu
+
+    def queue_residual(self, observation: dict, duration: float, mu: float,
+                       usable: float) -> tuple[float, bool]:
+        """Use only measured enqueue-to-start time; unavailable queue is omitted.
+
+        The M/M/1 term is a modelling approximation, especially for several cores.
+        Subtracting its reference value avoids adding the same queue delay twice.
+        """
+        starts = observation.get("service_starts")
+        queue_time = observation.get("queue_wait_seconds")
+        arrivals = observation.get("arrivals")
+        if starts is None or queue_time is None or arrivals is None or starts == 0:
+            return 0.0, False
+        starts = self.number(starts, "service starts", positive=True)
+        measured = self.number(queue_time, "queue wait seconds") / starts
+        rate = min(self.number(arrivals, "arrivals") / duration, usable)
+        reference = rate / (mu * (mu - rate))
+        return max(0.0, measured - reference), True
+
+    def marginal(self, rate: float, mu: float, fixed_delay: float) -> float:
+        """Derivative of kappa*r^2/(mu-r) + d*r^2 on 0 <= r < mu."""
+        return (self.queue_weight * rate * (2 * mu - rate) / (mu - rate) ** 2
+                + 2 * fixed_delay * rate)
+
+    def rate_at_multiplier(self, multiplier: float, mu: float, fixed_delay: float,
+                           limit: float) -> float:
+        """Invert the increasing marginal and apply this destination's bound."""
+        if limit == 0 or multiplier <= 0:
+            return 0.0
+        if multiplier >= self.marginal(limit, mu, fixed_delay):
+            return limit
+        if fixed_delay == 0:
+            return min(limit, mu * (1 - math.sqrt(
+                self.queue_weight / (self.queue_weight + multiplier))))
+        lower, upper = 0.0, limit
+        for _ in range(64):
+            middle = (lower + upper) / 2
+            if self.marginal(middle, mu, fixed_delay) < multiplier:
+                lower = middle
+            else:
+                upper = middle
+        return (lower + upper) / 2
+
+    def solve_rates(self, demand: float, capacities: list[float],
+                    limits: list[float], delays: list[float]) -> tuple[list[float], float]:
+        """Solve one bounded Lagrange row without an external numerical package.
+
+        Strictly increasing marginals give a unique row optimum. Source rows are
+        planned in a fixed order; this is not a claim of a joint global optimum.
+        """
+        demand = self.number(demand, "local demand")
+        if not len(capacities) == len(limits) == len(delays):
+            raise ValueError("Destination vectors must have the same length")
+        for mu, limit, delay in zip(capacities, limits, delays):
+            self.number(mu, "capacity", positive=True)
+            self.number(limit, "remaining capacity")
+            self.number(delay, "fixed delay")
+            if limit >= mu:
+                raise ValueError("A safe rate bound must be strictly below capacity")
+        total = math.fsum(limits)
+        tolerance = 1e-9 * max(1.0, total, demand)
+        if demand > total + tolerance:
+            raise ValueError("Local demand exceeds its reserved capacity")
+        if demand == 0:
+            return [0.0] * len(limits), 0.0
+        if abs(demand - total) <= tolerance:
+            multiplier = max((self.marginal(r, m, d)
+                              for r, m, d in zip(limits, capacities, delays)), default=0.0)
+            return list(limits), multiplier
+        lower = 0.0
+        upper = max(self.marginal(r, m, d) for r, m, d in zip(limits, capacities, delays))
+        rates = []
+        for _ in range(80):
+            multiplier = (lower + upper) / 2
+            rates = [self.rate_at_multiplier(multiplier, mu, delay, limit)
+                     for mu, delay, limit in zip(capacities, delays, limits)]
+            if math.fsum(rates) < demand:
+                lower = multiplier
+            else:
+                upper = multiplier
+        if abs(math.fsum(rates) - demand) > tolerance:
+            raise ArithmeticError("Lagrange solve did not conserve the request rate")
+        return rates, (lower + upper) / 2
+
+    def local_plan(self, service: str, sources: list[dict], instances: list[dict]) -> dict:
+        """Reserve shared destination capacity once across all sources of a service.
+
+        Each source supplies a complete cost for the same eligible destinations.
+        No cross-service background load or histogram objective is introduced.
+        """
+        instances = sorted(deepcopy(instances), key=lambda item: item["id"])
+        sources = sorted(deepcopy(sources), key=lambda item: item["source_ip"])
+        ids = [item["id"] for item in instances]
+        if len(set(ids)) != len(ids) or len({s["source_ip"] for s in sources}) != len(sources):
+            raise ValueError("Repeated source or destination identity")
+        usable = [self.number(item["usable"], "usable capacity", positive=True)
+                  for item in instances]
+        capacities = [self.number(item["mu"], "capacity", positive=True) for item in instances]
+        if any(bound >= mu for bound, mu in zip(usable, capacities)):
+            raise ValueError("Safety margin is missing")
+        total_demand = math.fsum(self.number(s["demand"], "source demand") for s in sources)
+        total_capacity = math.fsum(usable)
+        eta = 1.0 if total_demand == 0 else min(1.0, total_capacity / total_demand)
+        reserved = [0.0] * len(instances)
+        rows = []
+        for source in sources:
+            demand = source["demand"]
+            costs = source["delays"]
+            if set(costs) != set(ids):
+                raise ValueError("A source needs measured costs for every eligible destination")
+            limits = [max(0.0, cap - used) for cap, used in zip(usable, reserved)]
+            rates, multiplier = self.solve_rates(eta * demand, capacities, limits,
+                                                 [costs[key] for key in ids])
+            reserved = [used + rate for used, rate in zip(reserved, rates)]
+            rows.append({**source, "rates": dict(zip(ids, rates)), "multiplier": multiplier,
+                         "local_demand": eta * demand, "overflow": (1 - eta) * demand})
+        for instance, used in zip(instances, reserved):
+            instance["reserved"] = used
+            instance["spare"] = max(0.0, instance["usable"] - used)
+        return {"service": service, "eta": eta, "demand": total_demand,
+                "overflow": max(0.0, total_demand - total_capacity),
+                "instances": instances, "rows": rows}
+
+    @staticmethod
+    def equal_host_shares(instances: list[dict]) -> dict[str, float]:
+        """Spread temporary excess equally over hosts, then colocated instances."""
+        hosts: dict[str, list[str]] = {}
+        for instance in instances:
+            hosts.setdefault(instance["host_id"], []).append(instance["id"])
+        return {key: 1 / (len(hosts) * len(ids))
+                for ids in hosts.values() for key in ids}
+
+    def compose_row(self, plan: dict, source: dict, external: dict | None = None) -> dict:
+        """Apply local-first gating and multiply the two external capacity shares."""
+        demand = source["demand"]
+        result = {"service": plan["service"], "service_ip": source["service_ip"],
+                  "source_ip": source["source_ip"], "status": "unavailable", "weights": []}
+        if demand <= 0:
+            return result
+        weights = []
+        for instance in plan["instances"]:
+            rate = source["rates"][instance["id"]]
+            weights.append({**{k: instance[k] for k in ("id", "namespace_ip", "instance_ip")},
+                            "weight": rate / demand})
+        overflow = source["overflow"]
+        if overflow > 0:
+            if external and external["mode"] in {"capacity", "overload"}:
+                for cluster in external["clusters"]:
+                    for instance in cluster["instances"]:
+                        weights.append({**{k: instance[k] for k in ("id", "namespace_ip", "instance_ip")},
+                                        "weight": overflow / demand * cluster["share"] * instance["share"]})
+                result["status"] = external["mode"]
+            else:
+                shares = self.equal_host_shares(plan["instances"])
+                if not shares:
+                    return result
+                for item in weights:
+                    item["weight"] += overflow / demand * shares[item["id"]]
+                result["status"] = "local_fallback"
+        else:
+            result["status"] = "local"
+        if not math.isclose(math.fsum(w["weight"] for w in weights), 1.0, abs_tol=1e-8):
+            raise ArithmeticError("Final weight row does not sum to one")
+        result["weights"] = [item for item in weights if item["weight"] > 0]
+        return result
 
     def start(self) -> None:
         with self._lock:
@@ -43,31 +267,408 @@ class Halo:
     def on_worker_report(
         self, worker_id: str, report: WorkerReport
     ) -> None:
-        """Keep the latest input from this worker for the next local cycle."""
+        """Validate a bounded envelope and coalesce by worker and stream kind."""
+        if not report.epoch:  # A rolling-upgrade scaffold carries no measurements.
+            return
+        now = time.time()
+        if report.schema != 1 or report.kind not in {"telemetry", "paths"}:
+            raise ValueError("Unsupported HALO report schema or kind")
+        self.check_window(report.start, report.end, now)
+        if any(not isinstance(values, list) or len(values) > 4096
+               for values in (report.instances, report.sources, report.paths)):
+            raise ValueError("HALO report exceeds its bounded collection size")
+        self.validate_payload(report, now)
         with self._lock:
-            self._pending[worker_id] = report
+            key = (worker_id, report.kind)
+            previous = self._streams.get(key)
+            accepted = self.accept_stream(previous, report.epoch, report.sequence, report.end)
+            if accepted is None:
+                return
+            self._streams[key] = accepted
+            self._pending[key] = (worker_id, deepcopy(report))
+            self._revision += 1
 
     def tick(self) -> None:
-        with self._lock:
-            reports, self._pending = self._pending, {}
-        for worker_id, report in reports.items():
-            self.process_worker_report(worker_id, report)
-        if reports:
-            self.send_to_root(ClusterSummary())
+        # The timer, explicit test calls and root callback never solve concurrently.
+        if not self._cycle_lock.acquire(blocking=False):
+            return
+        try:
+            with self._lock:
+                reports, self._pending = self._pending, {}
+                revision = self._revision
+            for worker_id, report in reports.values():
+                self.process_worker_report(worker_id, report)
+            now = time.time()
+            if not self._reports:
+                return
+            if revision != self._planned_revision or any(
+                    plan["valid_until"] <= now for plan in self._plans.values()):
+                plans = self.build_plans(now)
+                with self._lock:
+                    if revision != self._revision:
+                        return  # A new input arrived during the solve; publish no obsolete plan.
+                    self._plans = plans
+                    self._planned_revision = revision
+                    self._sequence += 1
+                    self._summary = self.make_summary(now)
+                self.send_to_root(self._summary)
+            self.publish_weights(now)
+        finally:
+            self._cycle_lock.release()
 
     def process_worker_report(self, worker_id: str, report: WorkerReport) -> None:
-        self.send_to_worker(worker_id, WorkerUpdate())
+        self._reports[(worker_id, report.kind)] = report
 
     def on_root_update(self, update: RootUpdate) -> None:
-        for worker_id in mongodb_requests.mongo_get_node_ids():
-            self.send_to_worker(worker_id, WorkerUpdate())
+        """Compose a compatible root decision; do not rerun the local optimizer."""
+        now = time.time()
+        if update.schema != 1 or not update.epoch or update.valid_until <= now:
+            return
+        if not isinstance(update.basis, dict) or not isinstance(update.services, list):
+            raise ValueError("Invalid root decision collections")
+        if len(update.basis) > 4096 or len(update.services) > 4096:
+            raise ValueError("Root decision exceeds its collection bounds")
+        self.check_window(update.generated_at, update.valid_until, now, future_end=True)
+        self.validate_decisions(update.services)
+        with self._cycle_lock:
+            accepted = self.accept_stream(self._root_stream, update.epoch, update.sequence,
+                                          update.generated_at)
+            if accepted is None:
+                return
+            self._root_stream = accepted
+            self._root_update = deepcopy(update)
+            self.publish_weights(now)
 
     def send_to_root(self, summary: ClusterSummary) -> None:
-        Thread(
-            target=root_service_manager_requests.root_balancing_report,
-            args=(asdict(summary),),
-            daemon=True,
-        ).start()
+        """Keep one HTTP sender and one replaceable pending summary."""
+        with self._lock:
+            self._outbox = summary
+            if self._sending_root:
+                return
+            self._sending_root = True
+        Thread(target=self.flush_root_outbox, name="halo-root-sender", daemon=True).start()
+
+    def flush_root_outbox(self) -> None:
+        from interfaces import root_service_manager_requests
+
+        while True:
+            with self._lock:
+                summary, self._outbox = self._outbox, None
+                if summary is None:
+                    self._sending_root = False
+                    return
+            try:
+                root_service_manager_requests.root_balancing_report(asdict(summary))
+            except Exception:
+                logging.getLogger("cluster_service_manager").exception("HALO root send failed")
+
+    @staticmethod
+    def check_window(start: float, end: float, now: float, *, future_end: bool = False) -> None:
+        if (isinstance(start, bool) or isinstance(end, bool)
+                or not isinstance(start, (float, int)) or not isinstance(end, (float, int))
+                or not math.isfinite(start) or not math.isfinite(end)
+                or start <= 0 or not 0 < end - start <= 3600
+                or start > now + 1 or (not future_end and end > now + 1)
+                or end < now - 15):
+            raise ValueError("Invalid, future or stale HALO window; check clock synchronization")
+
+    @staticmethod
+    def accept_stream(previous: dict | None, epoch: str, sequence: int, end: float) -> dict | None:
+        """Order one producer stream without sorting opaque epoch identifiers."""
+        if not isinstance(epoch, str) or not 1 <= len(epoch) <= 128:
+            raise ValueError("Invalid stream epoch")
+        if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 1:
+            raise ValueError("Invalid stream sequence")
+        previous = previous or {}
+        now = time.time()
+        retired = {key: expiry for key, expiry in previous.get("retired", {}).items() if expiry > now}
+        if epoch in retired:
+            return None
+        if previous.get("epoch") == epoch:
+            if sequence <= previous["sequence"] or end < previous["end"]:
+                return None
+        elif previous:
+            if end < previous["end"]:
+                return None
+            # A new startup epoch activates only with a fresh, non-older window.
+            retired[previous["epoch"]] = previous["end"] + 15
+            if len(retired) > 128:
+                raise ValueError("Too many stream restarts; inspect the producer")
+        return {"epoch": epoch, "sequence": sequence, "end": end, "retired": retired}
+
+    @staticmethod
+    def catalog() -> tuple[dict, set[str]]:
+        """Read identities from the existing route and worker collections."""
+        from interfaces import mongodb_requests
+
+        workers = set(mongodb_requests.mongo_get_node_ids())
+        jobs = {job["job_name"]: job for job in mongodb_requests.mongo_jobs.db.jobs.find()}
+        return jobs, workers
+
+    @staticmethod
+    def destination_identity(service: str, instance: dict) -> dict:
+        namespace = instance["namespace_ip"]
+        address = instance["instance_ip"]
+        return {"id": service + "/" + str(instance["instance_number"]) + "/" + address,
+                "namespace_ip": namespace, "instance_ip": address,
+                "host_id": instance["host_ip"], "host_ip": instance["host_ip"],
+                "worker_id": instance["worker_id"]}
+
+    def estimate_instance(self, identity: dict, observation: dict, duration: float,
+                          now: float) -> dict | None:
+        """Reuse a recent measured estimate only within the same allocation epoch."""
+        key = identity["id"]
+        allocation = observation.get("allocation_id")
+        if observation.get("ready") is not True or not isinstance(allocation, str) or not allocation:
+            return None
+        if observation.get("processed", 0) > 0:
+            mu, usable = self.capacity(observation, duration)
+            self._estimates[key] = {"allocation": allocation, "mu": mu, "usable": usable,
+                                    "expires": now + 30}
+        estimate = self._estimates.get(key)
+        if (estimate is None or estimate["allocation"] != allocation or estimate["expires"] <= now
+                or observation.get("allocation_valid") is not True):
+            return None
+        residual, queue_available = self.queue_residual(observation, duration, estimate["mu"],
+                                                        estimate["usable"])
+        return {**identity, "mu": estimate["mu"], "usable": estimate["usable"],
+                "queue_residual": residual, "queue_available": queue_available,
+                "estimate_expires": estimate["expires"]}
+
+    def build_plans(self, now: float) -> dict[str, dict]:
+        """Join measured windows to registered identities before any calculation."""
+        jobs, workers = self.catalog()
+        active_sources = {(i.get("worker_id"), i.get("namespace_ip"))
+                          for job in jobs.values() for i in job.get("instance_list", [])}
+        self._known_sources = {key: item for key, item in self._known_sources.items()
+                               if key[0] in jobs and (item["worker_id"], item["source_ip"]) in active_sources}
+        live = {key: report for key, report in self._reports.items()
+                if key[0] in workers and report.end + 15 > now}
+        destinations: dict[str, list[dict]] = {}
+        source_groups: dict[str, list[dict]] = {}
+        expirations: dict[str, list[float]] = {}
+        for (worker_id, kind), report in live.items():
+            if kind != "telemetry":
+                continue
+            for observation in report.instances:
+                service = observation["service"]
+                job = jobs.get(service, {})
+                registered = next((i for i in job.get("instance_list", [])
+                                   if i.get("worker_id") == worker_id
+                                   and i["instance_number"] == observation["instance_number"]), None)
+                if registered is None:
+                    continue
+                identity = self.destination_identity(service, registered)
+                try:
+                    duration = self.number(observation.get("window_seconds", report.end - report.start),
+                                           "instance window", positive=True)
+                    estimate = self.estimate_instance(identity, observation, duration, now)
+                except (ValueError, KeyError, TypeError):
+                    estimate = None
+                    logging.getLogger("cluster_service_manager").warning(
+                        "HALO excluded invalid capacity for %s", identity["id"])
+                if estimate:
+                    destinations.setdefault(service, []).append(estimate)
+                    expirations.setdefault(service, []).extend([report.end + 15, estimate["estimate_expires"]])
+            for observation in report.sources:
+                service = observation["service"]
+                if service not in jobs:
+                    continue
+                source_ip = observation["source_ip"]
+                owns_source = any(i.get("worker_id") == worker_id and i.get("namespace_ip") == source_ip
+                                  for job in jobs.values() for i in job.get("instance_list", []))
+                if not owns_source:
+                    continue
+                self.validate_attempts(observation)
+                vip = observation["service_ip"]
+                if not any(sip.get("IpType") == "RR" and sip.get("Address") == vip
+                           for sip in jobs[service].get("service_ip_list", [])):
+                    continue
+                item = {**deepcopy(observation), "worker_id": worker_id,
+                        "demand": observation["attempts_started"] / self.number(
+                            observation.get("window_seconds", report.end - report.start),
+                            "source window", positive=True)}
+                source_groups.setdefault(service, []).append(item)
+                self._known_sources[(service, source_ip)] = deepcopy(item)
+                expirations.setdefault(service, []).append(report.end + 15)
+        plans = {}
+        for service in sorted(set(destinations) | set(source_groups)):
+            instances = destinations.get(service, [])
+            sources = source_groups.get(service, [])
+            # A previously observed caller with an expired or missing window is
+            # not evidence of zero demand. Withhold this service's spare capacity.
+            if any(key[0] == service and not any(s["source_ip"] == key[1] for s in sources)
+                   for key in self._known_sources):
+                continue
+            try:
+                for source in sources:
+                    source["delays"] = self.source_delays(source, instances, live, now)
+                plan = self.local_plan(service, sources, instances)
+                plan["valid_until"] = min(expirations[service] + [
+                    source["path_valid_until"] for source in sources])
+                plans[service] = plan
+            except (ValueError, KeyError, TypeError, ArithmeticError):
+                logging.getLogger("cluster_service_manager").exception(
+                    "HALO cannot plan %s from the available measurements", service)
+        return plans
+
+    def validate_attempts(self, observation: dict) -> None:
+        fields = ("attempts_started", "succeeded", "failed", "open_start", "open_end")
+        for key in fields:
+            value = self.number(observation[key], key)
+            if not value.is_integer():
+                raise ValueError("Request counts must be integers")
+        if (observation["open_end"] != observation["open_start"] + observation["attempts_started"]
+                - observation["succeeded"] - observation["failed"]):
+            raise ValueError("Request accounting does not conserve outstanding attempts")
+
+    def source_delays(self, source: dict, instances: list[dict], reports: dict,
+                      now: float) -> dict[str, float]:
+        """Combine an independent host ping, attributed failures and queue residual."""
+        report = reports.get((source["worker_id"], "paths"))
+        pings = {item["host_ip"]: item for item in report.paths} if report else {}
+        outcomes = {(item.get("instance_ip") or item.get("namespace_ip")): item
+                    for item in source.get("outcomes", [])}
+        result = {}
+        source["path_valid_until"] = now + 15
+        for instance in instances:
+            ping = pings.get(instance["host_ip"])
+            if ping is None or ping["measured_at"] + 90 <= now:
+                raise ValueError("A destination has no fresh measured ping")
+            rtt = self.number(ping["rtt_seconds"], "ping RTT")
+            source["path_valid_until"] = min(source["path_valid_until"], ping["measured_at"] + 90)
+            self.number(ping["samples"], "ping samples", positive=True)
+            outcome = outcomes.get(instance["instance_ip"]) or outcomes.get(instance["namespace_ip"])
+            failure = 0.0  # Configured initial rate for an unobserved path, not a measurement.
+            if outcome and source.get("path_coverage_complete") is True:
+                succeeded = self.number(outcome["succeeded"], "path successes")
+                failed = self.number(outcome["failed"], "path failures")
+                if succeeded + failed > 0:
+                    failure = failed / (succeeded + failed)
+            result[instance["id"]] = rtt + self.failure_penalty * failure + instance["queue_residual"]
+        return result
+
+    def validate_payload(self, report: WorkerReport, now: float) -> None:
+        """Reject malformed counters before they can replace a valid stream input."""
+        for item in report.instances:
+            if not isinstance(item, dict) or not isinstance(item.get("service"), str):
+                raise ValueError("Invalid destination record")
+            for key in ("instance_number", "processed", "arrivals"):
+                if not self.number(item[key], key).is_integer():
+                    raise ValueError("Destination counts must be integers")
+            self.number(item["cpu_seconds"], "CPU seconds")
+            self.number(item["allocated_cores"], "allocated cores", positive=True)
+            if not isinstance(item.get("ready"), bool) or not isinstance(item.get("allocation_valid"), bool):
+                raise ValueError("Readiness/allocation flags must be explicit booleans")
+            duration = item.get("window_seconds", report.end - report.start)
+            if not 0 < self.number(duration, "window duration") <= 3600:
+                raise ValueError("Invalid destination window")
+        for item in report.sources:
+            if not isinstance(item, dict) or not all(isinstance(item.get(key), str) and item[key]
+                    for key in ("service", "service_ip", "source_ip")):
+                raise ValueError("Invalid source identity")
+            self.validate_attempts(item)
+            if not 0 < self.number(item.get("window_seconds", report.end - report.start), "source window") <= 3600:
+                raise ValueError("Invalid source duration")
+            outcomes = item.get("outcomes", [])
+            if not isinstance(outcomes, list) or len(outcomes) > 4096:
+                raise ValueError("Invalid path outcome collection")
+            for outcome in outcomes:
+                self.number(outcome["succeeded"], "path successes")
+                self.number(outcome["failed"], "path failures")
+        for item in report.paths:
+            self.number(item["rtt_seconds"], "RTT")
+            self.number(item["samples"], "probe samples", positive=True)
+            timestamp = self.number(item["measured_at"], "probe timestamp", positive=True)
+            if timestamp > now + 1:
+                raise ValueError("Future ping observation")
+
+    def validate_decisions(self, decisions: list[dict]) -> None:
+        seen = set()
+        for decision in decisions:
+            service = decision["service"]
+            if not isinstance(service, str) or service in seen:
+                raise ValueError("Invalid or repeated root service")
+            seen.add(service)
+            clusters = decision["clusters"]
+            if not isinstance(clusters, list) or len(clusters) > 4096:
+                raise ValueError("Invalid cluster-share collection")
+            if decision["mode"] not in {"capacity", "overload"}:
+                if decision["mode"] not in {"no_receiver", "no_overflow", "incomplete"} or clusters:
+                    raise ValueError("Invalid root decision mode")
+                continue
+            cluster_ids, instance_ids = set(), set()
+            for cluster in clusters:
+                if cluster["cluster_id"] in cluster_ids:
+                    raise ValueError("Repeated receiving cluster")
+                cluster_ids.add(cluster["cluster_id"])
+                self.number(cluster["share"], "cluster share", positive=True)
+                instances = cluster["instances"]
+                if not isinstance(instances, list) or not 1 <= len(instances) <= 4096:
+                    raise ValueError("Invalid external instance collection")
+                for item in instances:
+                    if item["id"] in instance_ids:
+                        raise ValueError("Repeated external instance")
+                    instance_ids.add(item["id"])
+                    self.number(item["share"], "instance share", positive=True)
+                if not math.isclose(math.fsum(i["share"] for i in instances), 1, abs_tol=1e-8):
+                    raise ValueError("External instance shares do not sum to one")
+            if not math.isclose(math.fsum(c["share"] for c in clusters), 1, abs_tol=1e-8):
+                raise ValueError("Root cluster shares do not sum to one")
+
+    def make_summary(self, now: float) -> ClusterSummary:
+        """Drop CPU, queue, per-source costs and raw windows at the cluster boundary."""
+        services = [{"service": name, "overflow": plan["overflow"], "instances": [
+            {key: item[key] for key in ("id", "host_id", "namespace_ip", "instance_ip", "spare")}
+            for item in plan["instances"]]} for name, plan in sorted(self._plans.items())]
+        expiry = min((p["valid_until"] for p in self._plans.values()), default=now + 15)
+        return ClusterSummary(epoch=self._epoch, sequence=self._sequence, generated_at=now,
+                              valid_until=expiry, services=services)
+
+    def compatible_external(self, service: str, now: float) -> dict | None:
+        update, summary = self._root_update, self._summary
+        if (update is None or summary is None or update.valid_until <= now
+                or self._planned_revision != self._revision):
+            return None
+        own_ids = [cluster_id for cluster_id, basis in update.basis.items()
+                   if basis == {"epoch": summary.epoch, "sequence": summary.sequence}]
+        if len(own_ids) != 1:
+            return None
+        decision = next((item for item in update.services if item["service"] == service), None)
+        if decision is None or any(c["cluster_id"] == own_ids[0] for c in decision["clusters"]):
+            return None
+        return decision
+
+    def publish_weights(self, now: float) -> None:
+        """Publish complete worker snapshots; missing rows remain explicitly unavailable."""
+        grouped: dict[str, list[dict]] = {}
+        probes: dict[str, dict[str, dict]] = {}
+        for (service, source_ip), source in self._known_sources.items():
+            plan = self._plans.get(service)
+            row = {"service": service, "service_ip": source["service_ip"],
+                   "source_ip": source_ip, "status": "unavailable", "weights": []}
+            if plan and plan["valid_until"] > now:
+                planned_source = next((s for s in plan["rows"] if s["source_ip"] == source_ip), None)
+                if planned_source:
+                    row = self.compose_row(plan, planned_source, self.compatible_external(service, now))
+            grouped.setdefault(source["worker_id"], []).append(row)
+        # Request probes even before a cost row can be solved.
+        jobs, workers = self.catalog()
+        for source in self._known_sources.values():
+            targets = probes.setdefault(source["worker_id"], {})
+            for item in jobs.get(source["service"], {}).get("instance_list", []):
+                if item.get("worker_id") in workers and item.get("host_ip"):
+                    targets[item["host_ip"]] = {"host_ip": item["host_ip"]}
+        self._sequence += 1
+        expiry = min((p["valid_until"] for p in self._plans.values()), default=now + 15)
+        if self._root_update and any(row["status"] in {"capacity", "overload"}
+                                     for rows in grouped.values() for row in rows):
+            expiry = min(expiry, self._root_update.valid_until)
+        for worker_id, rows in grouped.items():
+            self.send_to_worker(worker_id, WorkerUpdate(
+                epoch=self._epoch, sequence=self._sequence, generated_at=now,
+                valid_until=max(now + .1, expiry), rows=rows,
+                probes=list(probes.get(worker_id, {}).values())))
 
     def send_to_worker(self, worker_id: str, update: WorkerUpdate) -> None:
         # Resolve the existing adapter after MQTT initialization, without an
