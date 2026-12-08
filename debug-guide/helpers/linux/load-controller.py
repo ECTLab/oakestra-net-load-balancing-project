@@ -81,7 +81,19 @@ def start(file, run_id):
     controller = 'oak_' + hashlib.sha256(run_id.encode()).hexdigest()[:16]
     command = shlex.join(['tsung', '-i', controller, '-f', str(workload), '-l', str(directory / 'logs'), 'start'])
     runner = directory / 'run.sh'
-    runner.write_text('#!/usr/bin/env bash\numask 077\n' + command + ' >' + shlex.quote(str(directory / 'console.log')) + ' 2>&1\nresult=$?\nprintf "%s\\n" "$result" >' + shlex.quote(str(directory / 'exit-code')) + '\nexec sleep infinity\n')
+    # tmux may have inherited a small soft limit from its first SSH session.
+    # Raise only this workload's limit, within the existing system hard limit.
+    runner.write_text(
+        '#!/usr/bin/env bash\numask 077\n'
+        '(\n'
+        '  ulimit -Sn "$(ulimit -Hn)" || exit $?\n'
+        '  printf "Tsung open-file limit: %s\\n" "$(ulimit -Sn)"\n'
+        '  ' + command + '\n'
+        ') >' + shlex.quote(str(directory / 'console.log')) + ' 2>&1\n'
+        'result=$?\n'
+        'printf "%s\\n" "$result" >' + shlex.quote(str(directory / 'exit-code')) + '\n'
+        'exec sleep infinity\n'
+    )
     runner.chmod(0o700)
     record = {'run_id': run_id, 'directory': str(directory), 'controller_id': controller, 'started_unix': time.time()}
     ACTIVE.write_text(json.dumps(record)); ACTIVE.chmod(0o600)

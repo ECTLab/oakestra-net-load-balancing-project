@@ -196,6 +196,11 @@ notepad $xml
 | `WorkloadFile` | An existing custom XML file instead of the generated GET workload. |
 | `RunId` | Optional unique run name; finished results are not overwritten. |
 
+The tmux command raises the workload's soft open-file limit to its existing hard
+limit. This affects only that workload and its children. Set explicit
+`idle_timeout` and `connect_timeout` values in custom XML when an overload test
+must finish within a fixed time.
+
 Custom XML must keep its Tsung clients local with `host="localhost" use_controller_vm="true"`. Tsung distributed Erlang/SSH client startup is outside this password-based launcher. Add a separate inventory load-generator entry to run from another machine. Use the same selected alias for status, stop and fetch:
 
 ```powershell
@@ -505,10 +510,7 @@ The old lab unit `oakestra-lab.service` must stay disabled in source development
 
 The load-generator workflow in section 7 also reuses Tsung and tmux after a reboot. Generate a fresh test run and fetch its results rather than assuming an old tmux session survived.
 
-The latest correctness/readability audit in the dated record covers 49 cluster
-cases, 23 root cases and 26 debug-helper cases per project, plus Linux builds,
-`go vet`, race checks and real-server debugging. The final source Release test
-exercised local and root-overflow routing with actual Tsung traffic. All owned
-test resources were removed and all eight hosts returned to healthy Release
-services. Detailed results and earlier revisions remain in the JSON record;
-dedicated regression sources remain outside these code repositories.
+The final dated entry in the [verification record](reports/halo-verification-2026-12-08.json)
+lists the current source revisions, test counts and real-server results.
+Earlier entries apply to their own revisions. Dedicated regression sources and
+temporary test services remain outside the code repositories.
