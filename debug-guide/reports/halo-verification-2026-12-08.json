@@ -1,0 +1,625 @@
+{
+  "date": "2026-12-08",
+  "timezone": "Asia/Tehran",
+  "project": "oakestra-net-load-balancing-project",
+  "baseline_before_this_work": "ff84ceffd4917902cb5e785b77a3f0ec82237af0",
+  "verified_source_and_helpers_head": "01fc575cc1ac6a832033e7ec78128002d03a90b8",
+  "variant": "Base local cost; common spare-capacity root; source-specific smooth WRR; no histogram objective or cross-service background load.",
+  "status": "passed_with_documented_scope",
+  "debug_checks": {
+    "isolated_helper_tests": 26,
+    "same_helper_contract_in_both_projects": true,
+    "live_predeployment_negative_cases": [
+      {
+        "case": "missing_internal_callback",
+        "blocked_before_deployment": true,
+        "container_and_pid_unchanged": true
+      },
+      {
+        "case": "async_required_callback",
+        "blocked_before_deployment": true,
+        "container_and_pid_unchanged": true
+      },
+      {
+        "case": "async_internal_callback",
+        "blocked_before_deployment": true,
+        "container_and_pid_unchanged": true
+      },
+      {
+        "case": "generator_required_callback",
+        "blocked_before_deployment": true,
+        "container_and_pid_unchanged": true
+      },
+      {
+        "case": "syntax_error",
+        "blocked_before_deployment": true,
+        "container_and_pid_unchanged": true
+      },
+      {
+        "case": "incompatible_method_signature",
+        "blocked_before_deployment": true,
+        "container_and_pid_unchanged": true
+      }
+    ],
+    "running_service_unchanged_during_negative_checks": true,
+    "actual_vscode_commands": [
+      {
+        "name": "F5 starts actual HALO worker",
+        "passed": true,
+        "function": "balancing.(*Halo).SendToCluster.func1",
+        "line": 144
+      },
+      {
+        "name": "F11 enters Report",
+        "passed": true,
+        "function": "balancing.(*Halo).Report",
+        "line": 114
+      },
+      {
+        "name": "F10 advances a line",
+        "passed": true,
+        "function": "balancing.(*Halo).Report",
+        "line": 115
+      },
+      {
+        "name": "Shift+F11 returns to caller",
+        "passed": true,
+        "function": "balancing.(*Halo).SendToCluster.func1",
+        "line": 144
+      },
+      {
+        "name": "Paused session exposes goroutines",
+        "passed": true,
+        "count": 28
+      },
+      {
+        "name": "Pause while running exposes a stack",
+        "passed": true,
+        "function": "runtime.goexit1"
+      },
+      {
+        "name": "OAK rerun rebuilds and relaunches Debug",
+        "passed": true,
+        "function": "balancing.(*Halo).SendToCluster.func1"
+      },
+      {
+        "name": "Debug to Release rerun restores service and runs source",
+        "passed": true
+      },
+      {
+        "name": "Repeated Release replaces selected process",
+        "passed": true
+      },
+      {
+        "name": "Release to Debug reaches the same real HALO breakpoint",
+        "passed": true,
+        "function": "balancing.(*Halo).SendToCluster.func1"
+      }
+    ],
+    "conditional_breakpoint_after_continue": {
+      "name": "Breakpoint added after Continue reaches the exact HALO statement",
+      "passed": true,
+      "function": "balancing.(*Halo).SendToCluster.func1",
+      "line": 144,
+      "condition": "h.sequence >= 1",
+      "hitCondition": "2",
+      "elapsed_ms": 9729
+    },
+    "actual_vscode_task_exit_codes": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "three_current_network_debuggers": {
+      "passed": true,
+      "simultaneous": 3,
+      "cluster_source_records": {
+        "source_records": "1",
+        "instance_records": "1"
+      },
+      "local_solver_inputs": {
+        "source_count": "1",
+        "destinations": "1",
+        "demand": "11.4186514216329"
+      },
+      "root_reduced_summaries": {
+        "clusters": "2",
+        "reduced_only": "True"
+      },
+      "worker_real_flow_inputs": {
+        "rows": "1",
+        "candidates": "3"
+      },
+      "peer_debuggers_preserved": true,
+      "fixture_fields_inserted_into_runtime": false
+    },
+    "nodeengine_current_collector": {
+      "actual_delta_values": {
+        "allocated": "1",
+        "cpu_delta": "0.555205",
+        "processed_delta": "45 = 0x2d",
+        "same_revision": "true"
+      },
+      "breakpoint": {
+        "function": "jobs.HALOWindowDelta",
+        "line": 126
+      },
+      "step_over": {
+        "function": "jobs.HALOWindowDelta",
+        "line": 127
+      },
+      "fresh_test_deployment_after_debug_start": true,
+      "functional_workload_while_nodeengine_debugging": true,
+      "passed": true,
+      "restored_release": true
+    },
+    "historical_scaffold_concurrency_regression": {
+      "revision": "8f731ee5334f217070cf34c6c8f835b1ff244fe2",
+      "timer_and_send_receive_breakpoints_passed": true,
+      "same_target_debug_and_release_takeover_rejected": true,
+      "thread_inspection_and_bad_watch_expression_recovery_passed": true
+    },
+    "rerun_contract": "Project Ctrl+Shift+F5 / OAK Rebuild and Run Again stops, restores and starts the selected profile with its predeployment task.",
+    "raw_empty_go_exec_restart": "Not supported in the probe: Delve reported cannot rebuild a binary. This is not the project rerun path."
+  },
+  "release_checks": {
+    "all_peers_built_and_prepared_from_source": true,
+    "last_full_workflow_seconds": 26.51,
+    "backends_ready_after_tests": 28,
+    "servers_checked": 8,
+    "tools_unchanged": true,
+    "explicit_worker_nodeengine_reruns": [
+      {
+        "host": "oak-worker-a1",
+        "explicit_nodeengine_release_rerun": true,
+        "network_peer_reset": true,
+        "no_owned_test_nat_rules": true,
+        "test_image_tag_removed": true,
+        "no_application_containers": true
+      },
+      {
+        "host": "oak-worker-a2",
+        "explicit_nodeengine_release_rerun": true,
+        "network_peer_reset": true,
+        "no_owned_test_nat_rules": true,
+        "test_image_tag_removed": true,
+        "no_application_containers": true
+      },
+      {
+        "host": "oak-worker-b1",
+        "explicit_nodeengine_release_rerun": true,
+        "network_peer_reset": true,
+        "no_owned_test_nat_rules": true,
+        "test_image_tag_removed": true,
+        "no_application_containers": true
+      },
+      {
+        "host": "oak-worker-b2",
+        "explicit_nodeengine_release_rerun": true,
+        "network_peer_reset": true,
+        "no_owned_test_nat_rules": true,
+        "test_image_tag_removed": true,
+        "no_application_containers": true
+      }
+    ]
+  },
+  "defects_found_and_corrected": [
+    "A root reply remains compatible with the active published local summary while newer raw input is pending.",
+    "Ping lifetime follows its independent probe interval; expired entries are pruned and last-source removal clears the worker snapshot/probes.",
+    "An idle source with a fresh calibrated local plan gets a zero-load local standby table, so its next request is not blocked by an empty managed row.",
+    "NodeEngine Debug/Release preparation and recovery refresh the same worker NetManager, removing stale NAT rules after an abruptly terminated runtime.",
+    "Missing provider counters remain invalid; unknown path completions can recover attribution in a later clean window.",
+    "CPU admission and sampling check aggregate ancestor limits; callback/thread-start failures release bounded sender ownership."
+  ],
+  "test_procedure_corrections": [
+    "The temporary placement test pins an already-retained job descriptor at both existing root and cluster resource APIs.",
+    "MQTT observation uses the deployment broker port from the existing configuration.",
+    "Traffic rates are derived from measured calibration rather than an arbitrary high normal-operation rate.",
+    "The NodeEngine collector test deploys after debugger startup and parses Delve unsigned watch values that also display hexadecimal notation.",
+    "The first Core probe reused removed containers and was aborted; a later same-port retry exposed stale NAT and drove the helper fix. Final corrected tests are recorded above."
+  ],
+  "cleanup": {
+    "owned_application_deleted": true,
+    "owned_tsung_stopped": true,
+    "debuggers_and_test_listeners_removed": true,
+    "password_authentication_unchanged": true,
+    "private_addresses_and_passwords_excluded_from_git_and_markdown": true,
+    "server_health": [
+      {
+        "host": "oak-root",
+        "tools_unchanged": true,
+        "source_release_backends": 8,
+        "health": [
+          {
+            "component": "system_manager",
+            "status": 200
+          },
+          {
+            "component": "jwt_generator",
+            "status": 200
+          },
+          {
+            "component": "root_resource_abstractor",
+            "status": 200
+          },
+          {
+            "component": "root_addons_manager",
+            "status": 200
+          },
+          {
+            "component": "marketplace_manager",
+            "status": 200
+          },
+          {
+            "component": "root_scheduler",
+            "status": 404
+          },
+          {
+            "component": "root_service_manager",
+            "status": 404
+          }
+        ],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      },
+      {
+        "host": "oak-cluster-a",
+        "tools_unchanged": true,
+        "source_release_backends": 6,
+        "health": [
+          {
+            "component": "cluster_manager",
+            "status": 200
+          },
+          {
+            "component": "cluster_resource_abstractor",
+            "status": 200
+          },
+          {
+            "component": "cluster_addons_manager",
+            "status": 200
+          },
+          {
+            "component": "cluster_scheduler",
+            "status": 404
+          },
+          {
+            "component": "cluster_service_manager",
+            "status": 404
+          }
+        ],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      },
+      {
+        "host": "oak-cluster-b",
+        "tools_unchanged": true,
+        "source_release_backends": 6,
+        "health": [
+          {
+            "component": "cluster_manager",
+            "status": 200
+          },
+          {
+            "component": "cluster_resource_abstractor",
+            "status": 200
+          },
+          {
+            "component": "cluster_addons_manager",
+            "status": 200
+          },
+          {
+            "component": "cluster_scheduler",
+            "status": 404
+          },
+          {
+            "component": "cluster_service_manager",
+            "status": 404
+          }
+        ],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      },
+      {
+        "host": "oak-worker-a1",
+        "tools_unchanged": true,
+        "source_release_backends": 2,
+        "health": [],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      },
+      {
+        "host": "oak-worker-a2",
+        "tools_unchanged": true,
+        "source_release_backends": 2,
+        "health": [],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      },
+      {
+        "host": "oak-worker-b1",
+        "tools_unchanged": true,
+        "source_release_backends": 2,
+        "health": [],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      },
+      {
+        "host": "oak-worker-b2",
+        "tools_unchanged": true,
+        "source_release_backends": 2,
+        "health": [],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      },
+      {
+        "host": "oak-loadgen",
+        "tools_unchanged": true,
+        "source_release_backends": 0,
+        "health": [],
+        "no_debugger_or_owned_load_session_left": true,
+        "base_dependencies_ready": true
+      }
+    ],
+    "owned_test_image_tags_removed_on_all_workers": true,
+    "passive_observer_check": [
+      {
+        "host": "oak-cluster-a",
+        "owned_observers_stopped": 0,
+        "exact_private_test_command_matched": true
+      },
+      {
+        "host": "oak-cluster-b",
+        "owned_observers_stopped": 0,
+        "exact_private_test_command_matched": true
+      }
+    ]
+  },
+  "known_limits": [
+    "This is a functional implementation and debugger verification, not a proof of improved P95/P99 or a production-scale benchmark.",
+    "L3 smooth WRR selects new flows; persistent/multiplexed requests keep their existing flow destination.",
+    "Real application/gateway instrumentation is required. No packet-to-request estimate, synthetic runtime counter or API processing-time field is substituted.",
+    "Initially supported observation runtime: native containerd with cgroup v2 and verified CPU/ancestor budgets. Other runtimes are unavailable for this measurement contract.",
+    "CPU-based capacity needs real warm-up and a stable CPU-related request mix. A quota ceiling does not guarantee CPU supply, wall-clock throughput or I/O capacity.",
+    "The optimizer is strictly convex per admitted source row, with deterministic sequential same-service reservations; a joint global or tail optimum is not claimed.",
+    "Normal capacity bounds describe a fixed plan. Asynchronous input changes and temporary overload do not give an instantaneous capacity or queue-stability guarantee.",
+    "Only IPv4 semantic routing identities are covered by the initial HALO worker policy implementation.",
+    "Current observations/policies are in memory and rebuilt after restart; clocks must meet timestamp freshness checks.",
+    "A worker has one debugger target owner. Use separate workers for simultaneous NetManager and NodeEngine Go sessions.",
+    "The original NodeEngine runtime cleans containers on initialization/shutdown. Start its debugger before deploying an instrumented test, then remove that test before Stop.",
+    "The matrix exercises the listed failures and concurrency scenarios, not every possible program, callback, keyboard sequence, partition or hardware configuration."
+  ],
+  "files_changed": [
+    {
+      "path": "cluster-service-manager/service-manager/algorithms/halo.py",
+      "change": "M",
+      "reason": "Implement the owning manager calculation, lifecycle, validation and bounded event sends."
+    },
+    {
+      "path": "cluster-service-manager/service-manager/algorithms/types.py",
+      "change": "M",
+      "reason": "Populate the existing algorithm report/update contracts with actual input/output fields."
+    },
+    {
+      "path": "cluster-service-manager/service-manager/tests/balancing_algorithm_test.py",
+      "change": "M",
+      "reason": "Regression fixtures for mathematical, message, accounting, expiry and concurrency behavior; never runtime input."
+    },
+    {
+      "path": "cluster-service-manager/service-manager/tests/halo_control_test.py",
+      "change": "A",
+      "reason": "Regression fixtures for mathematical, message, accounting, expiry and concurrency behavior; never runtime input."
+    },
+    {
+      "path": "cluster-service-manager/service-manager/tests/halo_cost_test.py",
+      "change": "A",
+      "reason": "Regression fixtures for mathematical, message, accounting, expiry and concurrency behavior; never runtime input."
+    },
+    {
+      "path": "debug-guide/README.md",
+      "change": "M",
+      "reason": "Replace stale plans with English current-code contracts, equations, limitations, breakpoints and usage."
+    },
+    {
+      "path": "debug-guide/examples/halo-service.go",
+      "change": "A",
+      "reason": "One real instrumented HTTP test application; no fake measurements or policy calculations."
+    },
+    {
+      "path": "debug-guide/helpers/linux/lab-run.py",
+      "change": "M",
+      "reason": "Reject same-target takeover before build/peer preparation; preserve peer debug sessions."
+    },
+    {
+      "path": "debug-guide/helpers/linux/manager.py",
+      "change": "M",
+      "reason": "Compile/import/check Python contracts and callbacks before changing a running service; guard active ownership."
+    },
+    {
+      "path": "debug-guide/helpers/linux/tests/test_preflight.py",
+      "change": "A",
+      "reason": "Exercise syntax, import, signature, duplicate and callback validation in isolated source fixtures."
+    },
+    {
+      "path": "debug-guide/helpers/linux/tests/test_worker_ownership.py",
+      "change": "A",
+      "reason": "Check run ownership and network reset ordering without touching real services."
+    },
+    {
+      "path": "debug-guide/helpers/linux/worker.py",
+      "change": "M",
+      "reason": "Protect worker ownership and reset stale local network mappings for NodeEngine Debug/Release reruns."
+    },
+    {
+      "path": "load-balancing-docs/algorithm.md",
+      "change": "M",
+      "reason": "Replace stale plans with English current-code contracts, equations, limitations, breakpoints and usage."
+    },
+    {
+      "path": "load-balancing-docs/readme.md",
+      "change": "M",
+      "reason": "Replace stale plans with English current-code contracts, equations, limitations, breakpoints and usage."
+    },
+    {
+      "path": "load-balancing-docs/skeleton-implementation-high-level.md",
+      "change": "M",
+      "reason": "Replace stale plans with English current-code contracts, equations, limitations, breakpoints and usage."
+    },
+    {
+      "path": "load-balancing-docs/skeleton-implementation-low-level.md",
+      "change": "M",
+      "reason": "Replace stale plans with English current-code contracts, equations, limitations, breakpoints and usage."
+    },
+    {
+      "path": "node-net-manager/balancing/algorithm.go",
+      "change": "M",
+      "reason": "Retain the legacy selector contract and add optional source-aware dispatch to the selected controller."
+    },
+    {
+      "path": "node-net-manager/balancing/halo.go",
+      "change": "M",
+      "reason": "Install complete source/service policies and select new flows with smooth WRR."
+    },
+    {
+      "path": "node-net-manager/balancing/halo_ping.go",
+      "change": "A",
+      "reason": "Independent bounded ICMP probes and leased successful RTT means on the worker class."
+    },
+    {
+      "path": "node-net-manager/balancing/halo_policy_test.go",
+      "change": "A",
+      "reason": "Regression fixtures for mathematical, message, accounting, expiry and concurrency behavior; never runtime input."
+    },
+    {
+      "path": "node-net-manager/balancing/types.go",
+      "change": "A",
+      "reason": "Populate the existing algorithm report/update contracts with actual input/output fields."
+    },
+    {
+      "path": "node-net-manager/mqtt/Balancing.go",
+      "change": "M",
+      "reason": "Use existing MQTT report/update adapters with disconnected-client protection."
+    },
+    {
+      "path": "node-net-manager/proxy/Datapath.go",
+      "change": "M",
+      "reason": "Pass source namespace only at cold-flow selection; preserve existing hot-flow handling."
+    },
+    {
+      "path": "root-service-manager/service-manager/algorithms/halo.py",
+      "change": "M",
+      "reason": "Implement the owning manager calculation, lifecycle, validation and bounded event sends."
+    },
+    {
+      "path": "root-service-manager/service-manager/algorithms/types.py",
+      "change": "M",
+      "reason": "Populate the existing algorithm report/update contracts with actual input/output fields."
+    },
+    {
+      "path": "root-service-manager/service-manager/service_manager.py",
+      "change": "M",
+      "reason": "Validate/coalesce in the existing root report route without creating an extra receiver thread for every arrival."
+    },
+    {
+      "path": "root-service-manager/service-manager/tests/balancing_algorithm_test.py",
+      "change": "M",
+      "reason": "Regression fixtures for mathematical, message, accounting, expiry and concurrency behavior; never runtime input."
+    },
+    {
+      "path": "root-service-manager/service-manager/tests/halo_capacity_test.py",
+      "change": "A",
+      "reason": "Regression fixtures for mathematical, message, accounting, expiry and concurrency behavior; never runtime input."
+    },
+    {
+      "path": "root-service-manager/service-manager/tests/halo_control_test.py",
+      "change": "A",
+      "reason": "Regression fixtures for mathematical, message, accounting, expiry and concurrency behavior; never runtime input."
+    },
+    {
+      "path": "debug-guide/reports/halo-verification-2026-12-08.json",
+      "change": "A",
+      "reason": "Dated sanitized evidence; historical reports remain unchanged."
+    }
+  ],
+  "algorithm_tests": {
+    "cluster": 36,
+    "root": 20,
+    "linux_go_build": "all packages",
+    "go_packages_tested": [
+      "balancing",
+      "proxy/...",
+      "TableEntryCache"
+    ],
+    "race_detector": "balancing",
+    "wrr_concurrency": "32 goroutines, 32000 selections, concurrent policy replacement"
+  },
+  "live_functional": {
+    "passed": true,
+    "real_application_counters": true,
+    "verified_cpu_windows": 42,
+    "source_windows": 21,
+    "measured_path_windows": 21,
+    "local_policy_seen": true,
+    "external_policy_seen": true,
+    "all_nonempty_weight_rows_sum_to_one": true,
+    "cleanup_errors": [],
+    "external_policy_rows": 8,
+    "idle_window_then_first_http_request_succeeded": true,
+    "actual_remote_request_outcomes": {
+      "source_windows_with_at_least_200_attempts": 5,
+      "attributed_outcomes": {
+        "oak-worker-a1": {
+          "succeeded": 2391,
+          "failed": 0
+        },
+        "oak-worker-b1": {
+          "succeeded": 99,
+          "failed": 0
+        },
+        "oak-worker-b2": {
+          "succeeded": 71,
+          "failed": 0
+        }
+      }
+    },
+    "example_external_weights": {
+      "status": "capacity",
+      "weights": {
+        "oak-worker-a1": 0.8354644247366575,
+        "oak-worker-b1": 0.08292674227632243,
+        "oak-worker-b2": 0.08160883298702007
+      }
+    },
+    "normal_phases": [
+      {
+        "phase": "calibration",
+        "rate": 90,
+        "duration_seconds": 15,
+        "exit_code": 0
+      },
+      {
+        "phase": "warmup",
+        "rate": 10,
+        "duration_seconds": 20,
+        "exit_code": 0
+      },
+      {
+        "phase": "local",
+        "rate": 19,
+        "duration_seconds": 15,
+        "exit_code": 0
+      },
+      {
+        "phase": "overflow",
+        "rate": 114,
+        "duration_seconds": 25,
+        "exit_code": 0
+      }
+    ]
+  }
+}

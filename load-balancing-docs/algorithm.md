@@ -1,9 +1,14 @@
 # HALO algorithm: networking-project responsibilities
 
-Implemented scope: [empty control scaffold](readme.md#implemented-empty-control-scaffold). Class-owned worker/cluster/root control cycles now run independently, with a five-second default. Worker reporting starts after network registration; Python receivers coalesce the latest pending input per sender until their next local cycle. DTOs and calculated results remain empty. Measurements, capacity estimation, cost optimization, WRR and persistence below remain implementation plans. Reuse the existing classes/contracts and [lifecycle selection points](../debug-guide/README.md#10-three-layer-algorithms-timers-and-breakpoints).
+This revision implements the base local cost model, the common capacity-based
+root and source-specific smooth WRR. The cluster, root and worker each own their
+control lifecycle. Core supplies actual container/request observations; its
+placement algorithms are unchanged. No histogram or cross-service background
+load is used.
 
-
-This document specifies the cluster network manager, root network manager, and edge selector. The [high-level plan](skeleton-implementation-high-level.md) maps their execution, and the [low-level plan](skeleton-implementation-low-level.md) maps existing code and proposed contracts. This version uses only the base cost method.
+The [high-level guide](skeleton-implementation-high-level.md) maps execution, and
+the [low-level guide](skeleton-implementation-low-level.md) defines the installed
+contracts. This document gives the mathematics without requiring LaTeX.
 
 ## Sources and calculation order
 
@@ -66,7 +71,10 @@ Do not add sender totals to an already complete destination counter. Completed s
 
 In open-attempt accounting, $C_k,F_k$ are whole-source terminal counts, mapped to `completed_succeeded` and `completed_failed`. The path-specific $C_{esi},F_{esi}$ used in the failure ratio are a separate breakdown. Unknown route attribution must not leave a completed attempt falsely open.
 
-With no completed outcomes, do not manufacture a new failure ratio. Retain the last valid value and its age, or a configured initial value marked unobserved. Missing ping is not zero: a valid initial probe or still-valid prior observation is required. The API response does not need an internal processing-time field.
+With no usable completed path outcomes, this implementation uses the explicit
+`unobserved_failure_rate` assumption, default `0.0`, rather than claiming a
+measured zero. A complete observed path breakdown supplies the measured ratio.
+The assumption is configurable on the cluster `Halo` object. Missing ping is not zero: a valid initial probe or still-valid prior observation is required. The API response does not need an internal processing-time field.
 
 ## Linear capacity of each container
 
@@ -210,7 +218,7 @@ $$W_{esbi}=\begin{cases}\eta_{as}w_{esi}&b=a,\\(1-\eta_{as})\pi_{sb}v_{sbi}&b\ne
 
 Cluster and instance shares must come from the same root version. The cluster shares and the conditional instance shares in every active receiver sum to one. A source cluster with overflow must have $\pi_{sa}=0$. A cached decision that still treats it as a receiver is incompatible; deleting its share and renormalizing the rest is not allowed.
 
-With $\eta=0$, define the local term as zero without evaluating an uncomputed conditional weight. With $D_{es}=0$, avoid division and retain a still-valid previous table if available. Each active row of a compatible final policy sums to one.
+With $\eta=0$, define the local term as zero without evaluating an uncomputed conditional weight. With $D_{es}=0$, all assigned rates are zero and the objective is zero for any normalized weight row. The implementation publishes a local standby row proportional to the current eligible usable capacities. This keeps the next request routable after an idle interval, without reserving load or invoking the root. Without an eligible calibrated local instance the row remains unavailable. Each active row of a compatible final policy sums to one.
 
 If there is no external receiver, or no valid compatible external decision, use temporary local fallback over eligible local service hosts:
 
@@ -228,9 +236,33 @@ Reset that row's scores on installation of a new policy version. Never select a 
 
 Monitoring is windowed and publication is event-driven. New reports, readiness changes, and root decisions trigger review. Edges do not wait for simultaneous layer computations. Retain an old complete policy only while it remains valid; otherwise use a valid temporary policy or return unavailable.
 
-In the current code, the proposed WRR hook is reached for a new flow or when an old route cannot be revalidated. Existing flows keep their destinations while those routes remain present. Selection after destination removal does not guarantee transparent connection migration. Request-level control under shared connections requires a request-layer integration.
+In the current code, the WRR hook is reached for a new flow or when an old route cannot be revalidated. Existing flows keep their destinations while those routes remain present. Selection after destination removal does not guarantee transparent connection migration. Request-level control under shared connections requires a request-layer integration.
 
 Combining a table and making one simple smooth-WRR choice each cost $O(n)$ for $n$ destinations; optimization cost depends on solver and accuracy.
+
+## Numerical implementation and model limits
+
+`Halo.solve_rates` uses bounded bisection on the common multiplier. For a trial
+multiplier it inverts each strictly increasing marginal inside that destination's
+remaining limit. It then adjusts the multiplier until the sum equals the admitted
+rate. The code checks conservation and bounds; equality with the total limit is
+handled directly. This is one numerical implementation of the Lagrange system,
+not an additional mathematical assumption. The isolated tests reproduce the
+thesis fixture and verify marginal conditions and capacity sharing.
+
+The CPU model needs a positive, consistent processing/CPU window. A never-measured
+container needs real calibration traffic before normal HALO capacity is available.
+A fresh idle window may retain its previous estimate only for the same allocation.
+Capacity is an estimate for the measured request mix. CPU quotas and parent
+budgets bound admitted allocations; they do not guarantee hypervisor supply,
+wall-clock throughput, network capacity, or an I/O-bound service's maximum rate.
+
+The class currently works with IPv4 semantic source/destination identities. It
+requires clocks synchronized within the timestamp checks and a common eligible
+local instance set. Measurements and weights live in memory and are reconstructed
+after restart. The algorithm does not prove improved P95/P99, instantaneous
+capacity compliance, or queue stability when demand exceeds capacity. Those need
+separate performance experiments.
 
 ## Reference example for verification
 
