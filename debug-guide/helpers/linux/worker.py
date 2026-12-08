@@ -32,7 +32,10 @@ def restore():
         DROPIN.unlink(missing_ok=True)
         run('systemctl', 'daemon-reload')
     if state['netmanager']:
-        run('systemctl', 'start', 'netmanager')
+        # An abruptly terminated NodeEngine can leave old port mappings in its
+        # peer. The runtime removes containers on restart, so reset that peer
+        # before NodeEngine registers and creates replacement namespaces.
+        run('systemctl', 'restart' if state['component'] == 'nodeengined' else 'start', 'netmanager')
     if state['nodeengine']:
         run('systemctl', 'restart', 'nodeengine')
     STATE.unlink()
@@ -117,6 +120,8 @@ def prepare(component):
     os.replace(temporary, STATE)
     try:
         run('systemctl', 'stop', 'nodeengine')
+        if component == 'nodeengined' and state['netmanager']:
+            run('systemctl', 'restart', 'netmanager')
         if component == 'NetManager':
             run('systemctl', 'stop', 'netmanager')
             # NodeEngine unconditionally starts netmanager. A temporary idle
@@ -185,6 +190,7 @@ def release(component, ensure=False):
     dropin.write_text('[Service]\nExecStart=\nExecStart=' + str(binary) + '\n')
     run('systemctl','daemon-reload')
     if component == 'NetManager':run('systemctl','start','netmanager')
+    elif active('netmanager'):run('systemctl','restart','netmanager')
     run('systemctl','start','nodeengine')
     saved[component] = checksum
     RELEASE_STATE.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
