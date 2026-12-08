@@ -12,7 +12,7 @@ collection is documented in the
 |---|---|---|
 | Worker | [algorithm.go](../node-net-manager/balancing/algorithm.go): `Algorithm`, optional `SourceAlgorithm`, `Controller`, `Selector` | `Control = &Halo{}`; `Default = NewSelector(Control)` uses the same control object for policy installation and selection. `Random` remains available. |
 | Worker | [halo.go](../node-net-manager/balancing/halo.go): `Apply`, `Install`, `PickForSource` | Complete policy validation, source/service WRR and expiry; no telemetry timer or publisher. |
-| Cluster | [halo.py](../cluster-service-manager/service-manager/algorithms/halo.py): `start`, `stop`, `tick`, `on_worker_report`, `on_root_update`, `send_to_root`, `send_to_worker` | Receive/coalesce, local solve, summaries, root compatibility and final worker snapshots. |
+| Cluster | [halo.py](../cluster-service-manager/service-manager/algorithms/halo.py): `start`, `stop`, `tick`, `on_worker_report`, `on_root_update`, `process_root_update`, `send_to_root`, `send_to_worker` | Receive/coalesce, local solve, summaries, root compatibility and final worker snapshots. |
 | Root | [halo.py](../root-service-manager/service-manager/algorithms/halo.py): `start`, `stop`, `tick`, `on_cluster_report`, `send_to_cluster` | Receive reduced summaries, allocate external shares, send compatible versions. |
 
 The Python selection points are the existing
@@ -36,7 +36,7 @@ HTTP parser or a request counter.
 | Cluster receive | [interfaces/mqtt_client.py](../cluster-service-manager/service-manager/interfaces/mqtt_client.py); deserialize `WorkerReport`, call `on_worker_report`. |
 | Cluster to root | [interfaces/root_service_manager_requests.py](../cluster-service-manager/service-manager/interfaces/root_service_manager_requests.py); existing balancing HTTP report adapter, `ClusterSummary`. |
 | Root receive | [service_manager.py](../root-service-manager/service-manager/service_manager.py); existing registered-cluster lookup, inline bounded validation/coalescing, HTTP 202 receipt. Numerical work runs in the class thread. |
-| Root to cluster | Existing balancing HTTP update adapter; `ClusterUpdate` maps to cluster `RootUpdate`. |
+| Root to cluster | Existing balancing HTTP update adapter; `ClusterUpdate` maps to cluster `RootUpdate`. The HTTP handler calls `on_root_update` to validate/queue; the class loop calls `process_root_update` to apply it. |
 | Cluster to worker | Existing `nodes/<node-id>/net/balancing/update` MQTT topic; [cluster adapter](../cluster-service-manager/service-manager/interfaces/mqtt_client.py) and NetManager `balancingUpdateHandler`, then `Control.Apply`. Core independently receives the same topic and applies only probe targets. |
 
 The two balancing HTTP URLs and MQTT topic suffixes were added by the earlier
@@ -80,6 +80,18 @@ For a rolling upgrade the receiver still accepts old `kind=paths` envelopes.
 overlap, uses the newest measured sample for each host. New NetManager binaries
 never emit the legacy stream. The cost equations and local/root allocation are unchanged.
 
+`WorkerReport` now defaults to `kind="telemetry"`. Paths-only input is a legacy
+upgrade format. Duplicate destination/source/ping records, fractional request
+counts and incomplete queue pairs are rejected before replacing current input.
+For per-replica outcomes, `namespace_ip` takes priority over host `instance_ip`;
+replicas sharing a host must not overwrite each other's failure measurements.
+
+The cluster root-update receiver keeps one latest pending decision. It never
+waits for the local-solve lock or creates a receiver thread. `process_root_update`
+runs on the class loop, applies the queued decision and publishes final rows.
+Malformed root rows return HTTP 400. HTTP 202 acknowledges receipt; duplicate
+versions and empty upgrade messages may be ignored without changing the policy.
+
 ## Numerical methods on the cluster class
 
 | Method | Inputs and output |
@@ -112,22 +124,31 @@ their capacity. The root cannot manufacture an instance from a summary alone.
 |---|---|
 | Worker reporting | Core `HaloTelemetry.Interval`, default 5 seconds; one in-flight sender, panic recovery; NetManager does not publish reports. |
 | Worker probing | Core `HaloTelemetry.PingInterval`, default 30 seconds; up to 8 concurrent hosts, 3 probes each, 1-second per-probe deadline; successful samples only. Lease is three ping intervals. |
-| Cluster loop | Constructor `interval_seconds=5.0`; one computation owner and a latest pending report per `(worker,kind)`. |
+| Cluster loop | Constructor `interval_seconds=5.0`; one class thread, latest report per `(worker,kind)` and one latest root decision. Root events wake the thread without resetting the local-solve deadline. |
 | Root loop | Constructor `interval_seconds=5.0`, also wakes when a summary arrives; expiry still runs on its own timer. |
 | Cost parameters | Cluster constructor: `safety_margin=0.1`, `queue_weight=1.0` (kappa), `failure_penalty=1.0` seconds, `unobserved_failure_rate=0.0` explicit assumption. |
 | Report/summary age | Current telemetry and control leases are bounded around 15 seconds, with at most 1 second allowed future skew. Ping age uses its independent lease. Keep server clocks synchronized. |
 | Slow HTTP peer | One sender and one replaceable pending item per peer; failures are logged and later sends recover. Receive paths never wait for numerical completion. |
 | Out-of-order update | Epoch/sequence/timestamp checks reject stale versions; recently retired epochs are bounded and pruned. |
-| Invalid worker policy | Validate every row, address, weight and sum before atomic install. A missing positive candidate rejects selection; it is not removed followed by normalization. |
+| Invalid worker policy | Validate every row, address, weight and sum before atomic install. Identical refreshed rows retain WRR scores; changed rows reset them. A missing positive candidate rejects selection; it is not removed followed by normalization. |
 | Managed service expiry | Return unavailable. Only services not yet managed by HALO retain the original Random behavior. |
 | Restart | In-memory observations and capacities must be rebuilt; never-calibrated instances require real warm-up measurements. |
 
 Transport receipt is not proof that a new policy was computed or installed.
+Each cycle publishes from one set of input reports and versions. Reports that
+arrive during calculation remain queued for the next cycle. Managers do not
+require a quiet input stream before publishing; expiry and version checks still
+apply to the result.
 Class errors are logged and the previous complete policy survives only until its
 expiry. A debugger pause may expire policies and disturb traffic, so use Release
 for performance measurements.
 
 ## Extending and verifying
+
+The worker `Random` class implements both `Pick` and the no-op `Apply`, so
+`Control = &Random{}` is a valid startup selection. Its empty-list result is
+unavailable. HALO ownership is tracked by service name plus VIP, and an expired
+managed row remains unavailable rather than changing policy implicitly.
 
 For another method, implement the same interfaces in a new worker/cluster/root
 class and change only the existing factories. A worker method needing source

@@ -288,19 +288,20 @@ process; a receiver breakpoint in another window follows the network boundary.
 
 | Event | File and breakpoint | Inspect |
 |---|---|---|
-| Cluster receive / `on_worker_report` | [cluster-service-manager/service-manager/algorithms/halo.py:285](../cluster-service-manager/service-manager/algorithms/halo.py#L285) | `worker_id`, `report.kind`, `report.sequence`; one combined telemetry report; legacy paths accepted only for upgrades |
-| Cluster cycle / `tick` | [cluster-service-manager/service-manager/algorithms/halo.py:307](../cluster-service-manager/service-manager/algorithms/halo.py#L307) | `self._pending`, `self._revision`, `self._plans` |
-| Capacity / `capacity` | [cluster-service-manager/service-manager/algorithms/halo.py:76](../cluster-service-manager/service-manager/algorithms/halo.py#L76) | `observation`, `duration`, then `mu`, usable limit |
-| Local solve / `solve_rates` | [cluster-service-manager/service-manager/algorithms/halo.py:136](../cluster-service-manager/service-manager/algorithms/halo.py#L136) | `demand`, `capacities`, `limits`, `delays`, solved rates and multiplier |
-| Cluster upward send / `send_to_root` | [cluster-service-manager/service-manager/algorithms/halo.py:358](../cluster-service-manager/service-manager/algorithms/halo.py#L358) | `summary.services`: only spare capacity, identities and overflow |
-| Root receive / `on_cluster_report` | [root-service-manager/service-manager/algorithms/halo.py:131](../root-service-manager/service-manager/algorithms/halo.py#L131) | `cluster`, `report.services`, epoch/sequence |
-| Root allocation / `allocate` | [root-service-manager/service-manager/algorithms/halo.py:60](../root-service-manager/service-manager/algorithms/halo.py#L60) | `summaries`, receiver spare capacity, cluster/instance shares |
-| Root downward send / `send_to_cluster` | [root-service-manager/service-manager/algorithms/halo.py:243](../root-service-manager/service-manager/algorithms/halo.py#L243) | `cluster`, `update.basis`, `update.services` |
-| Cluster root receive / `on_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:338](../cluster-service-manager/service-manager/algorithms/halo.py#L338) | `update`, active `self._summary` basis |
-| Final row / `compose_row` | [cluster-service-manager/service-manager/algorithms/halo.py:220](../cluster-service-manager/service-manager/algorithms/halo.py#L220) | `plan`, `source`, `external`; local gate and final sum |
-| Worker downward receive / `balancingUpdateHandler` | [node-net-manager/mqtt/Balancing.go:12](../node-net-manager/mqtt/Balancing.go#L12) | `message.Payload()`, decoded `update` |
-| Atomic policy validation / `Install` | [node-net-manager/balancing/halo.go:72](../node-net-manager/balancing/halo.go#L72) | `update.Rows`, expiry, new maps; old policy is kept if invalid |
-| New-flow selection / `PickForSource` | [node-net-manager/balancing/halo.go:171](../node-net-manager/balancing/halo.go#L171) | source/service address, candidates, matching row and WRR scores |
+| Cluster receive / `on_worker_report` | [cluster-service-manager/service-manager/algorithms/halo.py:324](../cluster-service-manager/service-manager/algorithms/halo.py#L324) | `worker_id`, `report.kind`, `report.sequence`; one combined telemetry report; legacy paths accepted only for upgrades |
+| Cluster cycle / `tick` | [cluster-service-manager/service-manager/algorithms/halo.py:347](../cluster-service-manager/service-manager/algorithms/halo.py#L347) | `self._pending`, `self._revision`, `self._plans` |
+| Capacity / `capacity` | [cluster-service-manager/service-manager/algorithms/halo.py:96](../cluster-service-manager/service-manager/algorithms/halo.py#L96) | `observation`, `duration`, then `mu`, usable limit |
+| Local solve / `solve_rates` | [cluster-service-manager/service-manager/algorithms/halo.py:161](../cluster-service-manager/service-manager/algorithms/halo.py#L161) | `demand`, `capacities`, `limits`, `delays`, solved rates and multiplier |
+| Cluster upward send / `send_to_root` | [cluster-service-manager/service-manager/algorithms/halo.py:419](../cluster-service-manager/service-manager/algorithms/halo.py#L419) | `summary.services`: only spare capacity, identities and overflow |
+| Root receive / `on_cluster_report` | [root-service-manager/service-manager/algorithms/halo.py:140](../root-service-manager/service-manager/algorithms/halo.py#L140) | `cluster`, `report.services`, epoch/sequence |
+| Root allocation / `allocate` | [root-service-manager/service-manager/algorithms/halo.py:65](../root-service-manager/service-manager/algorithms/halo.py#L65) | `summaries`, receiver spare capacity, cluster/instance shares |
+| Root downward send / `send_to_cluster` | [root-service-manager/service-manager/algorithms/halo.py:254](../root-service-manager/service-manager/algorithms/halo.py#L254) | `cluster`, `update.basis`, `update.services` |
+| Cluster root receive / `on_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:380](../cluster-service-manager/service-manager/algorithms/halo.py#L380) | `update`, active `self._summary` basis |
+| Apply queued root decision / `process_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:404](../cluster-service-manager/service-manager/algorithms/halo.py#L404) | queued `update`, current published plan; execution is on the class thread |
+| Final row / `compose_row` | [cluster-service-manager/service-manager/algorithms/halo.py:245](../cluster-service-manager/service-manager/algorithms/halo.py#L245) | `plan`, `source`, `external`; local gate and final sum |
+| Worker downward receive / `balancingUpdateHandler` | [node-net-manager/mqtt/Balancing.go:13](../node-net-manager/mqtt/Balancing.go#L13) | `message.Payload()`, decoded `update` |
+| Atomic policy validation / `Install` | [node-net-manager/balancing/halo.go:76](../node-net-manager/balancing/halo.go#L76) | `update.Rows`, expiry, new maps; old policy is kept if invalid |
+| New-flow selection / `PickForSource` | [node-net-manager/balancing/halo.go:186](../node-net-manager/balancing/halo.go#L186) | source/service address, candidates, matching row and WRR scores |
 
 Without an opt-in application, Core telemetry timers and manager messages are
 still debuggable, but capacity and nonempty weight rows cannot be invented.
@@ -342,6 +343,12 @@ It publishes `kind=telemetry`, with `instances`, `sources`, `paths`, on
 `nodes/<worker-id>/net/balancing/report`. Use Core's NodeEngine Debug profile
 and its manual for `Collect`, `ApplyTargets`, `pingHost` and `SendToCluster`
 breakpoints. NetManager's registration server no longer starts a report loop.
+
+The cluster HTTP receiver validates and queues one root decision. To see it
+applied, set the `process_root_update` breakpoint as well as `on_root_update`.
+The class loop owns composition; there is no thread per incoming HTTP update.
+An identical weight refresh preserves worker WRR scores. A changed row resets
+its scores; an unrelated service reusing a VIP has its own policy identity.
 
 ### Add another algorithm class
 
@@ -494,12 +501,10 @@ The old lab unit `oakestra-lab.service` must stay disabled in source development
 
 The load-generator workflow in section 7 also reuses Tsung and tmux after a reboot. Generate a fresh test run and fetch its results rather than assuming an old tmux session survived.
 
-The latest organization entry in the dated verification record covers the
-single Core telemetry class: Linux builds, both balancing race suites, combined
-report/lease checks and real ICMP. A live NodeEngine breakpoint contained CPU,
-source attempts and a ping in one window. F11 entered `ReportHALOTelemetry`,
-F10 advanced and Step Out returned to `HaloTelemetry.SendToCluster`. The actual
-Tsung run exercised local and root-overflow policies; 124 telemetry reports
-included 20 nonempty combined windows and no separate NetManager ping stream.
-The owned test application/load/image were removed and all eight hosts returned
-to healthy source Release services. Tests remain outside the code repositories.
+The latest correctness/readability audit in the dated record covers 49 cluster
+cases, 23 root cases and 26 debug-helper cases per project, plus Linux builds,
+`go vet`, race checks and real-server debugging. The final source Release test
+exercised local and root-overflow routing with actual Tsung traffic. All owned
+test resources were removed and all eight hosts returned to healthy Release
+services. Detailed results and earlier revisions remain in the JSON record;
+dedicated regression sources remain outside these code repositories.

@@ -232,13 +232,22 @@ For a fixed normal plan, total foreign rate at an instance is $O_s\pi_{sb}v_{sbi
 
 Maintain separate smooth-WRR scores for every source/service row. On selection, increment $q_{bi}$ by $W_{esbi}$, choose the positive-weight destination with the highest score, and subtract the row's total weight from the winner. Use deterministic tie-breaking.
 
-Reset that row's scores on installation of a new policy version. Never select a zero weight. Install complete versioned tables atomically; reject old, incompatible, or partial updates. Removing a destination does not authorize automatic external-share renormalization.
+Keep the scores when a newer message only renews an identical row. Reset them
+when that row's destinations, weights, service or status change. Resetting on
+every lease refresh can prevent a small positive weight from ever being selected
+under low traffic. Never select a zero weight. Install complete versioned tables atomically; reject old, incompatible, or partial updates. Removing a destination does not authorize automatic external-share renormalization.
 
-Monitoring is windowed and publication is event-driven. New reports, readiness changes, and root decisions trigger review. Edges do not wait for simultaneous layer computations. Retain an old complete policy only while it remains valid; otherwise use a valid temporary policy or return unavailable.
+The cluster receives root decisions into one replaceable pending slot. Its own
+class thread applies the latest decision to the published local plan, without
+rerunning the optimizer. Root events do not postpone the normal local-solve
+deadline. Monitoring is windowed and publication is event-driven. New reports, readiness changes, and root decisions trigger review. Edges do not wait for simultaneous layer computations. Retain an old complete policy only while it remains valid; otherwise use a valid temporary policy or return unavailable.
 
 In the current code, the WRR hook is reached for a new flow or when an old route cannot be revalidated. Existing flows keep their destinations while those routes remain present. Selection after destination removal does not guarantee transparent connection migration. Request-level control under shared connections requires a request-layer integration.
 
-Combining a table and making one simple smooth-WRR choice each cost $O(n)$ for $n$ destinations; optimization cost depends on solver and accuracy.
+Composing the final table and updating smooth-WRR scores are $O(n)$ for $n$
+weighted destinations. The current worker also matches each weighted destination
+against $m$ resolved routes before choosing; this validation costs $O(nm)$.
+Optimization cost depends on the solver and required accuracy.
 
 ## Numerical implementation and model limits
 

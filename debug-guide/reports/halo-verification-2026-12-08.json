@@ -740,7 +740,88 @@
         "Debugger pauses longer than observation/policy leases can expire policies; use Release for performance experiments.",
         "Optional application instrumentation and supported verified container CPU accounting are still required."
       ]
+    },
+    {
+      "date": "2026-12-08",
+      "action": "Audit HALO correctness, class contracts, concurrency, comments and current English documentation.",
+      "source_revisions": {
+        "oakestra-load-balancing-project": "9c0ddac8ed57b08f8b74813e89cb37a6f48c8847",
+        "oakestra-net-load-balancing-project": "4b970dfdeea432540460b7ea060b6e6293db2ca3"
+      },
+      "fixes": [
+        "Random implements the worker Controller contract and handles empty candidate lists.",
+        "Identical refreshed weight rows retain smooth-WRR scores; changed rows reset them.",
+        "HALO ownership is keyed by service name and VIP, so an unrelated service can reuse a VIP.",
+        "Cluster root callbacks validate and replace one pending decision; the class thread applies it without a per-request algorithm thread.",
+        "Root events do not postpone the periodic local-solve deadline.",
+        "Each computation publishes one consistent input snapshot; continuous new reports remain pending instead of cancelling every publication.",
+        "Namespace identity takes priority over shared host addresses for per-replica failure costs.",
+        "Malformed rows, duplicate records, fractional counts, boolean schemas and overflowing numeric values are rejected before replacement.",
+        "Provider queue fields are an optional pair and per-path terminal counters must be explicit.",
+        "Provider file reads are confined to a nested rooted /run/halo directory."
+      ],
+      "readability_and_docs": {
+        "comments_explain_state_ownership_units_and_nonobvious_steps": true,
+        "nested_summary_construction_replaced_by_clear_loops": true,
+        "go_formatting_and_module_formatting_checked": true,
+        "current_english_guides_per_project": 5,
+        "relative_links_thesis_labels_and_breakpoint_locations_checked": true,
+        "wrr_refresh_and_route_matching_complexity_corrected": true,
+        "duplicated_verification_history_removed_from_user_manuals": true,
+        "no_private_lab_ips_or_passwords_in_tracked_files": true,
+        "no_new_markdown_files_or_test_sources_in_code_repositories": true
+      },
+      "isolated_tests": {
+        "cluster_cases_passed": 49,
+        "root_cases_passed": 23,
+        "debug_helper_cases_per_project_passed": 26,
+        "dedicated_net_go_cases_passed": 8,
+        "dedicated_core_go_cases_passed": 18,
+        "both_linux_modules_built": true,
+        "go_vet_all_packages_both_modules": true,
+        "go_race_detector_both_balancing_packages": true,
+        "upstream_proxy_cache_and_containerd_tests": true,
+        "actual_loopback_icmp_and_provider_filesystem_reads": true,
+        "continuous_input_failure_reproduced_before_fix": {
+          "cluster_publications_before": 0,
+          "root_publications_before": 0,
+          "cluster_publications_after": 10,
+          "root_publications_after": 10,
+          "reports_arriving_during_each_of_ten_computations": true
+        }
+      },
+      "live_tests": {
+        "core_combined_report_breakpoint": true,
+        "core_step_into": {
+          "function": "mqtt.ReportHALOTelemetry",
+          "line": 16
+        },
+        "core_step_over": {
+          "function": "mqtt.ReportHALOTelemetry",
+          "line": 17
+        },
+        "core_step_out": {
+          "function": "balancing.(*HaloTelemetry).SendToCluster.func1",
+          "line": 178
+        },
+        "root_event_processed_on_cluster_class_thread": true,
+        "actual_http_duplicate_receipts": 12,
+        "actual_http_malformed_rejections": 24,
+        "latest_source_release_workload_passed": true,
+        "latest_release_mqtt_reports": 120,
+        "latest_release_combined_windows": 19,
+        "latest_release_verified_cpu_windows": 39,
+        "local_and_root_overflow_policies_seen": true,
+        "all_nonempty_weight_rows_normalized": true,
+        "no_separate_netmanager_paths_stream": true,
+        "actual_load_generator_tsung_workload": true,
+        "debuggers_restored_release": true,
+        "all_eight_hosts_and_28_release_backends_healthy": true,
+        "owned_application_load_image_and_observers_removed": true,
+        "prepared_tools_unchanged": true
+      },
+      "scope": "Functional correctness and debugger checks for the HALO code and its integration paths. This is not a latency benchmark or a claim that arbitrary user-written callbacks are correct."
     }
   ],
-  "current_organization": "Unified Core HaloTelemetry; NetManager policy selection only. Earlier entries describe their own revisions."
+  "current_organization": "Unified Core telemetry, selection-only NetManager, class-owned coalesced control updates and coherent cycle snapshots. Earlier entries describe their own source revisions."
 }

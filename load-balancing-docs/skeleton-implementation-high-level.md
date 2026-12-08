@@ -51,9 +51,10 @@ it does not implement the cluster/root routing algorithms.
 5. Root's receiver validates/coalesces the summary. Its own loop wakes on arrival
    or its expiry-check interval, calculates common shares from current summaries,
    and sends a decision through `send_to_cluster`.
-6. `on_root_update` checks the root stream and composes weights against the
-   **published local summary version**. A newer queued observation has not yet
-   replaced that plan. A root callback does not itself rerun the local optimizer.
+6. `on_root_update` validates and replaces one pending root decision, then wakes
+   the class loop. `process_root_update` composes weights against the **published
+   local summary version**. Queued worker observations have not yet replaced that
+   plan. This event does not itself rerun the local optimizer or create a thread.
 7. `send_to_worker` publishes a complete row snapshot. `Apply` / `Install`
    validates it atomically. The existing cold-flow selection point uses
    `SelectForSource`; the established-flow cache remains intact.
@@ -84,15 +85,26 @@ service. Multiple calling instances on the same worker retain different rows.
 ## Concurrency and failures
 
 Core workers have one report loop, one active probe batch and at most one report
-send in flight. NetManager only validates policies and selects flow destinations. Python managers serialize numerical/publication work with their cycle
-lock and keep receive locks short. Root and cluster HTTP senders have one active
+send in flight. NetManager only validates policies and selects flow destinations.
+Each Python manager has one class thread for numerical work and publication.
+HTTP/MQTT receivers validate and replace pending inputs under a short lock.
+The cluster keeps its local-solve deadline separate from root events, so frequent
+root updates cannot postpone local work indefinitely. Root and cluster HTTP senders have one active
 sender and one replaceable pending item per destination. Slow peers do not create
 unbounded algorithm threads or block another layer's numerical loop.
 
-A source window arriving during a solve invalidates that new, unpublished output;
-the next cycle uses the latest input. Arrival after a plan was committed does not
-invalidate a root reply referencing that still-active plan. Replacing the local
-summary version or reaching its expiry does invalidate that reference.
+Identical worker-policy refreshes preserve smooth-WRR scores. Changed rows
+start at zero. Service ownership includes the service name and VIP, so a VIP
+reused by an unrelated application does not inherit the old application's state.
+
+Each cycle uses the inputs it took from the pending queue at its start. Reports
+arriving during computation stay queued for the next cycle; they do not cancel
+this consistent result. This keeps continuous reporting from preventing all
+publication. The original observation expiry still limits every result.
+
+A root reply must reference the currently published local summary. Queued worker
+reports do not replace that summary. Publishing a different local summary or
+reaching its expiry invalidates the old root reference.
 
 Invalid input, counter resets and missing CPU/readiness/probe data never turn
 into measured zeros. The current valid snapshot has a bounded lifetime. Once a

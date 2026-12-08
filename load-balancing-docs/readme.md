@@ -4,8 +4,8 @@ This repository implements the three routing classes: the worker installs
 weights and selects a destination, the cluster network manager estimates local
 capacity and solves the base cost model, and the root network manager divides
 overflow using remaining capacity. The companion Core project supplies real
-container/request/queue/ping measurements in one report. Placement scheduling remains a separate Core
-responsibility.
+container/request/queue/ping measurements in one report. Placement scheduling
+remains a separate Core responsibility.
 
 The implemented variant is the **base cost model with the common capacity-based
 root**. It has no histogram objective, tail-cost fusion or cross-service
@@ -41,10 +41,12 @@ pending input, numerical work and send methods stay in the selected class.
 Existing process entry points start that object once. A callback submits data;
 it does not wait for the next layer's decision.
 
-The default report/cluster intervals are five seconds. Core NodeEngine owns the independent ping schedule, with a
-thirty-second default. Its lease follows the configured ping interval,
+The default report/cluster intervals are five seconds. Core NodeEngine owns
+the independent ping schedule, with a thirty-second default. Its lease follows the configured ping interval,
 so a longer probe interval does not retain a fixed ninety-second expiry. Root
-also wakes its own loop when a summary arrives. These timers are not placed in
+also wakes its own loop when a summary arrives. The cluster queues root
+decisions and applies them on its class thread; these events do not reset its
+normal local-solve deadline. These timers are not placed in
 Flask routes or MQTT adapters.
 
 ## Current control paths
@@ -104,7 +106,8 @@ For Go, implement `Algorithm` and the worker `Controller` contract in
 startup. A source-aware implementation also supplies `PickForSource`. `Default`
 is constructed from the selected object once; changing only `Control` dynamically
 after startup is not a supported switch. The existing [Random](../node-net-manager/balancing/random.go)
-class retains its original selection contract and remains the baseline for
+class implements `Pick` and a no-op `Apply`; `Control = &Random{}` is a valid
+startup selection. Random remains the baseline for
 services that have never been activated for HALO.
 
 An algorithm that reuses the final-row contract can reuse the WRR worker by
