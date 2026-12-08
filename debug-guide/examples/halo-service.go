@@ -32,16 +32,18 @@ type outcome struct {
 }
 
 type source struct {
-	Service              string    `json:"service"`
-	ServiceIP            string    `json:"service_ip"`
-	SourceIP             string    `json:"source_ip"`
-	AttemptsStarted      uint64    `json:"attempts_started"`
-	Succeeded            uint64    `json:"succeeded"`
-	Failed               uint64    `json:"failed"`
-	Open                 uint64    `json:"open"`
-	DurationSeconds      float64   `json:"duration_seconds"`
-	PathCoverageComplete bool      `json:"path_coverage_complete"`
-	Outcomes             []outcome `json:"outcomes"`
+	PathOutcomesSupported bool      `json:"path_outcomes_supported"`
+	UnattributedCompleted uint64    `json:"unattributed_completed"`
+	Service               string    `json:"service"`
+	ServiceIP             string    `json:"service_ip"`
+	SourceIP              string    `json:"source_ip"`
+	AttemptsStarted       uint64    `json:"attempts_started"`
+	Succeeded             uint64    `json:"succeeded"`
+	Failed                uint64    `json:"failed"`
+	Open                  uint64    `json:"open"`
+	DurationSeconds       float64   `json:"duration_seconds"`
+	PathCoverageComplete  bool      `json:"path_coverage_complete"`
+	Outcomes              []outcome `json:"outcomes"`
 }
 
 type snapshot struct {
@@ -97,7 +99,7 @@ func main() {
 		if err != nil || parsed.Scheme != "http" || net.ParseIP(parsed.Hostname()) == nil || *service == "" {
 			log.Fatal("target requires an HTTP service IP and target-service requires its full job name")
 		}
-		app.caller = source{Service: *service, ServiceIP: parsed.Hostname(), SourceIP: app.namespace,
+		app.caller = source{Service: *service, ServiceIP: parsed.Hostname(), SourceIP: app.namespace, PathOutcomesSupported: true,
 			PathCoverageComplete: true, Outcomes: []outcome{}}
 	}
 	listener, err := net.Listen("tcp", *listen)
@@ -215,6 +217,7 @@ func (app *application) forward(ctx context.Context) (int, []byte, string) {
 	}
 	if net.ParseIP(destination) == nil || (len(app.outcomes) >= 4096 && app.outcomes[destination].NamespaceIP == "") {
 		app.caller.PathCoverageComplete = false
+		app.caller.UnattributedCompleted++
 	} else {
 		item := app.outcomes[destination]
 		item.NamespaceIP = destination
