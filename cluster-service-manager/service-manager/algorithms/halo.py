@@ -444,10 +444,11 @@ class Halo:
 
     @staticmethod
     def check_window(start: float, end: float, now: float, *, future_end: bool = False) -> None:
-        if (isinstance(start, bool) or isinstance(end, bool)
-                or not isinstance(start, (float, int)) or not isinstance(end, (float, int))
-                or not math.isfinite(start) or not math.isfinite(end)
-                or start <= 0 or not 0 < end - start <= 3600
+        # Use the same numeric check as counters: even an oversized integer must
+        # be rejected as input, rather than overflowing during math.isfinite.
+        start = Halo.number(start, "window start", positive=True)
+        end = Halo.number(end, "window end", positive=True)
+        if (not 0 < end - start <= 3600
                 or start > now + 1 or (not future_end and end > now + 1)
                 or end < now - 15):
             raise ValueError("Invalid, future or stale HALO window; check clock synchronization")
