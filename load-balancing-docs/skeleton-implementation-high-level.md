@@ -34,6 +34,11 @@ The source selection points are `balancing.Control` and each Python package's
 startup. The Core project starts its independent optional measurement collector;
 it does not implement the cluster/root routing algorithms.
 
+Each component process has one selected algorithm object. The root and cluster
+classes share a short name, `Halo`, but live in different component packages and
+processes. Their entry points determine their responsibility. Co-locating a
+controller and a worker on one host does not merge their roles or state.
+
 ## A complete update
 
 1. Core `HaloTelemetry` differences real counters across valid boundaries,
@@ -132,8 +137,8 @@ attempt so the observed request and flow populations agree in that experiment.
 ## Adding another class
 
 Keep the selected object at the existing factory and retain the existing
-`Algorithm` / `Controller` methods. Reuse lifecycle/transport behavior when its
-contract fits the new method; put the new policy's computation in its own class.
+`Algorithm` / `Controller` methods. Keep the new policy's computation and state
+in its own class. Reuse the existing transport adapters and data contracts.
 Additional fields require matching sender and receiver contracts. No change to
 the original packet loop, Core placement scheduler or database schema is needed
 for a different policy that consumes these measurements and produces these rows.

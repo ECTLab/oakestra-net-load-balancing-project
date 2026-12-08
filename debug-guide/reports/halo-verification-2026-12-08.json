@@ -821,6 +821,91 @@
         "prepared_tools_unchanged": true
       },
       "scope": "Functional correctness and debugger checks for the HALO code and its integration paths. This is not a latency benchmark or a claim that arbitrary user-written callbacks are correct."
+    },
+    {
+      "date": "2026-12-08",
+      "action": "Verify minimal integration, independent algorithm classes and existing Oakestra role/identity bindings.",
+      "source_revision": "c9f71f5281592eb109ddbd4447083e70bfcc7315",
+      "production_files_changed_this_step": [
+        "node-net-manager/balancing/halo.go",
+        "cluster-service-manager/service-manager/algorithms/halo.py"
+      ],
+      "changes": [
+        "Remove Random embedding from Halo; preserve the original uniform unmanaged selection directly.",
+        "Always invert the declared marginal, including zero fixed delay, without a duplicated closed-form derivative dependency."
+      ],
+      "integration_boundaries": {
+        "original_oakestra_entry_points_changed_this_step": false,
+        "new_role_context_or_identity_structs": false,
+        "wire_types_or_database_schemas_changed": false,
+        "new_ports_topics_endpoints_or_configuration": false,
+        "one_default_factory_per_component_reused": true,
+        "metadata_from_existing_registration_models_environment_and_registry": true,
+        "physical_host_can_have_distinct_component_roles": true
+      },
+      "contract_checks": {
+        "cluster_root_summary_and_update_types_match": true,
+        "core_worker_report_fields_match": true,
+        "net_policy_and_core_probe_consumers_match_one_update_envelope": true,
+        "independent_go_algorithm_uses_only_controller_contract": true,
+        "independent_cluster_and_root_classes_pass_actual_predeployment_checker": true,
+        "independent_python_classes_require_no_halo_import": true,
+        "algorithm_objects_do_not_share_mutable_state": true,
+        "inverse_obeys_a_changed_increasing_marginal_at_zero_and_positive_delay": true
+      },
+      "existing_runtime_identity_checks": [
+        {
+          "host": "oak-cluster-a",
+          "existing_core_and_net_cluster_identity_agree": true,
+          "root_parent_from_existing_environment": true,
+          "registered_cluster_id_reused": true
+        },
+        {
+          "host": "oak-cluster-b",
+          "existing_core_and_net_cluster_identity_agree": true,
+          "root_parent_from_existing_environment": true,
+          "registered_cluster_id_reused": true
+        },
+        {
+          "host": "oak-worker-a1",
+          "same_parent_in_existing_core_and_net_configuration": true,
+          "parent_is_a_registered_cluster": true
+        },
+        {
+          "host": "oak-worker-a2",
+          "same_parent_in_existing_core_and_net_configuration": true,
+          "parent_is_a_registered_cluster": true
+        },
+        {
+          "host": "oak-worker-b1",
+          "same_parent_in_existing_core_and_net_configuration": true,
+          "parent_is_a_registered_cluster": true
+        },
+        {
+          "host": "oak-worker-b2",
+          "same_parent_in_existing_core_and_net_configuration": true,
+          "parent_is_a_registered_cluster": true
+        }
+      ],
+      "tests": {
+        "cluster_python_cases_passed": 52,
+        "root_python_cases_passed": 24,
+        "dedicated_net_go_cases_passed": 11,
+        "dedicated_core_go_cases_passed": 18,
+        "both_linux_module_builds_and_go_vet": true,
+        "both_balancing_race_checks": true,
+        "original_proxy_cache_and_containerd_tests": true,
+        "actual_latest_release_workload": true,
+        "mqtt_telemetry_reports": 124,
+        "combined_windows": 19,
+        "verified_cpu_windows": 40,
+        "local_and_root_overflow_policies_seen": true,
+        "all_nonempty_rows_normalized": true,
+        "eight_hosts_28_release_backends_healthy": true,
+        "owned_workload_image_and_observers_removed": true,
+        "regression_sources_outside_code_repositories": true
+      },
+      "scope": "Independent implementations preserve the declared method and message contracts. Changing a wire contract requires coordinated sender/receiver changes. No new production algorithm is introduced by the isolated replacement tests."
     }
   ],
   "current_organization": "Unified Core telemetry, selection-only NetManager, class-owned coalesced control updates and coherent cycle snapshots. Earlier entries describe their own source revisions."

@@ -97,9 +97,9 @@ Use Release for performance measurements and report actual response/error data.
 
 For a Python cluster algorithm, add one class/file in its `algorithms` package,
 implement the existing protocol, and select it in `algorithms/__init__.py`. Do the
-same in the root package when that layer's policy changes. Reuse the class-owned
-lifecycle and transport methods when their contract fits; replace the numerical
-method in the new class. Keep observations, summaries and final weights explicit.
+same in the root package when that layer's policy changes. Implement its lifecycle and receive methods through the existing protocol.
+Reuse the existing transport adapters and DTOs. Keep the new class's state and
+calculation separate from HALO. Keep observations, summaries and final weights explicit.
 
 For Go, implement `Algorithm` and the worker `Controller` contract in
 `node-net-manager/balancing`, then select the object at `Control` before process
@@ -110,8 +110,8 @@ class implements `Pick` and a no-op `Apply`; `Control = &Random{}` is a valid
 startup selection. Random remains the baseline for
 services that have never been activated for HALO.
 
-An algorithm that reuses the final-row contract can reuse the WRR worker by
-explicit delegation. Give an algorithm requiring additional observations matching
+An algorithm producing the existing final-row contract can keep the existing
+WRR worker unchanged while replacing only the controller layer it needs. Give an algorithm requiring additional observations matching
 fields at both ends of the existing shared contracts. Do not add another server,
 timer in a route, transport or scheduler algorithm merely to install a new cost
 function. The low-level guide lists the exact contracts and factory locations.

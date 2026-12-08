@@ -10,7 +10,7 @@ collection is documented in the
 
 | Layer | Source and entry points | Responsibility |
 |---|---|---|
-| Worker | [algorithm.go](../node-net-manager/balancing/algorithm.go): `Algorithm`, optional `SourceAlgorithm`, `Controller`, `Selector` | `Control = &Halo{}`; `Default = NewSelector(Control)` uses the same control object for policy installation and selection. `Random` remains available. |
+| Worker | [algorithm.go](../node-net-manager/balancing/algorithm.go): `Algorithm`, optional `SourceAlgorithm`, `Controller`, `Selector` | `Control = &Halo{}`; `Default = NewSelector(Control)` shares that object between policy installation and selection. `Random` is independent; HALO uses the original uniform fallback directly. |
 | Worker | [halo.go](../node-net-manager/balancing/halo.go): `Apply`, `Install`, `PickForSource` | Complete policy validation, source/service WRR and expiry; no telemetry timer or publisher. |
 | Cluster | [halo.py](../cluster-service-manager/service-manager/algorithms/halo.py): `start`, `stop`, `tick`, `on_worker_report`, `on_root_update`, `process_root_update`, `send_to_root`, `send_to_worker` | Receive/coalesce, local solve, summaries, root compatibility and final worker snapshots. |
 | Root | [halo.py](../root-service-manager/service-manager/algorithms/halo.py): `start`, `stop`, `tick`, `on_cluster_report`, `send_to_cluster` | Receive reduced summaries, allocate external shares, send compatible versions. |
@@ -100,7 +100,7 @@ versions and empty upgrade messages may be ignored without changing the policy.
 | `estimate_instance` | Registered destination plus current observation -> identity, capacity, optional queue residual; only a fresh idle window with unchanged allocation can reuse a previous estimate. |
 | `queue_residual` | Actual enqueue-to-start cohort and reference arrival rate -> nonnegative fixed correction; absent instrumentation is distinct from measured zero. |
 | `source_delays` | Valid local host ping, completed path outcomes or explicit unobserved-failure assumption, destination residual -> complete fixed costs for the source's local eligible set. |
-| `marginal`, `rate_at_multiplier`, `solve_rates` | Increasing marginal and nested bounded bisection -> rates and multiplier. Conservation is checked with numerical tolerance. |
+| `marginal`, `rate_at_multiplier`, `solve_rates` | Increasing marginal and nested bounded bisection -> rates and multiplier. The inverse always calls `marginal`, including zero fixed delay. Conservation is checked with numerical tolerance. |
 | `local_plan` | Sources sorted by namespace, destinations by identity -> separate rows sharing remaining destination bounds for one service. No coupling between different services. |
 | `make_summary` | Active local plans -> reduced service spare/overflow snapshot. |
 | `compatible_external` | Root version basis and active published summary -> compatible service decision or `None`. Pending raw input does not by itself replace the active summary. |
@@ -150,16 +150,11 @@ The worker `Random` class implements both `Pick` and the no-op `Apply`, so
 unavailable. HALO ownership is tracked by service name plus VIP, and an expired
 managed row remains unavailable rather than changing policy implicitly.
 
-For another method, implement the same interfaces in a new worker/cluster/root
-class and change only the existing factories. A worker method needing source
-identity implements optional `SourceAlgorithm`; legacy `Random` need not change.
-For a calculation-only variant, Python can inherit `Halo` and override
-`local_plan` / `allocate`. Go can embed its control behavior, but must override
-`PickForSource` when changing source-aware selection rather than only `Pick`.
-Reuse transports and message types when their semantics fit. Add fields only at
-both sender and receiver, with validation; do not add an example value to runtime
-messages. Tests may use isolated fixtures, but production measurements must come
-from actual applications, CPU accounting and probes.
+For another method, use the existing interfaces and factories listed below.
+Implement its own class and state, reusing the transport adapters and DTOs.
+Add fields at both sender and receiver only when the new measurements require
+them. Production measurements come from actual applications, CPU accounting and
+probes; isolated tests remain outside the code repositories.
 
 The dedicated HALO and debug-helper test sources were run and then removed
 from both code repositories at the user's request. They remain in a separate
@@ -217,3 +212,59 @@ The earlier scaffold added `POST /api/net/balancing/report` at root,
 `net/balancing/update` suffixes. These are added routes/topics on the existing
 listeners/brokers/ports, not routes that existed in the unmodified project.
 This refactor adds no further endpoint, topic, port or database schema.
+
+## Existing role, identity and parent information
+
+The component entry point supplies the role. Oakestra registration, deployment
+configuration and route records supply identity and parent addresses. No HALO
+role enum, parent registry or copied configuration object is required.
+
+| Component | Existing identity source | Existing parent/delivery source |
+|---|---|---|
+| Worker NetManager | `model.WorkerID`, assigned by `server.register` from NodeEngine registration | `model.NetConfig.ClusterUrl` and `ClusterMqttPort`; `NetMqttClient` connects to that cluster broker |
+| Cluster service manager | `CLUSTER_ADDRESS`, `CLUSTER_NAME` from the existing deployment environment; worker IDs and instance identities from the existing local catalog | `ROOT_SERVICE_MANAGER_URL` / `ROOT_SERVICE_MANAGER_PORT`, used by `root_service_manager_requests`; worker delivery uses this cluster's existing MQTT connection |
+| Root service manager | Its root component entry point; the incoming `cluster` argument is resolved from the existing registered-cluster collection | Root has no parent cluster manager. `clusters_interface` uses that record's `cluster_address` and `cluster_port` to reach a child |
+
+The Core worker registration and telemetry sources are documented in the
+[Core guide](https://github.com/ECTLab/oakestra-load-balancing-project/blob/lb_develop/load-balancing-docs/skeleton-implementation-low-level.md).
+The NodeEngine and NetManager registration share the assigned worker ID.
+The report topic carries it, so the measurement payload does not copy it.
+
+`epoch` and `sequence` identify a producer run and message version. They are not
+replacement node/cluster identities. Root still uses Oakestra's registered
+`cluster_id`; matching the returned summary version verifies which local plan
+the root used.
+
+Core's existing cluster controller also exposes its assigned `cluster_id` in
+`GET /api/cluster/status`. A component needing that ID can use the existing
+response. The current root exchange already binds the cluster address to its
+registered record, so no additional identity query is needed for every solve.
+
+Constructors initialize only the algorithm's own state. Read runtime identity
+after normal registration, through the existing model or bound adapter. Default
+objects can be constructed before worker registration or database setup.
+
+A host can run NodeEngine, NetManager and a cluster controller together. Each
+component uses its own registration/configuration and selected object. A class
+should not infer its role from a machine name, test alias or address pattern.
+
+## Adding a class with the existing contracts
+
+| Layer | New class location | Existing selection point | Reused boundary |
+|---|---|---|---|
+| Worker selection | `node-net-manager/balancing/<name>.go` | `Control` in `balancing/algorithm.go` | `Controller`: `Pick`, `Apply`; optionally `SourceAlgorithm.PickForSource` |
+| Cluster policy | `cluster-service-manager/service-manager/algorithms/<name>.py` | That package's `algorithms/__init__.py` | Its `Algorithm` protocol and existing worker/root transport adapters |
+| Root policy | `root-service-manager/service-manager/algorithms/<name>.py` | That package's `algorithms/__init__.py` | Its `Algorithm` protocol and existing cluster transport adapter |
+
+Change only the layers needed by the new method. A new cluster/root calculation
+can continue producing the same weight rows for the existing WRR worker. Core
+telemetry can stay unchanged when the same measurements are sufficient.
+
+Maintain the declared input/output shape. With that contract preserved, callers
+do not need to know the chosen implementation. A wire-format change requires
+coordinated sender/receiver changes; a new algorithm selection alone does not.
+
+Within HALO, `marginal` is the single derivative used by
+`rate_at_multiplier` and `solve_rates`. The inverse no longer contains a separate
+formula for zero fixed delay. It assumes the declared marginal remains
+increasing on the safe rate interval.

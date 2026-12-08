@@ -288,17 +288,17 @@ process; a receiver breakpoint in another window follows the network boundary.
 
 | Event | File and breakpoint | Inspect |
 |---|---|---|
-| Cluster receive / `on_worker_report` | [cluster-service-manager/service-manager/algorithms/halo.py:324](../cluster-service-manager/service-manager/algorithms/halo.py#L324) | `worker_id`, `report.kind`, `report.sequence`; one combined telemetry report; legacy paths accepted only for upgrades |
-| Cluster cycle / `tick` | [cluster-service-manager/service-manager/algorithms/halo.py:347](../cluster-service-manager/service-manager/algorithms/halo.py#L347) | `self._pending`, `self._revision`, `self._plans` |
+| Cluster receive / `on_worker_report` | [cluster-service-manager/service-manager/algorithms/halo.py:323](../cluster-service-manager/service-manager/algorithms/halo.py#L323) | `worker_id`, `report.kind`, `report.sequence`; one combined telemetry report; legacy paths accepted only for upgrades |
+| Cluster cycle / `tick` | [cluster-service-manager/service-manager/algorithms/halo.py:346](../cluster-service-manager/service-manager/algorithms/halo.py#L346) | `self._pending`, `self._revision`, `self._plans` |
 | Capacity / `capacity` | [cluster-service-manager/service-manager/algorithms/halo.py:96](../cluster-service-manager/service-manager/algorithms/halo.py#L96) | `observation`, `duration`, then `mu`, usable limit |
-| Local solve / `solve_rates` | [cluster-service-manager/service-manager/algorithms/halo.py:161](../cluster-service-manager/service-manager/algorithms/halo.py#L161) | `demand`, `capacities`, `limits`, `delays`, solved rates and multiplier |
-| Cluster upward send / `send_to_root` | [cluster-service-manager/service-manager/algorithms/halo.py:419](../cluster-service-manager/service-manager/algorithms/halo.py#L419) | `summary.services`: only spare capacity, identities and overflow |
+| Local solve / `solve_rates` | [cluster-service-manager/service-manager/algorithms/halo.py:160](../cluster-service-manager/service-manager/algorithms/halo.py#L160) | `demand`, `capacities`, `limits`, `delays`, solved rates and multiplier |
+| Cluster upward send / `send_to_root` | [cluster-service-manager/service-manager/algorithms/halo.py:418](../cluster-service-manager/service-manager/algorithms/halo.py#L418) | `summary.services`: only spare capacity, identities and overflow |
 | Root receive / `on_cluster_report` | [root-service-manager/service-manager/algorithms/halo.py:140](../root-service-manager/service-manager/algorithms/halo.py#L140) | `cluster`, `report.services`, epoch/sequence |
 | Root allocation / `allocate` | [root-service-manager/service-manager/algorithms/halo.py:65](../root-service-manager/service-manager/algorithms/halo.py#L65) | `summaries`, receiver spare capacity, cluster/instance shares |
 | Root downward send / `send_to_cluster` | [root-service-manager/service-manager/algorithms/halo.py:254](../root-service-manager/service-manager/algorithms/halo.py#L254) | `cluster`, `update.basis`, `update.services` |
-| Cluster root receive / `on_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:380](../cluster-service-manager/service-manager/algorithms/halo.py#L380) | `update`, active `self._summary` basis |
-| Apply queued root decision / `process_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:404](../cluster-service-manager/service-manager/algorithms/halo.py#L404) | queued `update`, current published plan; execution is on the class thread |
-| Final row / `compose_row` | [cluster-service-manager/service-manager/algorithms/halo.py:245](../cluster-service-manager/service-manager/algorithms/halo.py#L245) | `plan`, `source`, `external`; local gate and final sum |
+| Cluster root receive / `on_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:379](../cluster-service-manager/service-manager/algorithms/halo.py#L379) | `update`, active `self._summary` basis |
+| Apply queued root decision / `process_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:403](../cluster-service-manager/service-manager/algorithms/halo.py#L403) | queued `update`, current published plan; execution is on the class thread |
+| Final row / `compose_row` | [cluster-service-manager/service-manager/algorithms/halo.py:244](../cluster-service-manager/service-manager/algorithms/halo.py#L244) | `plan`, `source`, `external`; local gate and final sum |
 | Worker downward receive / `balancingUpdateHandler` | [node-net-manager/mqtt/Balancing.go:13](../node-net-manager/mqtt/Balancing.go#L13) | `message.Payload()`, decoded `update` |
 | Atomic policy validation / `Install` | [node-net-manager/balancing/halo.go:76](../node-net-manager/balancing/halo.go#L76) | `update.Rows`, expiry, new maps; old policy is kept if invalid |
 | New-flow selection / `PickForSource` | [node-net-manager/balancing/halo.go:186](../node-net-manager/balancing/halo.go#L186) | source/service address, candidates, matching row and WRR scores |
@@ -365,13 +365,17 @@ its scores; an unrelated service reusing a VIP has its own policy identity.
    old algorithms, add a new listener, change the packet loop or extend MongoDB
    merely to select a different class.
 
-If only the calculation changes, reuse the lifecycle instead of duplicating it:
-a Python subclass can override `local_plan` on the cluster and `allocate` on
-the root, inheriting their validated send/receive methods. A Go type can embed
-`Halo` for control behavior and implement its own `PickForSource` for selection.
-Overriding only `Pick` while inheriting `Halo.PickForSource` would still select
-through the inherited source-aware method. These are extension options; no L3
-implementation or extra production class is added in this revision.
+Keep a new algorithm independent: add its own class, implement the existing
+protocol and change only that layer's factory. Reuse the transport adapters and
+DTOs instead of inheriting the HALO implementation. A Go source-aware policy
+implements `PickForSource` explicitly; a source-agnostic one implements `Pick`.
+The selector dispatches according to those declared methods.
+
+The component process supplies the role and existing Oakestra configuration
+supplies its identity/upstream. A worker process and a cluster-controller process
+may run on the same machine with their own configurations. Runtime identity
+comes from registration; the debug inventory only selects which process the
+editor opens. The low-level guide maps each existing identity source.
 
 For a small coding test, temporarily add a log of existing values inside the
 class you are debugging: for example Python `logging.getLogger(__name__).info(
