@@ -138,10 +138,9 @@ class Halo:
             return 0.0
         if multiplier >= self.marginal(limit, mu, fixed_delay):
             return limit
-        if fixed_delay == 0:
-            return min(limit, mu * (1 - math.sqrt(
-                self.queue_weight / (self.queue_weight + multiplier))))
         lower, upper = 0.0, limit
+        # Always invert the declared marginal, including zero fixed delay. A
+        # separate closed form would silently retain an older cost derivative.
         # A fixed iteration count bounds the numerical work of this inversion.
         for _ in range(64):
             middle = (lower + upper) / 2

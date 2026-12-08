@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"math/rand/v2"
 	"net/netip"
 	"slices"
 	"sort"
@@ -26,7 +27,6 @@ type weightedRow struct {
 // Telemetry is collected only by NodeEngine in the Core project. The L3
 // datapath selects once per new flow; established connections remain pinned.
 type Halo struct {
-	Random
 	mu          sync.Mutex
 	rows        map[string]*weightedRow
 	managed     map[string]bool // Service name + VIP; a reused VIP is a new service.
@@ -196,7 +196,9 @@ func (h *Halo) PickForSource(sourceIP, serviceIP netip.Addr, candidates []TableE
 	defer h.mu.Unlock()
 	h.initializeLocked()
 	if !h.managed[managedKey(candidates[0].JobName, serviceIP.Unmap().String())] {
-		return h.Random.Pick(serviceIP, candidates)
+		// Preserve the original unmanaged choice without depending on another
+		// algorithm class. Changing Random must not change HALO's implementation.
+		return rand.IntN(len(candidates))
 	}
 	weighted := h.rows[rowKey(sourceIP.Unmap().String(), serviceIP.Unmap().String())]
 	if weighted == nil || weighted.row.Status == "unavailable" || h.validUntil <= unixSeconds(time.Now()) {
