@@ -12,7 +12,7 @@ collection is documented in the
 |---|---|---|
 | Worker | [algorithm.go](../node-net-manager/balancing/algorithm.go): `Algorithm`, optional `SourceAlgorithm`, `Controller`, `Selector` | `Control = &Halo{}`; `Default = NewSelector(Control)` uses the same control object for policy installation and selection. `Random` remains available. |
 | Worker | [halo.go](../node-net-manager/balancing/halo.go): `Run`, `Report`, `SendToCluster`, `Apply`, `PickForSource` | Own report timer, bounded callback, complete policy validation, source/service WRR and expiry. |
-| Worker | [halo_ping.go](../node-net-manager/balancing/halo_ping.go) | Methods on the same `Halo`: independent bounded ping batches, successful RTT mean and cache leases. |
+| Worker pings | Same [halo.go](../node-net-manager/balancing/halo.go), destination-ping section | `probeTargets` and `pingHost` are methods of the same `Halo`; independent bounded batches, successful RTT means and cache leases. |
 | Cluster | [halo.py](../cluster-service-manager/service-manager/algorithms/halo.py): `start`, `stop`, `tick`, `on_worker_report`, `on_root_update`, `send_to_root`, `send_to_worker` | Receive/coalesce, local solve, summaries, root compatibility and final worker snapshots. |
 | Root | [halo.py](../root-service-manager/service-manager/algorithms/halo.py): `start`, `stop`, `tick`, `on_cluster_report`, `send_to_cluster` | Receive reduced summaries, allocate external shares, send compatible versions. |
 
@@ -134,14 +134,14 @@ both sender and receiver, with validation; do not add an example value to runtim
 messages. Tests may use isolated fixtures, but production measurements must come
 from actual applications, CPU accounting and probes.
 
-Run the Go tests in `balancing`, `proxy`, `TableEntryCache`, including
-`go test -race ./balancing`. Run each Python service manager's
-`tests/balancing_algorithm_test.py` together with `tests/halo_cost_test.py`
-and `tests/halo_control_test.py` in the cluster directory; in the root directory
-use `tests/balancing_algorithm_test.py`, `tests/halo_capacity_test.py`,
-`tests/halo_control_test.py`. Live Debug/Release instructions,
-the single-file real HTTP test app, and the dated verification scope are in the
-[remote development manual](../debug-guide/README.md).
+The dedicated HALO and debug-helper test sources were run and then removed
+from both code repositories at the user's request. They remain in a separate
+private regression directory and earlier Git revisions. The existing upstream
+tests stay in place. Build with `go build ./...` in `node-net-manager`; the
+retained external suite was also replayed against the consolidated worker,
+including the race detector and actual loopback ICMP. The
+[development manual](../debug-guide/README.md) describes the live call sites
+and retrieving the archived HTTP workload outside the checkout.
 
 Exact academic references: [system-model.tex](latex-reference/system-model.tex)
 `eq:source-demand`, `eq:ping-mean`, `eq:failure-observation`;

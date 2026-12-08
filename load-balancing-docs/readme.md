@@ -67,8 +67,8 @@ they are not stored inside the route table or sent through a newly invented
 
 The request provider must observe the actual application/gateway events. A
 connection count or packet count cannot supply request success, processing or
-queue counters. The supplied one-file test application emits genuine cumulative
-observations; it is an optional test workload, not a runtime source of fabricated
+queue counters. The archived one-file test application emitted genuine cumulative
+observations; it is an optional historical workload, not a runtime source of fabricated
 measurements.
 
 The CPU model requires a verified container budget and representative processing

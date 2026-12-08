@@ -621,5 +621,57 @@
         "exit_code": 0
       }
     ]
-  }
+  },
+  "organization_history": [
+    {
+      "date": "2026-12-08",
+      "action": "Keep production code and validation; move owned test/example files outside both code repositories after verification.",
+      "dedicated_test_sources_currently_in_code_tree": false,
+      "removed_owned_files": [
+        "node-net-manager/balancing/halo_test.go",
+        "node-net-manager/balancing/halo_policy_test.go",
+        "cluster-service-manager/service-manager/tests/balancing_algorithm_test.py",
+        "cluster-service-manager/service-manager/tests/halo_cost_test.py",
+        "cluster-service-manager/service-manager/tests/halo_control_test.py",
+        "root-service-manager/service-manager/tests/balancing_algorithm_test.py",
+        "root-service-manager/service-manager/tests/halo_capacity_test.py",
+        "root-service-manager/service-manager/tests/halo_control_test.py",
+        "debug-guide/helpers/linux/tests/test_preflight.py",
+        "debug-guide/helpers/linux/tests/test_worker_ownership.py",
+        "debug-guide/examples/halo-service.go"
+      ],
+      "worker_layout": "One Halo type in balancing/halo.go with comment sections; halo_ping.go merged and removed.",
+      "external_regressions_passed": {
+        "cluster_tests": 36,
+        "root_tests": 20,
+        "debug_helper_tests_per_project": 26,
+        "linux_module_builds": true,
+        "go_concurrency_race_test": true,
+        "actual_loopback_icmp": true
+      },
+      "consolidated_worker_real_debugger": {
+        "real_report_values": {
+          "kind": "\"paths\"",
+          "schema": "1",
+          "sequence": "1 = 0x1"
+        },
+        "passed": true,
+        "periodic_callback_line": 166,
+        "step_into": {
+          "function": "balancing.(*Halo).Report",
+          "line": 136
+        },
+        "step_over": {
+          "function": "balancing.(*Halo).Report",
+          "line": 137
+        },
+        "step_out": {
+          "function": "balancing.(*Halo).SendToCluster.func1",
+          "line": 166
+        },
+        "test_payload_or_service_inserted": false,
+        "restored_release": true
+      }
+    }
+  ]
 }

@@ -287,7 +287,7 @@ process; a receiver breakpoint in another window follows the network boundary.
 
 | Event | File and breakpoint | Inspect |
 |---|---|---|
-| Worker report / `Report` | [node-net-manager/balancing/halo.go:115](../node-net-manager/balancing/halo.go#L115) | `h.sequence`, `h.pings`, returned `Report`; no fabricated request counters |
+| Worker report / `Report` | [node-net-manager/balancing/halo.go:137](../node-net-manager/balancing/halo.go#L137) | `h.sequence`, `h.pings`, returned `Report`; no fabricated request counters |
 | Worker upward send / `PublishBalancingReport` | [node-net-manager/mqtt/Balancing.go:15](../node-net-manager/mqtt/Balancing.go#L15) | `report`, then `string(payload)` after marshal |
 | Cluster receive / `on_worker_report` | [cluster-service-manager/service-manager/algorithms/halo.py:285](../cluster-service-manager/service-manager/algorithms/halo.py#L285) | `worker_id`, `report.kind`, `report.sequence`; telemetry and paths are independent streams |
 | Cluster cycle / `tick` | [cluster-service-manager/service-manager/algorithms/halo.py:307](../cluster-service-manager/service-manager/algorithms/halo.py#L307) | `self._pending`, `self._revision`, `self._plans` |
@@ -300,8 +300,8 @@ process; a receiver breakpoint in another window follows the network boundary.
 | Cluster root receive / `on_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:338](../cluster-service-manager/service-manager/algorithms/halo.py#L338) | `update`, active `self._summary` basis |
 | Final row / `compose_row` | [cluster-service-manager/service-manager/algorithms/halo.py:220](../cluster-service-manager/service-manager/algorithms/halo.py#L220) | `plan`, `source`, `external`; local gate and final sum |
 | Worker downward receive / `balancingUpdateHandler` | [node-net-manager/mqtt/Balancing.go:30](../node-net-manager/mqtt/Balancing.go#L30) | `message.Payload()`, decoded `update` |
-| Atomic policy validation / `Install` | [node-net-manager/balancing/halo.go:160](../node-net-manager/balancing/halo.go#L160) | `update.Rows`, expiry, new maps; old policy is kept if invalid |
-| New-flow selection / `PickForSource` | [node-net-manager/balancing/halo.go:271](../node-net-manager/balancing/halo.go#L271) | source/service address, candidates, matching row and WRR scores |
+| Atomic policy validation / `Install` | [node-net-manager/balancing/halo.go:186](../node-net-manager/balancing/halo.go#L186) | `update.Rows`, expiry, new maps; old policy is kept if invalid |
+| New-flow selection / `PickForSource` | [node-net-manager/balancing/halo.go:301](../node-net-manager/balancing/halo.go#L301) | source/service address, candidates, matching row and WRR scores |
 
 Without an opt-in application, path reports/timers and manager messages are
 still debuggable, but capacity and nonempty weight rows cannot be invented.
@@ -322,6 +322,29 @@ Use this project command rather than a raw adapter restart: a DAP restart can
 skip deployment, and an empty Go exec-mode restart request was rejected by
 Delve in the verification probe. A successful compile cannot prove every
 runtime callback or data-dependent operation correct.
+
+### Worker call sites and telemetry ownership
+
+All worker HALO implementation is in `node-net-manager/balancing/halo.go`, with
+comment separators for state, initialization, timers, reports, policy validation,
+WRR and actual host pings. The former `halo_ping.go` is removed. The test-only
+probe callback field is removed; the worker calls its real `pingHost` method.
+
+| Existing call site | Call into the selected worker object |
+|---|---|
+| [algorithm.go:30](../node-net-manager/balancing/algorithm.go#L30) | `Control = &Halo{}` constructs the object; `Default = NewSelector(Control)` uses the same instance. |
+| [server.go:208](../node-net-manager/server/server.go#L208) | After NodeEngine registration, `Control.Run(..., PublishBalancingReport)` starts the independent schedules. |
+| [Datapath.go:432](../node-net-manager/proxy/Datapath.go#L432) | Cold-flow selection calls `Default.SelectForSource(...)`, which dispatches to `Halo.PickForSource`. |
+| [mqtt/Balancing.go:35](../node-net-manager/mqtt/Balancing.go#L35) | A balancing update calls `Control.Apply(...)`, then `Halo.Install`. |
+
+CPU/request telemetry is sent by **NodeEngine in the Core project**:
+`internal/daemon/nodeengined.go` starts `HALOTelemetryCollector.Run` with
+`mqtt.ReportHALOTelemetry`. Its default five-second windows use `kind=telemetry`.
+This Net project's `Halo.Run -> SendToCluster -> Report -> PublishBalancingReport`
+sends `kind=paths`. Both use the existing
+`nodes/<worker-id>/net/balancing/report` topic and the cluster's existing receiver.
+Request/CPU collection remains in Core; no duplicate runtime reader is added to
+the network class.
 
 ### Add another algorithm class
 
@@ -356,9 +379,10 @@ constant test field or synthetic measurement to production reports.
 
 ## 11. Test with a real instrumented HTTP service
 
-The only retained test application is
-[examples/halo-service.go](examples/halo-service.go). It is one Go source file,
-not a service started automatically by HALO. It records real arrivals, queue
+Dedicated HALO/debug regression files and the example application were removed
+from the current code tree after verification. Their separate private copies
+are outside both repositories. The [archived HTTP workload](https://github.com/ECTLab/oakestra-net-load-balancing-project/blob/842768b7df7fec1dabec0b9014578a439baf16a0/debug-guide/examples/halo-service.go)
+is one Go source file and can be retrieved from Git history when needed. It records real arrivals, queue
 starts, completed processing and optional downstream attempts. Its atomic
 provider file matches the Core contract. This is a functional workload, not a
 latency benchmark or a provider for unrelated applications.
@@ -367,7 +391,8 @@ Build it on a prepared Linux development host, outside the application source:
 
 ```bash
 mkdir -p /tmp/oakestra-halo-http
-CGO_ENABLED=0 go build -o /tmp/oakestra-halo-http/halo-service debug-guide/examples/halo-service.go
+git show 842768b:debug-guide/examples/halo-service.go > /tmp/oakestra-halo-http/halo-service.go
+CGO_ENABLED=0 go build -o /tmp/oakestra-halo-http/halo-service /tmp/oakestra-halo-http/halo-service.go
 cat > /tmp/oakestra-halo-http/Dockerfile <<'DOCKERFILE'
 FROM scratch
 COPY halo-service /halo-service
@@ -438,15 +463,15 @@ Release use that reset; unrelated workers and the routing equations are unaffect
 
 | Implementation files | Why they changed |
 |---|---|
-| `balancing/halo.go`, `halo_ping.go`, `types.go`, `algorithm.go` under `node-net-manager` | Real policy state, independent pings, complete DTOs, source-aware selection through the existing contract. |
+| `balancing/halo.go`, `types.go`, `algorithm.go` under `node-net-manager` | Real policy state, independent pings, complete DTOs, source-aware selection through the existing contract. |
 | `node-net-manager/proxy/Datapath.go` | Pass source namespace on cold selection; established flow behavior remains intact. |
 | `node-net-manager/mqtt/Balancing.go` | Existing report/update adapters, disconnected-client guard. |
 | Each manager's `algorithms/halo.py`, `algorithms/types.py` | Actual cost/capacity calculations, reduced summaries, integration, bounded senders and validation. |
 | `root-service-manager/service-manager/service_manager.py` | Validate/coalesce in the existing report handler; avoid one extra thread per incoming report. |
-| Tests beside those classes | Mathematical fixtures, invalid data, ordering, expiry, callbacks and concurrency. |
+| Dedicated regression files, removed after verification | Mathematical, invalid-input, ordering, expiry, callback and concurrency cases are retained outside the code repositories. |
 | `debug-guide/helpers/linux/manager.py`, `lab-run.py`, `worker.py` in both projects | Predeployment callback/protocol validation, same-target ownership protection, run-specific recovery and local network reset on NodeEngine reruns. |
-| `debug-guide/helpers/linux/tests/test_preflight.py`, `test_worker_ownership.py` | Isolated regression tests for those guards. |
-| `debug-guide/examples/halo-service.go` | One opt-in real HTTP test source; no fabricated algorithm measurements. |
+| Debug-helper regression sources, removed after verification | The external regression copy still checks the guards; the actual predeployment checks remain in the helpers. |
+| HTTP test application, removed from the current code tree | Retrieve its historical source into a private directory using section 11. |
 | This manual, the four algorithm guides and the dated report | Match actual code, units, limits and reproducible use. |
 
 The [Core guide](https://github.com/ECTLab/oakestra-load-balancing-project/blob/lb_develop/debug-guide/README.md)

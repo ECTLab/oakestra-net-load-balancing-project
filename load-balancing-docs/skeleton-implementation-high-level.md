@@ -111,7 +111,7 @@ cause rejection, rather than deletion and renormalization.
 
 This preserves the original flow semantics. Exact per-request shares across
 persistent or multiplexed connections require an application-aware forwarder.
-The supplied one-file functional workload opens a new downstream connection per
+The archived one-file validation workload opens a new downstream connection per
 attempt so the observed request and flow populations agree in that experiment.
 
 ## Adding another class
