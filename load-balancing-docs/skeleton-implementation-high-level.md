@@ -7,11 +7,12 @@ and [the algorithm](algorithm.md) defines the calculations.
 
 ```mermaid
 flowchart TB
-  C["Core NodeEngine: real container/request windows"] -->|"existing report topic; telemetry"| M["Cluster Halo"]
-  W["Worker Halo: independent host pings"] -->|"existing report topic; paths"| M
+  C["Core HaloTelemetry: CPU, requests, queues, host pings"] -->|"one telemetry report"| M["Cluster Halo"]
+  W["NetManager Halo: installed weight rows"]
   M -->|"spare after local reservation + overflow"| R["Root Halo"]
   R -->|"versioned common cluster/instance shares"| M
-  M -->|"complete final rows; existing update topic"| W
+  M -->|"complete weight rows; update topic"| W
+  M -->|"probe targets; same update topic"| C
   W -->|"WRR for a new flow"| D["Registered service instance"]
 ```
 
@@ -24,7 +25,7 @@ through the existing overlay to the selected destination.
 
 | Process | Selected class | Existing startup hook |
 |---|---|---|
-| Worker NetManager | `balancing.Halo` | `server.register` starts `Control.Run` after NodeEngine registration is acknowledged |
+| Worker NetManager | `balancing.Halo` | `Control` is the shared selector/policy object; MQTT calls `Apply`, the cold-flow path calls `PickForSource`. No worker telemetry timer. |
 | Cluster service manager | `algorithms.Halo` | `balancing.start()` after Mongo/MQTT initialization |
 | Root service manager | `algorithms.Halo` | `balancing.start()` after Mongo initialization |
 
@@ -35,11 +36,12 @@ it does not implement the cluster/root routing algorithms.
 
 ## A complete update
 
-1. Core differences real cumulative counters across valid boundaries and publishes
-   a telemetry window on `nodes/<worker>/net/balancing/report`. NetManager reports
-   pings on the same topic with a different `kind` and producer epoch.
+1. Core `HaloTelemetry` differences real counters across valid boundaries,
+   attaches fresh cached host pings and publishes one `kind=telemetry` window on
+   `nodes/<worker>/net/balancing/report`. NetManager emits no upward reports.
 2. `on_worker_report` checks the envelope and counters and keeps the newest input
-   per `(worker, kind)`. QoS1 repeats cannot add the same counts a second time.
+   per `(worker, kind)`. Only `telemetry` is emitted now; the old `paths` stream is
+   accepted for rolling upgrades. QoS1 repeats cannot add the same counts a second time.
 3. The cluster's own cycle joins those windows to registered source/destination
    identities. It estimates each eligible destination's capacity, prepares path
    costs and solves source rows in a fixed order for each service.
@@ -69,10 +71,11 @@ a queue-stability guarantee or an implemented autoscaler.
 | Source attempt starts, outcomes and round-trip durations | Real application/gateway provider through Core | Its owning cluster |
 | Whole-container CPU, verified budget and processing counters | Core runtime/collector | Its owning cluster |
 | Optional enqueue-to-start observations | Real provider through Core | Its owning cluster |
-| Mean host ping and observation lease | Source worker `Halo` | Its owning cluster |
+| Mean host ping and observation lease | Core `HaloTelemetry`, alongside the other observations | Its owning cluster |
 | Per-instance spare capacity, identity and service overflow | Cluster `Halo` | Root `Halo` |
 | Common external shares and their summary basis | Root `Halo` | Source clusters |
-| Final source/service rows and probe targets | Source cluster `Halo` | Its workers |
+| Final source/service rows | Source cluster `Halo` | Worker NetManager `Halo` |
+| Host probe targets in the same update | Source cluster `Halo` | Worker Core `HaloTelemetry` |
 
 An edge can originate calls without hosting the target service. Its source
 namespace identifies a row; it does not acquire a destination capacity for that
@@ -80,8 +83,8 @@ service. Multiple calling instances on the same worker retain different rows.
 
 ## Concurrency and failures
 
-Workers have one report loop, one active probe batch and at most one report send
-in flight. Python managers serialize numerical/publication work with their cycle
+Core workers have one report loop, one active probe batch and at most one report
+send in flight. NetManager only validates policies and selects flow destinations. Python managers serialize numerical/publication work with their cycle
 lock and keep receive locks short. Root and cluster HTTP senders have one active
 sender and one replaceable pending item per destination. Slow peers do not create
 unbounded algorithm threads or block another layer's numerical loop.

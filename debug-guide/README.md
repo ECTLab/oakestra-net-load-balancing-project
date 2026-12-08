@@ -246,8 +246,9 @@ The private inventory, SSH keys, passwords and live workload files must never be
 ## 10. Three-layer algorithms, timers and breakpoints
 
 HALO now implements the base local cost model, the capacity-based root and
-source-specific smooth WRR. Core NodeEngine supplies opt-in real CPU/request
-windows; NetManager supplies host ping observations. The installed equations,
+source-specific smooth WRR. Core NodeEngine supplies CPU, request, queue and
+host-ping observations in one window; NetManager installs weights and selects
+destinations. The installed equations,
 wire fields and assumptions are in the
 [algorithm guide](../load-balancing-docs/algorithm.md) and
 [code contract](../load-balancing-docs/skeleton-implementation-low-level.md).
@@ -287,9 +288,7 @@ process; a receiver breakpoint in another window follows the network boundary.
 
 | Event | File and breakpoint | Inspect |
 |---|---|---|
-| Worker report / `Report` | [node-net-manager/balancing/halo.go:137](../node-net-manager/balancing/halo.go#L137) | `h.sequence`, `h.pings`, returned `Report`; no fabricated request counters |
-| Worker upward send / `PublishBalancingReport` | [node-net-manager/mqtt/Balancing.go:15](../node-net-manager/mqtt/Balancing.go#L15) | `report`, then `string(payload)` after marshal |
-| Cluster receive / `on_worker_report` | [cluster-service-manager/service-manager/algorithms/halo.py:285](../cluster-service-manager/service-manager/algorithms/halo.py#L285) | `worker_id`, `report.kind`, `report.sequence`; telemetry and paths are independent streams |
+| Cluster receive / `on_worker_report` | [cluster-service-manager/service-manager/algorithms/halo.py:285](../cluster-service-manager/service-manager/algorithms/halo.py#L285) | `worker_id`, `report.kind`, `report.sequence`; one combined telemetry report; legacy paths accepted only for upgrades |
 | Cluster cycle / `tick` | [cluster-service-manager/service-manager/algorithms/halo.py:307](../cluster-service-manager/service-manager/algorithms/halo.py#L307) | `self._pending`, `self._revision`, `self._plans` |
 | Capacity / `capacity` | [cluster-service-manager/service-manager/algorithms/halo.py:76](../cluster-service-manager/service-manager/algorithms/halo.py#L76) | `observation`, `duration`, then `mu`, usable limit |
 | Local solve / `solve_rates` | [cluster-service-manager/service-manager/algorithms/halo.py:136](../cluster-service-manager/service-manager/algorithms/halo.py#L136) | `demand`, `capacities`, `limits`, `delays`, solved rates and multiplier |
@@ -299,11 +298,11 @@ process; a receiver breakpoint in another window follows the network boundary.
 | Root downward send / `send_to_cluster` | [root-service-manager/service-manager/algorithms/halo.py:243](../root-service-manager/service-manager/algorithms/halo.py#L243) | `cluster`, `update.basis`, `update.services` |
 | Cluster root receive / `on_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:338](../cluster-service-manager/service-manager/algorithms/halo.py#L338) | `update`, active `self._summary` basis |
 | Final row / `compose_row` | [cluster-service-manager/service-manager/algorithms/halo.py:220](../cluster-service-manager/service-manager/algorithms/halo.py#L220) | `plan`, `source`, `external`; local gate and final sum |
-| Worker downward receive / `balancingUpdateHandler` | [node-net-manager/mqtt/Balancing.go:30](../node-net-manager/mqtt/Balancing.go#L30) | `message.Payload()`, decoded `update` |
-| Atomic policy validation / `Install` | [node-net-manager/balancing/halo.go:186](../node-net-manager/balancing/halo.go#L186) | `update.Rows`, expiry, new maps; old policy is kept if invalid |
-| New-flow selection / `PickForSource` | [node-net-manager/balancing/halo.go:301](../node-net-manager/balancing/halo.go#L301) | source/service address, candidates, matching row and WRR scores |
+| Worker downward receive / `balancingUpdateHandler` | [node-net-manager/mqtt/Balancing.go:12](../node-net-manager/mqtt/Balancing.go#L12) | `message.Payload()`, decoded `update` |
+| Atomic policy validation / `Install` | [node-net-manager/balancing/halo.go:72](../node-net-manager/balancing/halo.go#L72) | `update.Rows`, expiry, new maps; old policy is kept if invalid |
+| New-flow selection / `PickForSource` | [node-net-manager/balancing/halo.go:171](../node-net-manager/balancing/halo.go#L171) | source/service address, candidates, matching row and WRR scores |
 
-Without an opt-in application, path reports/timers and manager messages are
+Without an opt-in application, Core telemetry timers and manager messages are
 still debuggable, but capacity and nonempty weight rows cannot be invented.
 First calibrate a real service and generate actual source demand as below.
 An unavailable row is expected for missing valid inputs or no eligible destination. With zero demand and a fresh calibrated local plan, a local capacity-proportional standby row allows the next request without reserving traffic.
@@ -325,26 +324,24 @@ runtime callback or data-dependent operation correct.
 
 ### Worker call sites and telemetry ownership
 
-All worker HALO implementation is in `node-net-manager/balancing/halo.go`, with
-comment separators for state, initialization, timers, reports, policy validation,
-WRR and actual host pings. The former `halo_ping.go` is removed. The test-only
-probe callback field is removed; the worker calls its real `pingHost` method.
+Worker destination selection is in `node-net-manager/balancing/halo.go`.
+`Install` validates complete policies and `PickForSource` performs smooth WRR.
+NetManager contains no ping, report timer or upward telemetry publisher.
 
-| Existing call site | Call into the selected worker object |
+| Call site | Selected object |
 |---|---|
-| [algorithm.go:30](../node-net-manager/balancing/algorithm.go#L30) | `Control = &Halo{}` constructs the object; `Default = NewSelector(Control)` uses the same instance. |
-| [server.go:208](../node-net-manager/server/server.go#L208) | After NodeEngine registration, `Control.Run(..., PublishBalancingReport)` starts the independent schedules. |
-| [Datapath.go:432](../node-net-manager/proxy/Datapath.go#L432) | Cold-flow selection calls `Default.SelectForSource(...)`, which dispatches to `Halo.PickForSource`. |
-| [mqtt/Balancing.go:35](../node-net-manager/mqtt/Balancing.go#L35) | A balancing update calls `Control.Apply(...)`, then `Halo.Install`. |
+| `balancing/algorithm.go` | `Control = &Halo{}` and `Default = NewSelector(Control)` share one object. |
+| `proxy/Datapath.go`, `resolveRoute` | New flows call `Default.SelectForSource`, then `Halo.PickForSource`. |
+| `mqtt/Balancing.go`, `balancingUpdateHandler` | A policy calls `Control.Apply`, then `Halo.Install`. |
 
-CPU/request telemetry is sent by **NodeEngine in the Core project**:
-`internal/daemon/nodeengined.go` starts `HALOTelemetryCollector.Run` with
-`mqtt.ReportHALOTelemetry`. Its default five-second windows use `kind=telemetry`.
-This Net project's `Halo.Run -> SendToCluster -> Report -> PublishBalancingReport`
-sends `kind=paths`. Both use the existing
-`nodes/<worker-id>/net/balancing/report` topic and the cluster's existing receiver.
-Request/CPU collection remains in Core; no duplicate runtime reader is added to
-the network class.
+All worker measurements are in the Core project's single
+`go_node_engine/balancing/halo_telemetry.go` class, `HaloTelemetry`. It owns
+CPU/request/queue deltas, independent pings and one combined report. NodeEngine
+receives probe targets from the same worker update topic NetManager receives.
+It publishes `kind=telemetry`, with `instances`, `sources`, `paths`, on
+`nodes/<worker-id>/net/balancing/report`. Use Core's NodeEngine Debug profile
+and its manual for `Collect`, `ApplyTargets`, `pingHost` and `SendToCluster`
+breakpoints. NetManager's registration server no longer starts a report loop.
 
 ### Add another algorithm class
 
@@ -372,8 +369,8 @@ implementation or extra production class is added in this revision.
 For a small coding test, temporarily add a log of existing values inside the
 class you are debugging: for example Python `logging.getLogger(__name__).info(
 "HALO received kind=%s seq=%s", report.kind, report.sequence)` after validation,
-or Go `log.Printf("HALO report seq=%d paths=%d", result.Sequence,
-len(result.Paths))` immediately before `Report` returns. Set a breakpoint there,
+or Go `log.Printf("HALO rows=%d sequence=%d", len(update.Rows),
+update.Sequence)` after `Install` accepts a policy. Set a breakpoint there,
 rerun, inspect actual values, then remove the temporary logging. Do not add a
 constant test field or synthetic measurement to production reports.
 
@@ -496,3 +493,13 @@ Source redeployment requires the normal MongoDB, Redis and MQTT dependencies. Th
 The old lab unit `oakestra-lab.service` must stay disabled in source development mode. Its `oak-boot` script can replay the stock installer about two minutes after boot, stop databases and conflict with source containers. `Provision` recognizes and disables this specific legacy unit, recording its previous state under `~/.cache/oakestra-debug/legacy-boot/`; other services are left alone. Source containers and worker systemd units provide automatic startup. Do not run the stock installer over this environment.
 
 The load-generator workflow in section 7 also reuses Tsung and tmux after a reboot. Generate a fresh test run and fetch its results rather than assuming an old tmux session survived.
+
+The latest organization entry in the dated verification record covers the
+single Core telemetry class: Linux builds, both balancing race suites, combined
+report/lease checks and real ICMP. A live NodeEngine breakpoint contained CPU,
+source attempts and a ping in one window. F11 entered `ReportHALOTelemetry`,
+F10 advanced and Step Out returned to `HaloTelemetry.SendToCluster`. The actual
+Tsung run exercised local and root-overflow policies; 124 telemetry reports
+included 20 nonempty combined windows and no separate NetManager ping stream.
+The owned test application/load/image were removed and all eight hosts returned
+to healthy source Release services. Tests remain outside the code repositories.

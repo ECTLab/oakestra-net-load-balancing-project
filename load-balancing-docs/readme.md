@@ -1,10 +1,10 @@
 # HALO in the networking project
 
-This repository implements the three routing classes: the source worker collects
-host pings and selects a destination, the cluster network manager estimates local
+This repository implements the three routing classes: the worker installs
+weights and selects a destination, the cluster network manager estimates local
 capacity and solves the base cost model, and the root network manager divides
 overflow using remaining capacity. The companion Core project supplies real
-container/request measurements. Placement scheduling remains a separate Core
+container/request/queue/ping measurements in one report. Placement scheduling remains a separate Core
 responsibility.
 
 The implemented variant is the **base cost model with the common capacity-based
@@ -30,7 +30,7 @@ belong to its [own guide](https://github.com/ECTLab/oakestra-load-balancing-proj
 
 | Layer | Selected object | Class | Main responsibility |
 |---|---|---|---|
-| Worker | `balancing.Control` | [Go Halo](../node-net-manager/balancing/halo.go) | Ping schedule, atomic weight installation, source-specific smooth WRR |
+| Worker | `balancing.Control` | [Go Halo](../node-net-manager/balancing/halo.go) | Atomic weight installation, source-specific smooth WRR; no telemetry loop |
 | Cluster | `algorithms.default` | [Cluster Halo](../cluster-service-manager/service-manager/algorithms/halo.py) | Capacity, queue correction, local allocation, overflow and final rows |
 | Root | `algorithms.default` | [Root Halo](../root-service-manager/service-manager/algorithms/halo.py) | Common external cluster and instance shares |
 
@@ -41,23 +41,25 @@ pending input, numerical work and send methods stay in the selected class.
 Existing process entry points start that object once. A callback submits data;
 it does not wait for the next layer's decision.
 
-The default report/cluster intervals are five seconds. Worker ping has an
-independent thirty-second default. Its lease follows the configured ping interval,
+The default report/cluster intervals are five seconds. Core NodeEngine owns the independent ping schedule, with a
+thirty-second default. Its lease follows the configured ping interval,
 so a longer probe interval does not retain a fixed ninety-second expiry. Root
 also wakes its own loop when a summary arrives. These timers are not placed in
 Flask routes or MQTT adapters.
 
-## Existing control paths
+## Current control paths
 
 | Direction | Existing path | Class methods |
 |---|---|---|
-| Worker to cluster | `nodes/<worker>/net/balancing/report`, kind `paths` | `Report` / `SendToCluster` → `on_worker_report` |
-| Core NodeEngine to cluster | Same report topic, kind `telemetry` | Core collector/publisher → `on_worker_report` |
+| Core NodeEngine to cluster | `nodes/<worker>/net/balancing/report`, kind `telemetry` | One CPU/request/queue/ping window → `on_worker_report` |
 | Cluster to root | `POST /api/net/balancing/report` | `send_to_root` → `on_cluster_report` |
 | Root to cluster | `POST /api/net/balancing/update` | `send_to_cluster` → `on_root_update` |
-| Cluster to worker | `nodes/<worker>/net/balancing/update` | `send_to_worker` → `Apply` / `Install` |
+| Cluster to worker | `nodes/<worker>/net/balancing/update` | `send_to_worker` → NetManager `Apply` / `Install`; Core `HaloTelemetry.ApplyTargets` reads probes |
 
-No new production listener, broker, direct cluster-to-cluster control connection
+These balancing endpoint URLs and topic suffixes were added in the earlier
+algorithm scaffold; they were not present in upstream `develop`. They reuse
+existing HTTP listeners, MQTT brokers and ports. This telemetry move adds no
+URL, topic or connection. No new production listener, broker, direct cluster-to-cluster control connection
 or database collection is introduced. Existing route resolution still supplies
 destination identities. Final policies use the existing balancing update topic;
 they are not stored inside the route table or sent through a newly invented

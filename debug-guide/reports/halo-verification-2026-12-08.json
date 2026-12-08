@@ -672,6 +672,75 @@
         "test_payload_or_service_inserted": false,
         "restored_release": true
       }
+    },
+    {
+      "date": "2026-12-08",
+      "action": "Move all HALO worker telemetry, including host pings, into one Core HaloTelemetry class; NetManager retains policy installation and flow selection.",
+      "class": "go_node_engine/balancing/halo_telemetry.go: HaloTelemetry",
+      "data_types": "go_node_engine/balancing/types.go",
+      "report": "One schema=1, kind=telemetry window with instances, sources and paths.",
+      "report_interval_seconds": 5,
+      "independent_ping_interval_seconds": 30,
+      "core_production_revision": "4d5cff947d977916a9442c4c9a671215cd868777",
+      "net_production_revision": "2076c033bd408bf90477051287c0e0a2c519d543",
+      "test_sources_outside_code_repositories": true,
+      "isolated_regressions": {
+        "cluster_existing_cases_passed": 36,
+        "cluster_combined_report_cases_passed": 3,
+        "root_cases_passed": 20,
+        "net_policy_go_cases_passed": 5,
+        "core_telemetry_and_provider_go_cases_passed": 15,
+        "both_linux_module_builds": true,
+        "upstream_proxy_cache_and_containerd_tests": true,
+        "go_race_detector_both_balancing_packages": true,
+        "actual_loopback_icmp": true,
+        "invalid_updates_counter_resets_callback_panics_and_concurrency": true
+      },
+      "actual_server_verification": {
+        "combined_report_breakpoint_hit": true,
+        "step_into": {
+          "function": "mqtt.ReportHALOTelemetry",
+          "line": 16
+        },
+        "step_over": {
+          "function": "mqtt.ReportHALOTelemetry",
+          "line": 17
+        },
+        "step_out": {
+          "function": "balancing.(*HaloTelemetry).SendToCluster.func1",
+          "line": 171
+        },
+        "one_report_had_positive_cpu_and_actual_attempts_plus_ping": true,
+        "mqtt_reports_observed": 124,
+        "combined_nonempty_windows": 20,
+        "no_netmanager_paths_stream": true,
+        "actual_tsung_workload": true,
+        "verified_cpu_windows": 41,
+        "source_windows": 21,
+        "local_policy_seen": true,
+        "root_overflow_policy_seen": true,
+        "all_nonempty_rows_normalized": true,
+        "debugger_restored_release": true,
+        "all_eight_hosts_checked": true,
+        "source_release_backends_healthy": 28,
+        "owned_application_load_image_and_observers_removed": true,
+        "prepared_tools_unchanged": true
+      },
+      "baseline_audit": {
+        "core_original": "eb8a57beb53340f7c9e151d58e9d113ac7edb0ab",
+        "net_original": "51235c0976488df724f088a5e7e7e02de77e09b3",
+        "modified_preexisting_core_production_files": 5,
+        "modified_preexisting_net_production_files": 8,
+        "net_registration_server_restored_to_original": true,
+        "prior_scaffold_added_two_http_urls_and_two_mqtt_suffixes_on_existing_listeners": true,
+        "this_move_adds_no_url_topic_port_database_or_ssh_auth_change": true
+      },
+      "limitations": [
+        "This is functional and debugger verification, not a P95/P99 performance benchmark.",
+        "Debugger pauses longer than observation/policy leases can expire policies; use Release for performance experiments.",
+        "Optional application instrumentation and supported verified container CPU accounting are still required."
+      ]
     }
-  ]
+  ],
+  "current_organization": "Unified Core HaloTelemetry; NetManager policy selection only. Earlier entries describe their own revisions."
 }

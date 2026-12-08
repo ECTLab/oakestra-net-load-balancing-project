@@ -2,7 +2,7 @@
 
 This guide describes this checkout, not a future scaffold. The complete equations
 are in [algorithm.md](algorithm.md); process ownership is in the
-[high-level guide](skeleton-implementation-high-level.md). Core request/CPU
+[high-level guide](skeleton-implementation-high-level.md). Core CPU/request/queue/ping
 collection is documented in the
 [companion contract](https://github.com/ECTLab/oakestra-load-balancing-project/blob/lb_develop/load-balancing-docs/skeleton-implementation-low-level.md).
 
@@ -11,16 +11,16 @@ collection is documented in the
 | Layer | Source and entry points | Responsibility |
 |---|---|---|
 | Worker | [algorithm.go](../node-net-manager/balancing/algorithm.go): `Algorithm`, optional `SourceAlgorithm`, `Controller`, `Selector` | `Control = &Halo{}`; `Default = NewSelector(Control)` uses the same control object for policy installation and selection. `Random` remains available. |
-| Worker | [halo.go](../node-net-manager/balancing/halo.go): `Run`, `Report`, `SendToCluster`, `Apply`, `PickForSource` | Own report timer, bounded callback, complete policy validation, source/service WRR and expiry. |
-| Worker pings | Same [halo.go](../node-net-manager/balancing/halo.go), destination-ping section | `probeTargets` and `pingHost` are methods of the same `Halo`; independent bounded batches, successful RTT means and cache leases. |
+| Worker | [halo.go](../node-net-manager/balancing/halo.go): `Apply`, `Install`, `PickForSource` | Complete policy validation, source/service WRR and expiry; no telemetry timer or publisher. |
 | Cluster | [halo.py](../cluster-service-manager/service-manager/algorithms/halo.py): `start`, `stop`, `tick`, `on_worker_report`, `on_root_update`, `send_to_root`, `send_to_worker` | Receive/coalesce, local solve, summaries, root compatibility and final worker snapshots. |
 | Root | [halo.py](../root-service-manager/service-manager/algorithms/halo.py): `start`, `stop`, `tick`, `on_cluster_report`, `send_to_cluster` | Receive reduced summaries, allocate external shares, send compatible versions. |
 
 The Python selection points are the existing
 [cluster factory](../cluster-service-manager/service-manager/algorithms/__init__.py)
 and [root factory](../root-service-manager/service-manager/algorithms/__init__.py).
-They construct the selected class once. Worker `Run` starts after NodeEngine
-registration in [server.go](../node-net-manager/server/server.go).
+They construct the selected class once. NetManager has no worker report loop.
+Its registration server is restored to upstream code. Core starts its sole
+`balancing.HaloTelemetry` object and publishes all worker observations.
 
 The only new source identity passed on the packet path is in
 [Datapath.go](../node-net-manager/proxy/Datapath.go): cold-flow resolution calls
@@ -32,15 +32,17 @@ HTTP parser or a request counter.
 
 | Direction | Adapter and payload |
 |---|---|
-| Worker to cluster | [mqtt/Balancing.go](../node-net-manager/mqtt/Balancing.go), `PublishBalancingReport`; existing `nodes/<node-id>/net/balancing/report` topic, `kind=paths`. Core also uses that topic with `kind=telemetry`. |
+| Worker to cluster | Core NodeEngine publishes one combined `kind=telemetry` message on `nodes/<node-id>/net/balancing/report`. NetManager has no upward publisher. |
 | Cluster receive | [interfaces/mqtt_client.py](../cluster-service-manager/service-manager/interfaces/mqtt_client.py); deserialize `WorkerReport`, call `on_worker_report`. |
 | Cluster to root | [interfaces/root_service_manager_requests.py](../cluster-service-manager/service-manager/interfaces/root_service_manager_requests.py); existing balancing HTTP report adapter, `ClusterSummary`. |
 | Root receive | [service_manager.py](../root-service-manager/service-manager/service_manager.py); existing registered-cluster lookup, inline bounded validation/coalescing, HTTP 202 receipt. Numerical work runs in the class thread. |
 | Root to cluster | Existing balancing HTTP update adapter; `ClusterUpdate` maps to cluster `RootUpdate`. |
-| Cluster to worker | Existing `nodes/<node-id>/net/balancing/update` MQTT topic; [cluster adapter](../cluster-service-manager/service-manager/interfaces/mqtt_client.py) and worker `balancingUpdateHandler`, then `Control.Apply`. |
+| Cluster to worker | Existing `nodes/<node-id>/net/balancing/update` MQTT topic; [cluster adapter](../cluster-service-manager/service-manager/interfaces/mqtt_client.py) and NetManager `balancingUpdateHandler`, then `Control.Apply`. Core independently receives the same topic and applies only probe targets. |
 
-No HALO-specific listener, port, database collection or direct cluster-to-cluster
-control connection is added. The managers do not relay application requests.
+The two balancing HTTP URLs and MQTT topic suffixes were added by the earlier
+HALO scaffold, reusing the original HTTP/MQTT listeners and ports. No further
+URL/topic is added by centralizing telemetry. No database collection or direct
+cluster-to-cluster control connection is added. The managers do not relay application requests.
 
 ## Wire envelopes and identities
 
@@ -57,8 +59,7 @@ and [root DTOs](../root-service-manager/service-manager/algorithms/types.py).
 
 | Message | Complete top-level fields | Nested records |
 |---|---|---|
-| Path `Report` | `schema`, `kind`, `epoch`, `sequence`, `start`, `end`, `paths` | Path: `host_ip`, `rtt_seconds`, `samples`, `measured_at`, `valid_until`. |
-| Core telemetry | `schema`, `kind`, `epoch`, `sequence`, `start`, `end`, `instances`, `sources` | Full source/destination fields are in the linked Core contract and `model/HALOTelemetry.go`; this receiver validates them before solving. |
+| Core telemetry | `schema`, `kind`, `epoch`, `sequence`, `start`, `end`, `instances`, `sources`, `paths` | Source/destination fields are in the linked Core contract and `balancing/types.go`. Path: `host_ip`, `rtt_seconds`, `samples`, `measured_at`, `valid_until`. |
 | `ClusterSummary` | `schema`, `epoch`, `sequence`, `generated_at`, `valid_until`, `services` | Service: `service`, `overflow`, `instances`. Instance: `id`, `host_id`, `namespace_ip`, `instance_ip`, `spare`. Nothing else crosses this boundary. |
 | `ClusterUpdate` / `RootUpdate` | `schema`, `epoch`, `sequence`, `generated_at`, `valid_until`, `basis`, `services` | `basis[cluster_id]={epoch,sequence}`. Service: `service`, `mode`, `total_overflow`, `external_capacity`, `clusters`. Cluster: `cluster_id`, `share`, `instances`. Instance: `id`, `host_id`, `namespace_ip`, `instance_ip`, `spare`, `share`. |
 | `WorkerUpdate` | `schema`, `epoch`, `sequence`, `generated_at`, `valid_until`, `rows`, `probes` | Row: `service`, `service_ip`, `source_ip`, `status`, `weights`. Weight: `id`, `namespace_ip`, `instance_ip`, `weight`. Probe: `host_ip`. |
@@ -73,6 +74,11 @@ Root normal shares are common across overflow sources, not per-source network
 optimizations. Raw CPU, queue, path failure counts and ping samples remain in the
 owning cluster. `spare` is the margin-adjusted capacity **after the replacement
 local plan**. Do not subtract old external allocations or apply the margin twice.
+
+For a rolling upgrade the receiver still accepts old `kind=paths` envelopes.
+`source_delays` reads pings from the new telemetry report and, if both versions
+overlap, uses the newest measured sample for each host. New NetManager binaries
+never emit the legacy stream. The cost equations and local/root allocation are unchanged.
 
 ## Numerical methods on the cluster class
 
@@ -104,8 +110,8 @@ their capacity. The root cannot manufacture an instance from a summary alone.
 
 | Setting or bound | Current behavior |
 |---|---|
-| Worker reporting | `Halo.Interval`, default 5 seconds; one in-flight sender, panic recovery; disconnected MQTT does not queue reports indefinitely. |
-| Worker probing | `Halo.PingInterval`, default 30 seconds; up to 8 concurrent hosts, 3 probes each, 1-second per-probe deadline; successful samples only. Lease is three ping intervals. |
+| Worker reporting | Core `HaloTelemetry.Interval`, default 5 seconds; one in-flight sender, panic recovery; NetManager does not publish reports. |
+| Worker probing | Core `HaloTelemetry.PingInterval`, default 30 seconds; up to 8 concurrent hosts, 3 probes each, 1-second per-probe deadline; successful samples only. Lease is three ping intervals. |
 | Cluster loop | Constructor `interval_seconds=5.0`; one computation owner and a latest pending report per `(worker,kind)`. |
 | Root loop | Constructor `interval_seconds=5.0`, also wakes when a summary arrives; expiry still runs on its own timer. |
 | Cost parameters | Cluster constructor: `safety_margin=0.1`, `queue_weight=1.0` (kappa), `failure_penalty=1.0` seconds, `unobserved_failure_rate=0.0` explicit assumption. |
@@ -138,8 +144,8 @@ The dedicated HALO and debug-helper test sources were run and then removed
 from both code repositories at the user's request. They remain in a separate
 private regression directory and earlier Git revisions. The existing upstream
 tests stay in place. Build with `go build ./...` in `node-net-manager`; the
-retained external suite was also replayed against the consolidated worker,
-including the race detector and actual loopback ICMP. The
+retained external suite checks NetManager policy selection with the race
+detector. Actual loopback ICMP is tested in the Core telemetry class. The
 [development manual](../debug-guide/README.md) describes the live call sites
 and retrieving the archived HTTP workload outside the checkout.
 
@@ -151,3 +157,42 @@ Exact academic references: [system-model.tex](latex-reference/system-model.tex)
 `eq:root-temporary-instance`; [method-integration.tex](latex-reference/method-integration.tex)
 `eq:integrated-final`, `eq:wrr`. Wire validation and leases are implementation
 details rather than additional thesis equations.
+
+## Changes compared with the original project
+
+Comparison baseline: upstream `develop` commit `51235c0976488df724f088a5e7e7e02de77e09b3`.
+The table lists modified **pre-existing production files**, separately from
+new production files; debug tooling and documentation are not source hooks.
+
+| Pre-existing file | Reason |
+|---|---|
+| [cluster-service-manager/service-manager/interfaces/mongodb_requests.py](../cluster-service-manager/service-manager/interfaces/mongodb_requests.py) | Read registered worker IDs for complete worker-policy delivery. |
+| [cluster-service-manager/service-manager/interfaces/mqtt_client.py](../cluster-service-manager/service-manager/interfaces/mqtt_client.py) | Receive telemetry and publish complete weight/probe updates. |
+| [cluster-service-manager/service-manager/interfaces/root_service_manager_requests.py](../cluster-service-manager/service-manager/interfaces/root_service_manager_requests.py) | Send reduced capacity summaries to the root on the existing HTTP listener. |
+| [cluster-service-manager/service-manager/service_manager.py](../cluster-service-manager/service-manager/service_manager.py) | Start the selected class and receive root decisions. |
+| [node-net-manager/mqtt/MqttMainClient.go](../node-net-manager/mqtt/MqttMainClient.go) | Subscribe to policy updates using the existing client and guard topic/publication operations. |
+| [node-net-manager/proxy/Datapath.go](../node-net-manager/proxy/Datapath.go) | Replace the original cold-flow random choice with the selected algorithm class call. |
+| [root-service-manager/service-manager/interfaces/clusters_interface.py](../root-service-manager/service-manager/interfaces/clusters_interface.py) | Send root shares to registered clusters using the existing HTTP client. |
+| [root-service-manager/service-manager/service_manager.py](../root-service-manager/service-manager/service_manager.py) | Start the selected root class and receive reduced cluster reports. |
+
+New production files at this baseline:
+
+- [cluster-service-manager/service-manager/algorithms/__init__.py](../cluster-service-manager/service-manager/algorithms/__init__.py)
+- [cluster-service-manager/service-manager/algorithms/halo.py](../cluster-service-manager/service-manager/algorithms/halo.py)
+- [cluster-service-manager/service-manager/algorithms/types.py](../cluster-service-manager/service-manager/algorithms/types.py)
+- [node-net-manager/balancing/algorithm.go](../node-net-manager/balancing/algorithm.go)
+- [node-net-manager/balancing/halo.go](../node-net-manager/balancing/halo.go)
+- [node-net-manager/balancing/random.go](../node-net-manager/balancing/random.go)
+- [node-net-manager/balancing/types.go](../node-net-manager/balancing/types.go)
+- [node-net-manager/mqtt/Balancing.go](../node-net-manager/mqtt/Balancing.go)
+- [root-service-manager/service-manager/algorithms/__init__.py](../root-service-manager/service-manager/algorithms/__init__.py)
+- [root-service-manager/service-manager/algorithms/halo.py](../root-service-manager/service-manager/algorithms/halo.py)
+- [root-service-manager/service-manager/algorithms/types.py](../root-service-manager/service-manager/algorithms/types.py)
+
+`node-net-manager/server/server.go` is now identical to the baseline: its former
+HALO startup hook was removed because reporting moved entirely to NodeEngine.
+The earlier scaffold added `POST /api/net/balancing/report` at root,
+`POST /api/net/balancing/update` at cluster, and MQTT `net/balancing/report` /
+`net/balancing/update` suffixes. These are added routes/topics on the existing
+listeners/brokers/ports, not routes that existed in the unmodified project.
+This refactor adds no further endpoint, topic, port or database schema.
