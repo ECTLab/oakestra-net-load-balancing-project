@@ -416,7 +416,12 @@ class Halo:
 
     def estimate_instance(self, identity: dict, observation: dict, duration: float,
                           now: float) -> dict | None:
-        """Reuse a recent measured estimate only within the same allocation epoch."""
+        """Retain a measured estimate while fresh windows confirm the same allocation.
+
+        An idle window has no new CPU-per-request estimate. It must not turn a
+        previously calibrated, still-ready instance into an unknown cold start.
+        A never-calibrated instance still needs real processing observations.
+        """
         key = identity["id"]
         allocation = observation.get("allocation_id")
         if observation.get("ready") is not True or not isinstance(allocation, str) or not allocation:
@@ -424,16 +429,16 @@ class Halo:
         if observation.get("processed", 0) > 0:
             mu, usable = self.capacity(observation, duration)
             self._estimates[key] = {"allocation": allocation, "mu": mu, "usable": usable,
-                                    "expires": now + 30}
+                                    "calibrated_at": now}
         estimate = self._estimates.get(key)
-        if (estimate is None or estimate["allocation"] != allocation or estimate["expires"] <= now
+        if (estimate is None or estimate["allocation"] != allocation
                 or observation.get("allocation_valid") is not True):
             return None
         residual, queue_available = self.queue_residual(observation, duration, estimate["mu"],
                                                         estimate["usable"])
         return {**identity, "mu": estimate["mu"], "usable": estimate["usable"],
                 "queue_residual": residual, "queue_available": queue_available,
-                "estimate_expires": estimate["expires"]}
+                "estimate_expires": now + 15, "calibrated_at": estimate["calibrated_at"]}
 
     def build_plans(self, now: float) -> dict[str, dict]:
         """Join measured windows to registered identities before any calculation."""

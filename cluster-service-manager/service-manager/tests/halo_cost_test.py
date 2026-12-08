@@ -103,3 +103,14 @@ def test_queue_uses_service_start_cohort_and_marks_unavailable():
     residual, available = algorithm.queue_residual(
         {"service_starts": 10, "queue_wait_seconds": 1, "arrivals": 250}, 5, 100, 90)
     assert available and residual == pytest.approx(.09)
+
+
+def test_idle_ready_instance_retains_measured_capacity_in_same_allocation():
+    algorithm = Halo()
+    identity = {**instance("A1", 100), "worker_id": "worker"}
+    active = {"allocated_cores": 1, "cpu_seconds": 4.5, "processed": 450,
+              "ready": True, "allocation_valid": True, "allocation_id": "cpu-1"}
+    assert algorithm.estimate_instance(identity, active, 5, 1000)["mu"] == 100
+    idle = {**active, "processed": 0, "cpu_seconds": 0}
+    assert algorithm.estimate_instance(identity, idle, 5, 2000)["mu"] == 100
+    assert algorithm.estimate_instance(identity, {**idle, "allocation_id": "cpu-2"}, 5, 2001) is None
