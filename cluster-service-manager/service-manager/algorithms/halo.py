@@ -18,7 +18,8 @@ class Halo:
     """
 
     def __init__(self, interval_seconds: float = 5.0, *, safety_margin: float = 0.1,
-                 queue_weight: float = 1.0, failure_penalty: float = 1.0):
+                 queue_weight: float = 1.0, failure_penalty: float = 1.0,
+                 unobserved_failure_rate: float = 0.0):
         if not math.isfinite(interval_seconds) or interval_seconds <= 0:
             raise ValueError("Algorithm interval must be a finite positive number")
         self.interval_seconds = interval_seconds
@@ -31,6 +32,9 @@ class Halo:
         self.safety_margin = safety_margin
         self.queue_weight = queue_weight
         self.failure_penalty = failure_penalty
+        if not math.isfinite(unobserved_failure_rate) or not 0 <= unobserved_failure_rate <= 1:
+            raise ValueError("Initial unobserved-path failure rate must be between zero and one")
+        self.unobserved_failure_rate = unobserved_failure_rate
         self._epoch = uuid.uuid4().hex
         self._sequence = 0
         self._stopped = Event()
@@ -544,7 +548,7 @@ class Halo:
             source["path_valid_until"] = min(source["path_valid_until"], ping["measured_at"] + 90)
             self.number(ping["samples"], "ping samples", positive=True)
             outcome = outcomes.get(instance["instance_ip"]) or outcomes.get(instance["namespace_ip"])
-            failure = 0.0  # Configured initial rate for an unobserved path, not a measurement.
+            failure = self.unobserved_failure_rate  # An explicit assumption, not a measured zero.
             if outcome and source.get("path_coverage_complete") is True:
                 succeeded = self.number(outcome["succeeded"], "path successes")
                 failed = self.number(outcome["failed"], "path failures")
