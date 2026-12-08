@@ -200,6 +200,10 @@ The tmux command raises the workload's soft open-file limit to its existing hard
 limit. This affects only that workload and its children. Set explicit
 `idle_timeout` and `connect_timeout` values in custom XML when an overload test
 must finish within a fixed time.
+To bound the entire custom run, also set `duration` and `unit` on `<load>`;
+the arrival phase alone does not impose that bound
+([Tsung documentation](https://tsung.readthedocs.io/en/stable/conf-load.html)).
+Record any sessions still active at that limit when interpreting results.
 
 Custom XML must keep its Tsung clients local with `host="localhost" use_controller_vm="true"`. Tsung distributed Erlang/SSH client startup is outside this password-based launcher. Add a separate inventory load-generator entry to run from another machine. Use the same selected alias for status, stop and fetch:
 

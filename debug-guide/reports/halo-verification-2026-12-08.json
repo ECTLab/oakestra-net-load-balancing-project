@@ -906,6 +906,243 @@
         "regression_sources_outside_code_repositories": true
       },
       "scope": "Independent implementations preserve the declared method and message contracts. Changing a wire contract requires coordinated sender/receiver changes. No new production algorithm is introduced by the isolated replacement tests."
+    },
+    {
+      "date": "2026-12-09",
+      "action": "Repeat the HALO source, wire-contract, identity, debugger, release and documentation checks.",
+      "source_revisions": {
+        "oakestra-net-load-balancing-project": "8e310d0e41126f2f3ce63d0b10221b662884b05a",
+        "oakestra-load-balancing-project": "7ff0ac70ea33d3080c191bc3727c1aacb5eb850b"
+      },
+      "production_change": {
+        "project": "oakestra-net-load-balancing-project",
+        "file": "cluster-service-manager/service-manager/algorithms/halo.py",
+        "method": "check_window",
+        "problem": "An oversized integer timestamp could raise OverflowError before the normal malformed-input handler.",
+        "fix": "Reuse the existing number validator for both timestamps; reject invalid input without replacing a valid stream.",
+        "new_time_validation_cases": 32,
+        "real_http_invalid_time_rejections": 12,
+        "error_status": 400,
+        "algorithm_cost_capacity_routing_or_identity_changed": false
+      },
+      "debug_tooling_fix": {
+        "file": "debug-guide/helpers/linux/load-controller.py",
+        "projects": [
+          "oakestra-net-load-balancing-project",
+          "oakestra-load-balancing-project"
+        ],
+        "problem": "High-concurrency Tsung traffic reached the soft open-file limit inherited by tmux.",
+        "fix": "Raise the soft limit to the existing hard limit only inside each workload subprocess, with an exit code retained on failure.",
+        "system_wide_limits_or_packages_changed": false,
+        "normal_workload_and_global_excess_retested_without_emfile": true,
+        "generated_bash_syntax_and_success_and_limit_failure_exit_records_tested": true,
+        "parent_process_file_limit_unchanged_verified": true
+      },
+      "structure": {
+        "modified_original_production_files_core": 5,
+        "modified_original_production_files_net": 8,
+        "new_original_integration_hooks_this_audit": 0,
+        "new_role_context_identity_fields_database_schemas_ports_or_paths_this_audit": false,
+        "halos_are_independent_per_component_process": true,
+        "core_has_one_combined_cpu_request_queue_ping_collector": true,
+        "netmanager_has_selection_and_policy_application_only": true,
+        "existing_oakestra_registration_configuration_and_registered_peers_reused": true,
+        "independent_replacement_classes_pass_the_existing_factory_contracts": true,
+        "new_test_sources_in_code_repositories": false
+      },
+      "isolated_checks": {
+        "cluster_python_cases": 84,
+        "root_python_cases": 24,
+        "debug_helper_cases_per_project": 26,
+        "dedicated_net_go_cases": 11,
+        "dedicated_core_go_cases": 18,
+        "powershell_menu_checks": 100,
+        "generated_debug_release_and_load_workspaces": 58,
+        "both_linux_modules_build_and_go_vet": true,
+        "both_balancing_race_checks": true,
+        "upstream_proxy_cache_and_containerd_tests": true,
+        "source_specific_rows_shared_capacity_conservation_kkt_and_root_excess_branches": true,
+        "reset_stale_duplicate_partial_and_malformed_input_cases": true,
+        "slow_or_panicking_callbacks_and_multiple_start_owner_guards": true,
+        "worker_root_wire_structures_agree": true
+      },
+      "real_server_checks": {
+        "simultaneous_root_cluster_core_debuggers": 3,
+        "three_layer_debug_net_revision_before_timestamp_only_fix": "f4dc4b5d1510f3df5ef85dbc7dc00453847661b4",
+        "root_and_cluster_own_thread_timers": true,
+        "core_combined_report_breakpoint_and_go_step_into_over_out": true,
+        "root_reduced_decision_and_cluster_class_thread_receive": true,
+        "parallel_duplicate_root_events_receipted": 12,
+        "parallel_malformed_root_events_rejected": 24,
+        "postfix_netmanager_mqtt_apply_install_and_actual_flow_wrr_breakpoints": true,
+        "new_breakpoint_after_continue_in_same_session": true,
+        "complete_f5_debug_release_workflows": [
+          "system_manager",
+          "root_scheduler",
+          "cluster_service_manager",
+          "NetManager"
+        ],
+        "release_stdout_reaches_console_and_service_survives_console_stop": true,
+        "identity_and_parent_checks": [
+          {
+            "host": "oak-cluster-a",
+            "existing_core_and_net_cluster_identity_agree": true,
+            "root_parent_from_existing_environment": true,
+            "registered_cluster_id_reused": true
+          },
+          {
+            "host": "oak-cluster-b",
+            "existing_core_and_net_cluster_identity_agree": true,
+            "root_parent_from_existing_environment": true,
+            "registered_cluster_id_reused": true
+          },
+          {
+            "host": "oak-worker-a1",
+            "same_parent_in_existing_core_and_net_configuration": true,
+            "parent_is_a_registered_cluster": true
+          },
+          {
+            "host": "oak-worker-a2",
+            "same_parent_in_existing_core_and_net_configuration": true,
+            "parent_is_a_registered_cluster": true
+          },
+          {
+            "host": "oak-worker-b1",
+            "same_parent_in_existing_core_and_net_configuration": true,
+            "parent_is_a_registered_cluster": true
+          },
+          {
+            "host": "oak-worker-b2",
+            "same_parent_in_existing_core_and_net_configuration": true,
+            "parent_is_a_registered_cluster": true
+          }
+        ],
+        "latest_source_release_mqtt_reports": 167,
+        "latest_source_release_combined_windows": 31,
+        "latest_source_release_verified_cpu_windows": 55,
+        "local_external_capacity_and_global_overload_policies_observed": true,
+        "cold_start_warmup_can_timeout_and_is_not_steady_state": true,
+        "all_nonempty_rows_normalized": true,
+        "actual_tsung_load_in_tmux": true,
+        "http_outcomes_by_phase": [
+          {
+            "phase": "calibration",
+            "http_200": 1350,
+            "reported_error_events": 0,
+            "soft_open_file_limit": 524288,
+            "whole_load_duration_seconds": null,
+            "observed_started_sessions": 1350,
+            "observed_finished_sessions": 1350,
+            "counters": {
+              "users_count": 1350,
+              "finish_users_count": 1350,
+              "200": 1350
+            }
+          },
+          {
+            "phase": "warmup",
+            "http_200": 189,
+            "reported_error_events": 11,
+            "soft_open_file_limit": 524288,
+            "whole_load_duration_seconds": null,
+            "observed_started_sessions": 200,
+            "observed_finished_sessions": 200,
+            "counters": {
+              "users_count": 200,
+              "finish_users_count": 200,
+              "200": 189,
+              "error_timeout": 11
+            }
+          },
+          {
+            "phase": "local",
+            "http_200": 283,
+            "reported_error_events": 0,
+            "soft_open_file_limit": 524288,
+            "whole_load_duration_seconds": null,
+            "observed_started_sessions": 283,
+            "observed_finished_sessions": 283,
+            "counters": {
+              "users_count": 283,
+              "finish_users_count": 283,
+              "200": 283
+            }
+          },
+          {
+            "phase": "overflow",
+            "http_200": 2814,
+            "reported_error_events": 0,
+            "soft_open_file_limit": 524288,
+            "whole_load_duration_seconds": null,
+            "observed_started_sessions": 2814,
+            "observed_finished_sessions": 2814,
+            "counters": {
+              "users_count": 2814,
+              "finish_users_count": 2814,
+              "200": 2814
+            }
+          },
+          {
+            "phase": "global-overload",
+            "http_200": 1118,
+            "reported_error_events": 1696,
+            "soft_open_file_limit": 524288,
+            "whole_load_duration_seconds": 35,
+            "observed_started_sessions": 2814,
+            "observed_finished_sessions": 2814,
+            "counters": {
+              "users_count": 2814,
+              "finish_users_count": 2814,
+              "200": 1118,
+              "502": 109,
+              "error_timeout": 1587
+            }
+          },
+          {
+            "phase": "recovery",
+            "http_200": 150,
+            "reported_error_events": 0,
+            "soft_open_file_limit": 524288,
+            "whole_load_duration_seconds": null,
+            "observed_started_sessions": 150,
+            "observed_finished_sessions": 150,
+            "counters": {
+              "users_count": 150,
+              "finish_users_count": 150,
+              "200": 150
+            }
+          }
+        ],
+        "reported_error_counters_can_overlap_and_are_not_unique_failed_requests": true,
+        "policy_status_counts": {
+          "capacity": 13,
+          "local": 66,
+          "local_fallback": 7,
+          "overload": 1,
+          "unavailable": 6
+        },
+        "eight_hosts_28_source_release_backends_ready": true,
+        "owned_app_load_image_observers_and_debuggers_removed": true,
+        "installed_server_tools_unchanged": true
+      },
+      "documentation": {
+        "english_guides_checked_per_project": 5,
+        "links_and_thesis_labels_checked": true,
+        "stale_manual_test_count_paragraph_replaced_with_current_record_reference": true,
+        "no_private_lab_ips_or_passwords_in_tracked_files": true
+      },
+      "scope": "Functional and regression checks within the documented IPv4 semantic network and instrumented-container contract. Intentional overload may produce delayed or failed requests. Equal excess routing is temporary best effort, not a queue-stability or latency-reduction guarantee. Test results do not prove arbitrary future callbacks or every possible environment correct.",
+      "load_test_configuration": {
+        "idle_timeout_ms": 5000,
+        "global_ack_timeout_ms": 5000,
+        "connect_timeout_ms": 3000,
+        "max_retries": 0,
+        "reference": "https://tsung.readthedocs.io/en/stable/conf-options.html",
+        "whole_load_duration": "global stress uses its arrival duration plus 15 seconds; other phases end naturally. Any sessions still active at the explicit stress limit can be ended there.",
+        "mqtt_observer_window_seconds": 600,
+        "duration_reference": "https://tsung.readthedocs.io/en/stable/conf-load.html",
+        "initial_unbounded_client_overload_exceeded_the_private_harness_deadline": true
+      }
     }
   ],
   "current_organization": "Unified Core telemetry, selection-only NetManager, class-owned coalesced control updates and coherent cycle snapshots. Earlier entries describe their own source revisions."
