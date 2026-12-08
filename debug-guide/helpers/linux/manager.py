@@ -63,10 +63,22 @@ if (source / 'algorithms/types.py').is_file() and (source / 'algorithms/__init__
                     if isinstance(n, ast.ClassDef) and n.name == cls.__name__ and n.lineno == line)
         required = {name: value for name, value in vars(Algorithm).items()
                     if not name.startswith('_') and callable(value)}
+        def deferred_callback(value):
+            # These hooks are called synchronously. Returning a coroutine or
+            # generator would otherwise leave its body unexecuted.
+            candidates = [value]
+            if not inspect.isroutine(value):
+                candidates.append(getattr(value, '__call__', None))
+            return any(inspect.iscoroutinefunction(fn) or inspect.isgeneratorfunction(fn)
+                       or inspect.isasyncgenfunction(fn) for fn in candidates)
+
         seen = set()
         for method in node.body:
-            if isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)) and method.name in required:
-                if method.name in seen:
+            if isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                # A property setter/deleter intentionally reuses its property name.
+                accessor = any(isinstance(d, ast.Attribute) and d.attr in ('setter', 'deleter')
+                               for d in method.decorator_list)
+                if method.name in seen and not accessor:
                     error(path, method.lineno, f'duplicate method {cls.__name__}.{method.name}')
                 seen.add(method.name)
         for name, prototype in required.items():
@@ -74,12 +86,68 @@ if (source / 'algorithms/types.py').is_file() and (source / 'algorithms/__init__
             if not callable(actual):
                 error(path, line, f'{cls.__name__} is missing required method {name}')
                 continue
+            if deferred_callback(actual):
+                error(path, line, f'{cls.__name__}.{name} must be a synchronous callback, not async/generator')
+                continue
             parameters = list(inspect.signature(prototype).parameters.values())[1:]
             args = [None for p in parameters if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
             kwargs = {p.name: None for p in parameters if p.kind == p.KEYWORD_ONLY}
             try: inspect.signature(actual).bind(*args, **kwargs)
             except TypeError as exc:
                 error(path, line, f'incompatible method {cls.__name__}.{name}: {exc}')
+
+        parents = {child: parent for parent in ast.walk(node) for child in ast.iter_child_nodes(parent)}
+        def self_attribute(value, name):
+            return (isinstance(value, ast.Attribute) and isinstance(value.value, ast.Name)
+                    and value.value.id == 'self' and value.attr == name)
+
+        def optional_guard(test, name):
+            if self_attribute(test, name):
+                return True
+            if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And):
+                return any(optional_guard(value, name) for value in test.values)
+            if (isinstance(test, ast.Call) and isinstance(test.func, ast.Name)
+                    and test.func.id == 'callable' and len(test.args) == 1):
+                return self_attribute(test.args[0], name)
+            return (isinstance(test, ast.Compare) and len(test.ops) == 1
+                    and isinstance(test.ops[0], ast.IsNot) and self_attribute(test.left, name)
+                    and isinstance(test.comparators[0], ast.Constant)
+                    and test.comparators[0].value is None)
+
+        def guarded(call, name):
+            child = call
+            while child in parents:
+                parent = parents[child]
+                if isinstance(parent, ast.If) and child in parent.body and optional_guard(parent.test, name):
+                    return True
+                child = parent
+            return False
+
+        for call in ast.walk(node):
+            if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+                    and isinstance(call.func.value, ast.Name) and call.func.value.id == 'self'):
+                continue
+            name = call.func.attr
+            actual = getattr(default, name, None)
+            if actual is None and hasattr(default, name) and guarded(call, name):
+                continue
+            if not callable(actual):
+                error(path, call.lineno, f'callback self.{name} is missing or not callable')
+                continue
+            if deferred_callback(actual):
+                error(path, call.lineno, f'callback self.{name} must be synchronous')
+                continue
+            # Expanded arguments are determined at runtime, so do not invent a signature.
+            if any(isinstance(arg, ast.Starred) for arg in call.args) or any(kw.arg is None for kw in call.keywords):
+                continue
+            try:
+                signature = inspect.signature(actual)
+            except (TypeError, ValueError):
+                continue
+            try:
+                signature.bind(*[None] * len(call.args), **{kw.arg: None for kw in call.keywords})
+            except TypeError as exc:
+                error(path, call.lineno, f'incompatible call self.{name}: {exc}')
     except Exception as exc:
         traceback.print_exc()
         error(source / 'algorithms/__init__.py', 1, f'algorithm import/check failed: {type(exc).__name__}: {exc}')
@@ -305,10 +373,13 @@ def restore(name):
 def start(name, baseline=False):
     c = COMPONENTS[name]
     folder, statefile, file = paths(name)
-    # Build and validate before restore/stop/rename/recreate touches a service.
+    # A second window must not take over an existing or interrupted session.
+    # Explicit Stop/restore is the only operation that releases its ownership.
+    current = inspect(name)
+    if statefile.exists() or (current and current['Config'].get('Labels', {}).get('oak.debug') == 'true'):
+        raise RuntimeError(name + ': a debugger owns this component; Stop it or run restore first')
+    # Build and validate before stop/rename/recreate touches a service.
     image = build(name, release=baseline)
-    if statefile.exists():
-        restore(name)
     repeat_baseline = False
     if baseline:
         statefile = folder / 'source-state.json'

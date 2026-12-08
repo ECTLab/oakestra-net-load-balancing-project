@@ -132,6 +132,9 @@ def main():
                           'peer_mode':'preserve tracked debuggers; prepare other source releases','selected_mode':'debug or release'},indent=2));return
     PASSWORDS = read_passwords()
     if not PASSWORDS and not os.environ.get('SSHPASS'):p.error('Open Develop.ps1 to provide saved credentials; no services have been changed')
+    # Reject a second owner before building or preparing other components.
+    if peer_debugger(ROOT, a.component, c):
+        raise RuntimeError(a.component + ': a debugger already owns this target; Stop it or run restore first')
     # Reject invalid selected source before preparing/deploying any peers.
     print('OAK: checking selected source before peer preparation', flush=True)
     if c.get('worker'):

@@ -10,6 +10,7 @@ import shlex
 import subprocess
 import sys
 import time
+import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
 STATE = Path('/run/oakestra-worker-debug.json')
@@ -36,35 +37,42 @@ def restore():
         run('systemctl', 'restart', 'nodeengine')
     STATE.unlink()
     print('Installed worker services restored; no installed binary was changed')
-def resume():
-    # NetManager must create its registration socket before NodeEngine starts.
-    # Editor startup or an early breakpoint may take longer than one minute.
-    while STATE.exists():
-        if not STATE.exists():
-            return
+def session_state(session_id):
+    """Read one complete ownership record; an old helper cannot adopt a new run."""
+    try:
         state = json.loads(STATE.read_text())
-        if state['component'] != 'NetManager':
+    except FileNotFoundError:
+        return None
+    if not isinstance(state, dict):
+        raise RuntimeError('Invalid worker ownership record; inspect it before recovery')
+    return state if state.get('session_id') == session_id else None
+
+
+def resume(session_id):
+    # Starting the editor or an early breakpoint may take longer than one minute.
+    while True:
+        state = session_state(session_id)
+        if state is None or state['component'] != 'NetManager':
             return
         if Path('/etc/netmanager/netmanager.sock').is_socket():
-            # NodeEngine is a required peer even if its previous attempt failed.
-            run('systemctl', 'start', 'nodeengine')
+            # NodeEngine is required even if its previous attempt failed.
+            # Serialize with Stop so a retired helper cannot restart a peer.
+            with open('/run/oakestra-worker-debug.lock', 'w') as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                if session_state(session_id) is None:
+                    return
+                run('systemctl', 'start', 'nodeengine')
             print('NodeEngine started for the prepared NetManager debugger', flush=True)
-            try:
-                owner_inode = STATE.stat().st_ino
-            except FileNotFoundError:
-                return
-            watch_debugger(owner_inode)
+            watch_debugger(session_id)
             return
         time.sleep(0.4)
 
-def watch_debugger(owner_inode):
-    """Recover when closing the editor skips its postDebugTask."""
+
+def watch_debugger(session_id):
+    """Recover the owned target when closing the editor skips postDebugTask."""
     binary = str(ROOT / 'debug-guide/.runtime/NetManager')
     last_seen = time.monotonic()
-    def same_owner():
-        try: return STATE.stat().st_ino == owner_inode
-        except FileNotFoundError: return False
-    while same_owner():
+    while session_state(session_id) is not None:
         alive = False
         for process in Path('/proc').glob('[0-9]*/exe'):
             try:
@@ -78,11 +86,13 @@ def watch_debugger(owner_inode):
         elif time.monotonic() - last_seen > 5:
             with open('/run/oakestra-worker-debug.lock', 'w') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
-                if same_owner():
+                if session_state(session_id) is not None:
                     print('Debugger target exited; restoring worker services', flush=True)
+                    # End the old task while its ownership is still locked.
+                    # A new run cannot have its console stopped by this helper.
+                    run(sys.executable, str(ROOT / 'debug-guide/helpers/linux/console.py'),
+                        'stop', 'NetManager')
                     restore()
-            run(sys.executable, str(ROOT / 'debug-guide/helpers/linux/console.py'),
-                'stop', 'NetManager')
             return
         time.sleep(0.5)
 
@@ -94,14 +104,17 @@ def prepare(component):
             raise RuntimeError('Not an installed worker: missing ' + config)
     if component=='nodeengined' and (ROOT/'debug-guide/helpers/linux/migrate-worker-config.py').exists():
         run(sys.executable,str(ROOT/'debug-guide/helpers/linux/migrate-worker-config.py'))
-    state = {'component': component, 'nodeengine': active('nodeengine'), 'netmanager': active('netmanager')}
+    state = {'component': component, 'nodeengine': active('nodeengine'), 'netmanager': active('netmanager'),
+             'session_id': uuid.uuid4().hex}
     if component == 'NetManager':
         status = subprocess.run(['systemctl', 'is-enabled', 'netmanager'], capture_output=True, text=True).stdout.strip()
         if status.startswith('masked'):
             raise RuntimeError('NetManager was already masked; preserve that state and stop')
         if DROPIN.exists():
             raise RuntimeError('A debug drop-in already exists; recover it first')
-    STATE.write_text(json.dumps(state) + '\n'); STATE.chmod(0o600)
+    temporary = STATE.with_name(STATE.name + '.' + state['session_id'] + '.tmp')
+    temporary.write_text(json.dumps(state) + '\n'); temporary.chmod(0o600)
+    os.replace(temporary, STATE)
     try:
         run('systemctl', 'stop', 'nodeengine')
         if component == 'NetManager':
@@ -117,7 +130,8 @@ def prepare(component):
             logfile = RELEASE_STATE.parent / 'worker-resume.log'
             with logfile.open('ab') as output:
                 logfile.chmod(0o600)
-                subprocess.Popen([sys.executable, str(Path(__file__).resolve()), 'resume'],
+                subprocess.Popen([sys.executable, str(Path(__file__).resolve()), 'resume',
+                                  '--session', state['session_id']],
                                  start_new_session=True, stdin=subprocess.DEVNULL,
                                  stdout=output, stderr=output)
     except BaseException:
@@ -180,11 +194,14 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('action', choices=['prepare', 'restore', 'resume', 'release', 'ensure'])
     p.add_argument('component', nargs='?', choices=['NetManager', 'nodeengined'])
+    p.add_argument('--session', help=argparse.SUPPRESS)
     a = p.parse_args()
     if os.geteuid() != 0:
         p.error('Run as root on a worker')
     if a.action == 'resume':
-        resume(); return
+        if not a.session:
+            p.error('resume requires its prepared session identity')
+        resume(a.session); return
     with open('/run/oakestra-worker-debug.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if a.action == 'restore': restore()
