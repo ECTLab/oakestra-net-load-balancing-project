@@ -27,7 +27,6 @@ class Halo:
         self._pending: dict[str, tuple[dict, ClusterSummary]] = {}
         self._reports: dict[str, tuple[dict, ClusterSummary]] = {}
         self._streams: dict[str, dict] = {}
-        self._revision = 0
         self._published_basis: dict = {}
         self._cycle_lock = Lock()
         self._outbox: dict[str, tuple[dict, ClusterUpdate]] = {}
@@ -180,7 +179,6 @@ class Halo:
             self._streams[key] = {"epoch": report.epoch, "sequence": report.sequence,
                                   "generated_at": report.generated_at, "retired": retired}
             self._pending[key] = (deepcopy(cluster), deepcopy(report))
-            self._revision += 1
             self._wake.set()
 
     def tick(self) -> None:
@@ -190,7 +188,6 @@ class Halo:
         try:
             with self._lock:
                 reports, self._pending = self._pending, {}
-                revision = self._revision
             for cluster, report in reports.values():
                 self.process_cluster_report(cluster, report)
             now = time.time()
@@ -215,8 +212,8 @@ class Halo:
                 else:
                     decisions.append(self.allocate(service, summaries))
             with self._lock:
-                if revision != self._revision:
-                    return
+                # The basis names the reports used by this decision. New
+                # summaries wait for the next cycle instead of cancelling it.
                 self._published_basis = basis
                 self._sequence += 1
             expiry = min((r.valid_until for _, r in live.values()), default=now + 15)

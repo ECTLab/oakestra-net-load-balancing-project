@@ -359,8 +359,9 @@ class Halo:
                     plan["valid_until"] <= now for plan in self._plans.values()):
                 plans = self.build_plans(now)
                 with self._lock:
-                    if revision != self._revision:
-                        return  # A new input arrived during the solve; publish no obsolete plan.
+                    # These plans use the reports taken at the start of this
+                    # cycle. New arrivals remain pending for the next cycle;
+                    # requiring a quiet input stream could prevent publication.
                     self._plans = plans
                     self._planned_revision = revision
                     self._sequence += 1
