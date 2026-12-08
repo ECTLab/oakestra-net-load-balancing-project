@@ -200,3 +200,22 @@ func TestHaloIndependentProbeSchedule(t *testing.T) {
 		}
 	}
 }
+
+func TestHaloLongProbeIntervalUsesItsOwnLease(t *testing.T) {
+	h := &Halo{}
+	h.mu.Lock()
+	h.initializeLocked()
+	now := unixSeconds(time.Now())
+	h.pings["127.0.0.1"] = PathPing{HostIP: "127.0.0.1", RTTSeconds: .001, Samples: 3,
+		MeasuredAt: now - 120, ValidUntil: now + 300}
+	h.pings["127.0.0.2"] = PathPing{HostIP: "127.0.0.2", RTTSeconds: .001, Samples: 3,
+		MeasuredAt: now - 120, ValidUntil: now - 1}
+	h.mu.Unlock()
+	report := h.Report()
+	if len(report.Paths) != 1 || report.Paths[0].HostIP != "127.0.0.1" {
+		t.Fatal("independent ping lease was not honored", report)
+	}
+	if len(h.pings) != 1 {
+		t.Fatal("expired probe entries were not removed")
+	}
+}

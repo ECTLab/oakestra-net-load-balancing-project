@@ -56,9 +56,10 @@ func (h *Halo) probeTargets(ctx context.Context, interval time.Duration) {
 						}
 					}
 					if samples > 0 {
+						measuredAt := unixSeconds(time.Now())
 						h.mu.Lock()
 						h.pings[target.HostIP] = PathPing{HostIP: target.HostIP, RTTSeconds: total / float64(samples),
-							Samples: samples, MeasuredAt: unixSeconds(time.Now())}
+							Samples: samples, MeasuredAt: measuredAt, ValidUntil: measuredAt + 3*interval.Seconds()}
 						h.mu.Unlock()
 					}
 				}

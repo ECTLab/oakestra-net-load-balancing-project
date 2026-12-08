@@ -1,12 +1,12 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 import time
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 
 from algorithms.halo import Halo
-from algorithms.types import ClusterSummary
+from algorithms.types import ClusterSummary, ClusterUpdate
 
 
 def summary(sequence=1):
@@ -60,3 +60,12 @@ def test_summary_may_only_advertise_registered_local_instances():
     assert not Halo.authorized_summary("B", reduced, jobs)
     reduced["instances"][0]["namespace_ip"] = "10.1.0.99"
     assert not Halo.authorized_summary("A", reduced, jobs)
+
+
+def test_sender_thread_start_failure_releases_cluster_ownership():
+    algorithm = Halo()
+    with patch("algorithms.halo.Thread") as thread:
+        thread.return_value.start.side_effect = RuntimeError("thread limit")
+        with pytest.raises(RuntimeError, match="thread limit"):
+            algorithm.send_to_cluster({"cluster_id": "A"}, ClusterUpdate())
+    assert "A" not in algorithm._senders

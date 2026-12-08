@@ -17,6 +17,7 @@ type PathPing struct {
 	RTTSeconds float64 `json:"rtt_seconds"`
 	Samples    int     `json:"samples"`
 	MeasuredAt float64 `json:"measured_at"`
+	ValidUntil float64 `json:"valid_until"`
 }
 
 type ProbeTarget struct {

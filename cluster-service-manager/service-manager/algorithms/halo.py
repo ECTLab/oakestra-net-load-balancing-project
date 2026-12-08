@@ -54,6 +54,7 @@ class Halo:
         self._outbox: ClusterSummary | None = None
         self._sending_root = False
         self._summary: ClusterSummary | None = None
+        self._published_workers: set[str] = set()
 
     @staticmethod
     def number(value, name: str, *, positive: bool = False) -> float:
@@ -350,11 +351,14 @@ class Halo:
             if self._sending_root:
                 return
             self._sending_root = True
-        Thread(target=self.flush_root_outbox, name="halo-root-sender", daemon=True).start()
+        try:
+            Thread(target=self.flush_root_outbox, name="halo-root-sender", daemon=True).start()
+        except Exception:
+            with self._lock:
+                self._sending_root = False
+            raise
 
     def flush_root_outbox(self) -> None:
-        from interfaces import root_service_manager_requests
-
         while True:
             with self._lock:
                 summary, self._outbox = self._outbox, None
@@ -362,6 +366,8 @@ class Halo:
                     self._sending_root = False
                     return
             try:
+                from interfaces import root_service_manager_requests
+
                 root_service_manager_requests.root_balancing_report(asdict(summary))
             except Exception:
                 logging.getLogger("cluster_service_manager").exception("HALO root send failed")
@@ -542,10 +548,13 @@ class Halo:
         source["path_valid_until"] = now + 15
         for instance in instances:
             ping = pings.get(instance["host_ip"])
-            if ping is None or ping["measured_at"] + 90 <= now:
+            if ping is None:
+                raise ValueError("A destination has no fresh measured ping")
+            ping_expiry = ping.get("valid_until", ping["measured_at"] + 90)
+            if ping_expiry <= now:
                 raise ValueError("A destination has no fresh measured ping")
             rtt = self.number(ping["rtt_seconds"], "ping RTT")
-            source["path_valid_until"] = min(source["path_valid_until"], ping["measured_at"] + 90)
+            source["path_valid_until"] = min(source["path_valid_until"], ping_expiry)
             self.number(ping["samples"], "ping samples", positive=True)
             outcome = outcomes.get(instance["instance_ip"]) or outcomes.get(instance["namespace_ip"])
             failure = self.unobserved_failure_rate  # An explicit assumption, not a measured zero.
@@ -591,6 +600,8 @@ class Halo:
             timestamp = self.number(item["measured_at"], "probe timestamp", positive=True)
             if timestamp > now + 1:
                 raise ValueError("Future ping observation")
+            if "valid_until" in item and self.number(item["valid_until"], "ping expiry") <= timestamp:
+                raise ValueError("Invalid ping observation lease")
 
     def validate_decisions(self, decisions: list[dict]) -> None:
         seen = set()
@@ -632,12 +643,13 @@ class Halo:
             for item in plan["instances"]]} for name, plan in sorted(self._plans.items())]
         expiry = min((p["valid_until"] for p in self._plans.values()), default=now + 15)
         return ClusterSummary(epoch=self._epoch, sequence=self._sequence, generated_at=now,
-                              valid_until=expiry, services=services)
+                              valid_until=min(now + 15, expiry), services=services)
 
     def compatible_external(self, service: str, now: float) -> dict | None:
         update, summary = self._root_update, self._summary
-        if (update is None or summary is None or update.valid_until <= now
-                or self._planned_revision != self._revision):
+        # Pending observations do not replace the published local plan. A root
+        # response remains compatible until that plan's summary version changes.
+        if update is None or summary is None or update.valid_until <= now:
             return None
         own_ids = [cluster_id for cluster_id, basis in update.basis.items()
                    if basis == {"epoch": summary.epoch, "sequence": summary.sequence}]
@@ -673,11 +685,14 @@ class Halo:
         if self._root_update and any(row["status"] in {"capacity", "overload"}
                                      for rows in grouped.values() for row in rows):
             expiry = min(expiry, self._root_update.valid_until)
-        for worker_id, rows in grouped.items():
+        # Send an empty complete snapshot once when the final source disappears.
+        # This also stops probes left over from the removed application.
+        for worker_id in sorted(set(grouped) | self._published_workers):
             self.send_to_worker(worker_id, WorkerUpdate(
                 epoch=self._epoch, sequence=self._sequence, generated_at=now,
-                valid_until=max(now + .1, expiry), rows=rows,
+                valid_until=min(now + 15, max(now + .1, expiry)), rows=grouped.get(worker_id, []),
                 probes=list(probes.get(worker_id, {}).values())))
+        self._published_workers = set(grouped)
 
     def send_to_worker(self, worker_id: str, update: WorkerUpdate) -> None:
         # Resolve the existing adapter after MQTT initialization, without an

@@ -120,9 +120,11 @@ func (h *Halo) Report() Report {
 	result := Report{Schema: 1, Kind: "paths", Epoch: h.epoch, Sequence: h.sequence,
 		Start: h.lastReport, End: now, Paths: make([]PathPing, 0, len(h.pings))}
 	h.lastReport = now
-	for _, ping := range h.pings {
-		if ping.MeasuredAt+90 > now {
+	for host, ping := range h.pings {
+		if ping.ValidUntil > now {
 			result.Paths = append(result.Paths, ping)
+		} else {
+			delete(h.pings, host)
 		}
 	}
 	sort.Slice(result.Paths, func(i, j int) bool { return result.Paths[i].HostIP < result.Paths[j].HostIP })

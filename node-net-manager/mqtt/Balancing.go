@@ -12,6 +12,10 @@ import (
 // The worker class calls this adapter asynchronously; no sampling timer is
 // introduced here.
 func (netmqtt *NetMqttClient) PublishBalancingReport(report balancing.Report) {
+	if netmqtt == nil || netmqtt.mainMqttClient == nil || !netmqtt.mainMqttClient.IsConnectionOpen() {
+		logger.ErrorLogger().Print("Balancing report skipped: MQTT is disconnected")
+		return
+	}
 	payload, err := json.Marshal(report)
 	if err != nil {
 		logger.ErrorLogger().Printf("Balancing report: %v", err)

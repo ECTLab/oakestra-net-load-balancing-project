@@ -246,12 +246,15 @@ class Halo:
             if key in self._senders:
                 return
             self._senders.add(key)
-        Thread(target=self.flush_cluster_outbox, args=(key,),
-               name="halo-cluster-sender", daemon=True).start()
+        try:
+            Thread(target=self.flush_cluster_outbox, args=(key,),
+                   name="halo-cluster-sender", daemon=True).start()
+        except Exception:
+            with self._lock:
+                self._senders.discard(key)
+            raise
 
     def flush_cluster_outbox(self, key: str) -> None:
-        from interfaces import clusters_interface
-
         while True:
             with self._lock:
                 item = self._outbox.pop(key, None)
@@ -260,6 +263,8 @@ class Halo:
                     return
             cluster, update = item
             try:
+                from interfaces import clusters_interface
+
                 clusters_interface.notify_balancing_update(cluster["cluster_address"],
                                                             cluster["cluster_port"], asdict(update))
             except Exception:

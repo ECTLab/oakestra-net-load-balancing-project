@@ -1,12 +1,12 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 import time
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 
 from algorithms.halo import Halo
-from algorithms.types import RootUpdate, WorkerReport
+from algorithms.types import ClusterSummary, RootUpdate, WorkerReport
 
 
 def report(sequence=1, kind="paths", epoch="worker"):
@@ -117,6 +117,11 @@ def test_measured_windows_to_summary_to_compatible_external_policy():
         "instances": [{"id": "web/2/10.2.1.1", "namespace_ip": "10.1.2.1", "instance_ip": "10.2.1.1", "share": 1}]}]}
     update = RootUpdate(epoch="root", sequence=1, generated_at=now, valid_until=now + 10,
         basis={"A": {"epoch": summary.epoch, "sequence": summary.sequence}}, services=[decision])
+    # A queued new ping has not replaced the published plan. The matching root
+    # reply must remain usable while that next measurement waits for the timer.
+    algorithm.on_worker_report("source-worker", WorkerReport(kind="paths", epoch="network", sequence=2,
+        start=now - 5, end=now, paths=[{"host_ip": "192.0.2.1", "rtt_seconds": .001,
+                                      "samples": 3, "measured_at": now}]))
     algorithm.on_root_update(update)
     row = algorithm.send_to_worker.call_args.args[1].rows[0]
     assert row["status"] == "capacity"
@@ -130,3 +135,24 @@ def test_measured_windows_to_summary_to_compatible_external_policy():
     algorithm.tick()
     row = algorithm.send_to_worker.call_args.args[1].rows[0]
     assert row["status"] == "local" and len(row["weights"]) == 1 and row["weights"][0]["weight"] == 1
+
+
+def test_last_source_removal_clears_the_worker_policy_and_probes_once():
+    algorithm = Halo()
+    algorithm.catalog = Mock(return_value=({}, {"worker"}))
+    algorithm.send_to_worker = Mock()
+    algorithm._published_workers = {"worker"}
+    algorithm.publish_weights(time.time())
+    worker, update = algorithm.send_to_worker.call_args.args
+    assert worker == "worker" and update.rows == [] and update.probes == []
+    algorithm.publish_weights(time.time())
+    algorithm.send_to_worker.assert_called_once()
+
+
+def test_sender_thread_start_failure_releases_ownership():
+    algorithm = Halo()
+    with patch("algorithms.halo.Thread") as thread:
+        thread.return_value.start.side_effect = RuntimeError("thread limit")
+        with pytest.raises(RuntimeError, match="thread limit"):
+            algorithm.send_to_root(ClusterSummary())
+    assert not algorithm._sending_root
