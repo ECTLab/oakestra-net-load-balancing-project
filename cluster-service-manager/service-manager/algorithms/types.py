@@ -4,8 +4,9 @@ from typing import Protocol
 
 @dataclass(frozen=True)
 class WorkerReport:
+    """One NodeEngine window; paths-only reports remain accepted during upgrades."""
     schema: int = 1
-    kind: str = "paths"
+    kind: str = "telemetry"
     epoch: str = ""
     sequence: int = 0
     start: float = 0.0
@@ -17,6 +18,7 @@ class WorkerReport:
 
 @dataclass(frozen=True)
 class ClusterSummary:
+    """Only destination identities, remaining capacity and local overflow cross root."""
     schema: int = 1
     epoch: str = ""
     sequence: int = 0
@@ -27,6 +29,7 @@ class ClusterSummary:
 
 @dataclass(frozen=True)
 class RootUpdate:
+    """Common external shares with the local summary versions used to compute them."""
     schema: int = 1
     epoch: str = ""
     sequence: int = 0
@@ -38,6 +41,7 @@ class RootUpdate:
 
 @dataclass(frozen=True)
 class WorkerUpdate:
+    """Complete weight rows for NetManager and probe targets for Core NodeEngine."""
     schema: int = 1
     epoch: str = ""
     sequence: int = 0

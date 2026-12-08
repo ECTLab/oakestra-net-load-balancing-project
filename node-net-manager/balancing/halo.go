@@ -7,6 +7,7 @@ import (
 	"log"
 	"math"
 	"net/netip"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -28,7 +29,7 @@ type Halo struct {
 	Random
 	mu          sync.Mutex
 	rows        map[string]*weightedRow
-	managed     map[string]bool
+	managed     map[string]bool // Service name + VIP; a reused VIP is a new service.
 	updateEpoch string
 	updateSeq   uint64
 	generatedAt float64
@@ -39,6 +40,8 @@ type Halo struct {
 func unixSeconds(now time.Time) float64    { return float64(now.UnixNano()) / 1e9 }
 func finite(value float64) bool            { return !math.IsNaN(value) && !math.IsInf(value, 0) }
 func rowKey(source, service string) string { return source + "|" + service }
+
+func managedKey(service, address string) string { return service + "|" + address }
 
 // -----------------------------------------------------------------------------
 // Initialization
@@ -58,6 +61,7 @@ func (h *Halo) initializeLocked() {
 // Incoming policies and runtime validation
 // -----------------------------------------------------------------------------
 
+// Apply is the MQTT entry point; rejected updates leave the last valid rows intact.
 func (h *Halo) Apply(update Update) {
 	if update.Epoch == "" {
 		return
@@ -86,7 +90,7 @@ func (h *Halo) Install(update Update) error {
 			return errors.New("duplicate source/service row")
 		}
 		rows[key] = &weightedRow{row: row, scores: make([]float64, len(row.Weights))}
-		managed[row.ServiceIP] = true
+		managed[managedKey(row.Service, row.ServiceIP)] = true
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -108,12 +112,22 @@ func (h *Halo) Install(update Update) error {
 	for service := range managed {
 		h.managed[service] = true
 	}
+	// A periodic lease refresh must not restart WRR. Otherwise low-rate traffic
+	// can repeatedly miss a small positive weight. Changed rows start new scores.
+	for key, next := range rows {
+		previous := h.rows[key]
+		if previous != nil && previous.row.Service == next.row.Service &&
+			previous.row.Status == next.row.Status && slices.Equal(previous.row.Weights, next.row.Weights) {
+			next.scores = previous.scores
+		}
+	}
 	h.rows = rows
 	h.updateEpoch, h.updateSeq = update.Epoch, update.Sequence
 	h.generatedAt, h.validUntil = update.GeneratedAt, update.ValidUntil
 	return nil
 }
 
+// validateRow copies and sorts destinations before the shared policy is changed.
 func validateRow(row *WeightRow) error {
 	source, err := netip.ParseAddr(row.SourceIP)
 	if err != nil {
@@ -161,6 +175,7 @@ func validateRow(row *WeightRow) error {
 // Source-specific smooth weighted round robin
 // -----------------------------------------------------------------------------
 
+// Pick keeps Algorithm compatibility; managed caller rows use PickForSource.
 func (h *Halo) Pick(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) int {
 	return h.PickForSource(netip.Addr{}, serviceIP, candidates)
 }
@@ -180,7 +195,7 @@ func (h *Halo) PickForSource(sourceIP, serviceIP netip.Addr, candidates []TableE
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.initializeLocked()
-	if !h.managed[serviceIP.Unmap().String()] {
+	if !h.managed[managedKey(candidates[0].JobName, serviceIP.Unmap().String())] {
 		return h.Random.Pick(serviceIP, candidates)
 	}
 	weighted := h.rows[rowKey(sourceIP.Unmap().String(), serviceIP.Unmap().String())]
@@ -188,6 +203,8 @@ func (h *Halo) PickForSource(sourceIP, serviceIP netip.Addr, candidates []TableE
 		return -1
 	}
 	indices := make([]int, len(weighted.row.Weights))
+	// Every positive weight must resolve to exactly one current route. Do not
+	// redistribute a missing destination's share among the remaining routes.
 	for w, weight := range weighted.row.Weights {
 		indices[w] = -1
 		for index := range candidates {
@@ -207,6 +224,8 @@ func (h *Halo) PickForSource(sourceIP, serviceIP netip.Addr, candidates []TableE
 		}
 	}
 	winner, total := -1, 0.0
+	// Smooth WRR adds each share, chooses the largest score and subtracts one
+	// complete row from that winner. Scores carry forward to the next new flow.
 	for index, weight := range weighted.row.Weights {
 		weighted.scores[index] += weight.Weight
 		total += weight.Weight

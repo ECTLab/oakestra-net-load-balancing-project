@@ -1,7 +1,6 @@
 import os
 import socket
 import logging
-from threading import Thread
 from flask import Flask, request
 from flask_socketio import SocketIO
 
@@ -39,9 +38,11 @@ def balancing_update():
         return "Invalid update", 400
     try:
         update = RootUpdate(**data)
-    except TypeError:
+        # The class validates and queues one latest update; its own loop applies it.
+        balancing.on_root_update(update)
+    except (TypeError, ValueError, KeyError) as error:
+        logger.warning("HALO root update rejected: %s", error)
         return "Invalid update fields", 400
-    Thread(target=balancing.on_root_update, args=(update,), daemon=True).start()
     return {}, 202
 
 

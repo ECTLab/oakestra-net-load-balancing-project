@@ -11,7 +11,7 @@ from algorithms.types import ClusterSummary, ClusterUpdate
 
 
 class Halo:
-    """Compute common external shares using only locally reserved spare capacity."""
+    """Distribute overflow using capacity left after each cluster's local plan."""
 
     def __init__(self, interval_seconds: float = 5.0):
         if not math.isfinite(interval_seconds) or interval_seconds <= 0:
@@ -23,6 +23,7 @@ class Halo:
         self._wake = Event()
         self._lock = Lock()
         self._thread: Thread | None = None
+        # HTTP receivers only replace pending reports. This class loop owns allocation.
         self._pending: dict[str, tuple[dict, ClusterSummary]] = {}
         self._reports: dict[str, tuple[dict, ClusterSummary]] = {}
         self._streams: dict[str, dict] = {}
@@ -34,15 +35,20 @@ class Halo:
 
     @staticmethod
     def number(value, name: str) -> float:
+        """Accept finite nonnegative measurements, but never booleans as numbers."""
         if isinstance(value, bool) or not isinstance(value, (float, int)):
             raise ValueError(name + " must be numeric")
-        result = float(value)
+        try:
+            result = float(value)
+        except OverflowError:
+            raise ValueError(name + " must be finite and nonnegative") from None
         if not math.isfinite(result) or result < 0:
             raise ValueError(name + " must be finite and nonnegative")
         return result
 
     @staticmethod
     def equal_host_shares(instances: list[dict]) -> dict[str, float]:
+        """Divide temporary excess equally over hosts, then their local replicas."""
         hosts: dict[str, list[str]] = {}
         for instance in instances:
             hosts.setdefault(instance["host_id"], []).append(instance["id"])
@@ -85,6 +91,8 @@ class Halo:
         result["mode"] = "overload" if excess > 0 else "capacity"
         for receiver in receivers:
             spare = receiver["spare"]
+            # Below total capacity these are capacity proportions. Above it,
+            # each receiving cluster also takes the same amount of excess.
             target_rate = spare + excess / len(receivers)
             if target_rate == 0:
                 continue
@@ -102,6 +110,7 @@ class Halo:
         return result
 
     def start(self) -> None:
+        """Start the single class loop; repeated startup calls are harmless."""
         with self._lock:
             if self._thread is not None:
                 return
@@ -110,6 +119,7 @@ class Halo:
             atexit.register(self.stop)
 
     def stop(self) -> None:
+        """Stop and wake the single allocation loop."""
         self._stopped.set()
         self._wake.set()
 
@@ -131,7 +141,8 @@ class Halo:
         if not report.epoch:  # No data in a rolling-upgrade scaffold message.
             return
         now = time.time()
-        if (report.schema != 1 or not isinstance(report.services, list) or len(report.services) > 4096
+        if (type(report.schema) is not int or report.schema != 1
+                or not isinstance(report.services, list) or len(report.services) > 4096
                 or not isinstance(report.epoch, str) or not 1 <= len(report.epoch) <= 128
                 or isinstance(report.sequence, bool) or not isinstance(report.sequence, int)
                 or report.sequence < 1):
@@ -173,6 +184,7 @@ class Halo:
             self._wake.set()
 
     def tick(self) -> None:
+        """Allocate from fresh registered summaries and send one versioned decision."""
         if not self._cycle_lock.acquire(blocking=False):
             return
         try:
@@ -216,10 +228,12 @@ class Halo:
             self._cycle_lock.release()
 
     def process_cluster_report(self, cluster: dict, report: ClusterSummary) -> None:
+        """Store an already validated summary on the allocation loop."""
         self._reports[str(cluster["cluster_id"])] = (cluster, report)
 
     @staticmethod
     def catalog() -> dict:
+        """Read destination identities from the existing root route collection."""
         from interfaces import mongodb_requests
 
         return {job["job_name"]: job for job in mongodb_requests.mongo_jobs.db.jobs.find()}
@@ -255,6 +269,7 @@ class Halo:
             raise
 
     def flush_cluster_outbox(self, key: str) -> None:
+        """Keep HTTP work serial per cluster while replacing stale pending output."""
         while True:
             with self._lock:
                 item = self._outbox.pop(key, None)

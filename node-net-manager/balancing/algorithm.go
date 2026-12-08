@@ -17,6 +17,8 @@ type SourceAlgorithm interface {
 	PickForSource(sourceIP, serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) int
 }
 
+// Controller combines destination selection with incoming policy updates.
+// Algorithms that do not use weights may ignore Apply, as Random does.
 type Controller interface {
 	Algorithm
 	Apply(Update)
@@ -37,10 +39,13 @@ func NewSelector(algorithm Algorithm) *Selector {
 // Packet selection and incoming policy updates use the same worker object.
 var Default = NewSelector(Control)
 
+// Select is the legacy entry point for algorithms that do not need a caller IP.
 func (s *Selector) Select(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) (int, bool) {
 	return s.SelectForSource(netip.Addr{}, serviceIP, candidates)
 }
 
+// SelectForSource dispatches source-aware algorithms without changing the packet
+// loop. A negative/out-of-range index means no usable destination was selected.
 func (s *Selector) SelectForSource(sourceIP, serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) (int, bool) {
 	if s == nil || s.algorithm == nil || len(candidates) == 0 {
 		return 0, false

@@ -5,6 +5,7 @@ import time
 import uuid
 from copy import deepcopy
 from dataclasses import asdict
+from ipaddress import ip_address
 from threading import Event, Lock, Thread
 
 from algorithms.types import ClusterSummary, RootUpdate, WorkerReport, WorkerUpdate
@@ -38,14 +39,18 @@ class Halo:
         self._epoch = uuid.uuid4().hex
         self._sequence = 0
         self._stopped = Event()
+        self._wake = Event()
         self._lock = Lock()
         self._thread: Thread | None = None
+        # Receivers replace pending inputs. Only the class loop changes plans.
         self._pending: dict[tuple[str, str], tuple[str, WorkerReport]] = {}
+        self._pending_root: RootUpdate | None = None
         self._reports: dict[tuple[str, str], WorkerReport] = {}
         self._streams: dict[tuple[str, str], dict] = {}
         self._estimates: dict[str, dict] = {}
         self._plans: dict[str, dict] = {}
         self._known_sources: dict[tuple[str, str], dict] = {}
+        # A revision changes on worker input; a sequence identifies publication.
         self._revision = 0
         self._planned_revision = -1
         self._cycle_lock = Lock()
@@ -61,10 +66,25 @@ class Halo:
         """Reject booleans, non-finite values and negative measured quantities."""
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(name + " must be numeric")
-        result = float(value)
+        try:
+            result = float(value)
+        except OverflowError:
+            raise ValueError(name + " is outside its valid range") from None
         if not math.isfinite(result) or result < 0 or (positive and result == 0):
             raise ValueError(name + " is outside its valid range")
         return result
+
+    @staticmethod
+    def address(value, name: str) -> None:
+        """Require a usable IP string before it becomes a report or policy key."""
+        if not isinstance(value, str) or not value:
+            raise ValueError(name + " must be an IP address")
+        try:
+            address = ip_address(value)
+        except ValueError:
+            raise ValueError(name + " must be an IP address") from None
+        if address.is_unspecified or address.is_multicast:
+            raise ValueError(name + " must be a unicast address")
 
     def capacity(self, observation: dict, duration: float) -> tuple[float, float]:
         """Estimate mu=N*g/T_cpu from a whole-container measurement window.
@@ -103,7 +123,11 @@ class Halo:
         return max(0.0, measured - reference), True
 
     def marginal(self, rate: float, mu: float, fixed_delay: float) -> float:
-        """Derivative of kappa*r^2/(mu-r) + d*r^2 on 0 <= r < mu."""
+        """Extra cost of increasing a destination's assigned request rate.
+
+        This is the derivative of kappa*r^2/(mu-r) + d*r^2 for 0 <= r < mu.
+        mu is measured capacity; d is the fixed ping/error/queue correction.
+        """
         return (self.queue_weight * rate * (2 * mu - rate) / (mu - rate) ** 2
                 + 2 * fixed_delay * rate)
 
@@ -118,6 +142,7 @@ class Halo:
             return min(limit, mu * (1 - math.sqrt(
                 self.queue_weight / (self.queue_weight + multiplier))))
         lower, upper = 0.0, limit
+        # A fixed iteration count bounds the numerical work of this inversion.
         for _ in range(64):
             middle = (lower + upper) / 2
             if self.marginal(middle, mu, fixed_delay) < multiplier:
@@ -259,6 +284,7 @@ class Halo:
         return result
 
     def start(self) -> None:
+        """Start exactly one class-owned computation/publication thread."""
         with self._lock:
             if self._thread is not None:
                 return
@@ -267,25 +293,38 @@ class Halo:
             atexit.register(self.stop)
 
     def stop(self) -> None:
+        """Wake the class loop so shutdown does not wait for its next cycle."""
         self._stopped.set()
+        self._wake.set()
 
     def _run(self) -> None:
-        while not self._stopped.wait(self.interval_seconds):
+        # Root events must not reset the five-second local-solve deadline.
+        # One class thread handles both kinds of work; HTTP creates no threads.
+        next_cycle = time.monotonic() + self.interval_seconds
+        while not self._stopped.is_set():
+            self._wake.wait(max(0.0, next_cycle - time.monotonic()))
+            self._wake.clear()
+            if self._stopped.is_set():
+                return
             try:
-                self.tick()
+                self.process_root_update()
+                if time.monotonic() >= next_cycle:
+                    self.tick()
+                    next_cycle = time.monotonic() + self.interval_seconds
             except Exception:
                 logging.getLogger("cluster_service_manager").exception(
                     "Balancing cycle failed; keeping existing routes"
                 )
+                next_cycle = time.monotonic() + self.interval_seconds
 
     def on_worker_report(
         self, worker_id: str, report: WorkerReport
     ) -> None:
-        """Validate a bounded envelope and coalesce by worker and stream kind."""
+        """Check report headers/counters and keep the latest pending worker window."""
         if not report.epoch:  # A rolling-upgrade scaffold carries no measurements.
             return
         now = time.time()
-        if report.schema != 1 or report.kind not in {"telemetry", "paths"}:
+        if type(report.schema) is not int or report.schema != 1 or report.kind not in {"telemetry", "paths"}:
             raise ValueError("Unsupported HALO report schema or kind")
         self.check_window(report.start, report.end, now)
         if any(not isinstance(values, list) or len(values) > 4096
@@ -303,6 +342,7 @@ class Halo:
             self._revision += 1
 
     def tick(self) -> None:
+        """Consume current worker windows, solve local rows and publish a snapshot."""
         # The timer, explicit test calls and root callback never solve concurrently.
         if not self._cycle_lock.acquire(blocking=False):
             return
@@ -331,27 +371,47 @@ class Halo:
             self._cycle_lock.release()
 
     def process_worker_report(self, worker_id: str, report: WorkerReport) -> None:
+        """Store an already validated window on the class loop."""
         self._reports[(worker_id, report.kind)] = report
 
     def on_root_update(self, update: RootUpdate) -> None:
-        """Compose a compatible root decision; do not rerun the local optimizer."""
+        """Validate and queue the latest root decision without waiting for a solve."""
         now = time.time()
-        if update.schema != 1 or not update.epoch or update.valid_until <= now:
+        if not update.epoch:
             return
+        if type(update.schema) is not int or update.schema != 1:
+            raise ValueError("Unsupported root decision schema")
         if not isinstance(update.basis, dict) or not isinstance(update.services, list):
             raise ValueError("Invalid root decision collections")
         if len(update.basis) > 4096 or len(update.services) > 4096:
             raise ValueError("Root decision exceeds its collection bounds")
         self.check_window(update.generated_at, update.valid_until, now, future_end=True)
+        if update.valid_until <= now or update.valid_until - update.generated_at > 15.1:
+            raise ValueError("Expired root decision or invalid policy lifetime")
         self.validate_decisions(update.services)
-        with self._cycle_lock:
+        with self._lock:
             accepted = self.accept_stream(self._root_stream, update.epoch, update.sequence,
                                           update.generated_at)
             if accepted is None:
                 return
             self._root_stream = accepted
-            self._root_update = deepcopy(update)
+            self._pending_root = deepcopy(update)
+            self._wake.set()
+
+    def process_root_update(self) -> None:
+        """Apply a queued root decision to the published plan, without a new solve."""
+        if not self._cycle_lock.acquire(blocking=False):
+            return
+        try:
+            with self._lock:
+                update, self._pending_root = self._pending_root, None
+            if update is None:
+                return
+            self._root_update = update
+            now = time.time()
             self.publish_weights(now)
+        finally:
+            self._cycle_lock.release()
 
     def send_to_root(self, summary: ClusterSummary) -> None:
         """Keep one HTTP sender and one replaceable pending summary."""
@@ -368,6 +428,7 @@ class Halo:
             raise
 
     def flush_root_outbox(self) -> None:
+        """Send the latest summary, then reuse this sender if a newer one arrived."""
         while True:
             with self._lock:
                 summary, self._outbox = self._outbox, None
@@ -537,6 +598,7 @@ class Halo:
         return plans
 
     def validate_attempts(self, observation: dict) -> None:
+        """Check terminal outcomes against started and still-open attempts."""
         fields = ("attempts_started", "succeeded", "failed", "open_start", "open_end")
         for key in fields:
             value = self.number(observation[key], key)
@@ -559,7 +621,8 @@ class Halo:
                 previous = pings.get(item["host_ip"])
                 if previous is None or item["measured_at"] >= previous["measured_at"]:
                     pings[item["host_ip"]] = item
-        outcomes = {(item.get("instance_ip") or item.get("namespace_ip")): item
+        # Namespace identifies a replica even when replicas share a host IP.
+        outcomes = {(item.get("namespace_ip") or item.get("instance_ip")): item
                     for item in source.get("outcomes", [])}
         result = {}
         source["path_valid_until"] = now + 15
@@ -573,7 +636,7 @@ class Halo:
             rtt = self.number(ping["rtt_seconds"], "ping RTT")
             source["path_valid_until"] = min(source["path_valid_until"], ping_expiry)
             self.number(ping["samples"], "ping samples", positive=True)
-            outcome = outcomes.get(instance["instance_ip"]) or outcomes.get(instance["namespace_ip"])
+            outcome = outcomes.get(instance["namespace_ip"]) or outcomes.get(instance["instance_ip"])
             failure = self.unobserved_failure_rate  # An explicit assumption, not a measured zero.
             if outcome and source.get("path_coverage_complete") is True:
                 succeeded = self.number(outcome["succeeded"], "path successes")
@@ -585,8 +648,10 @@ class Halo:
 
     def validate_payload(self, report: WorkerReport, now: float) -> None:
         """Reject malformed counters before they can replace a valid stream input."""
+        destinations, sources, hosts = set(), set(), set()
+        # Destination counts already include requests from every sender.
         for item in report.instances:
-            if not isinstance(item, dict) or not isinstance(item.get("service"), str):
+            if not isinstance(item, dict) or not isinstance(item.get("service"), str) or not item["service"]:
                 raise ValueError("Invalid destination record")
             for key in ("instance_number", "processed", "arrivals"):
                 if not self.number(item[key], key).is_integer():
@@ -598,22 +663,57 @@ class Halo:
             duration = item.get("window_seconds", report.end - report.start)
             if not 0 < self.number(duration, "window duration") <= 3600:
                 raise ValueError("Invalid destination window")
+            identity = (item["service"], item["instance_number"])
+            if identity in destinations:
+                raise ValueError("Repeated destination measurement")
+            destinations.add(identity)
+            starts, wait = item.get("service_starts"), item.get("queue_wait_seconds")
+            if (starts is None) != (wait is None):
+                raise ValueError("Queue wait and its start count must be supplied together")
+            if starts is not None:
+                if not self.number(starts, "service starts").is_integer():
+                    raise ValueError("Service starts must be an integer")
+                self.number(wait, "queue wait seconds")
+        # Source counts describe starts, terminal outcomes and open attempts.
         for item in report.sources:
             if not isinstance(item, dict) or not all(isinstance(item.get(key), str) and item[key]
                     for key in ("service", "service_ip", "source_ip")):
                 raise ValueError("Invalid source identity")
             self.validate_attempts(item)
+            self.address(item["service_ip"], "service IP")
+            self.address(item["source_ip"], "source IP")
+            identity = (item["service"], item["service_ip"], item["source_ip"])
+            if identity in sources:
+                raise ValueError("Repeated source measurement")
+            sources.add(identity)
             if not 0 < self.number(item.get("window_seconds", report.end - report.start), "source window") <= 3600:
                 raise ValueError("Invalid source duration")
             outcomes = item.get("outcomes", [])
             if not isinstance(outcomes, list) or len(outcomes) > 4096:
                 raise ValueError("Invalid path outcome collection")
+            identities = set()
             for outcome in outcomes:
-                self.number(outcome["succeeded"], "path successes")
-                self.number(outcome["failed"], "path failures")
+                if not isinstance(outcome, dict):
+                    raise ValueError("Invalid path outcome record")
+                identity = outcome.get("namespace_ip") or outcome.get("instance_ip")
+                self.address(identity, "path destination")
+                if identity in identities:
+                    raise ValueError("Repeated path outcome")
+                identities.add(identity)
+                for key in ("succeeded", "failed"):
+                    if not self.number(outcome[key], key).is_integer():
+                        raise ValueError("Path outcomes must be integer counts")
+        # Host RTT keeps its own measurement time and lease.
         for item in report.paths:
+            if not isinstance(item, dict):
+                raise ValueError("Invalid ping record")
+            self.address(item["host_ip"], "ping host")
+            if item["host_ip"] in hosts:
+                raise ValueError("Repeated ping host")
+            hosts.add(item["host_ip"])
             self.number(item["rtt_seconds"], "RTT")
-            self.number(item["samples"], "probe samples", positive=True)
+            if not self.number(item["samples"], "probe samples", positive=True).is_integer():
+                raise ValueError("Probe samples must be an integer")
             timestamp = self.number(item["measured_at"], "probe timestamp", positive=True)
             if timestamp > now + 1:
                 raise ValueError("Future ping observation")
@@ -621,10 +721,13 @@ class Halo:
                 raise ValueError("Invalid ping observation lease")
 
     def validate_decisions(self, decisions: list[dict]) -> None:
+        """Reject incomplete external rows before replacing the current root input."""
         seen = set()
         for decision in decisions:
+            if not isinstance(decision, dict):
+                raise ValueError("Invalid root service decision")
             service = decision["service"]
-            if not isinstance(service, str) or service in seen:
+            if not isinstance(service, str) or not service or service in seen:
                 raise ValueError("Invalid or repeated root service")
             seen.add(service)
             clusters = decision["clusters"]
@@ -634,19 +737,30 @@ class Halo:
                 if decision["mode"] not in {"no_receiver", "no_overflow", "incomplete"} or clusters:
                     raise ValueError("Invalid root decision mode")
                 continue
-            cluster_ids, instance_ids = set(), set()
+            cluster_ids, instance_ids, namespaces = set(), set(), set()
             for cluster in clusters:
-                if cluster["cluster_id"] in cluster_ids:
+                if not isinstance(cluster, dict):
+                    raise ValueError("Invalid receiving cluster record")
+                cluster_id = cluster["cluster_id"]
+                if not isinstance(cluster_id, str) or not cluster_id or cluster_id in cluster_ids:
                     raise ValueError("Repeated receiving cluster")
-                cluster_ids.add(cluster["cluster_id"])
+                cluster_ids.add(cluster_id)
                 self.number(cluster["share"], "cluster share", positive=True)
                 instances = cluster["instances"]
                 if not isinstance(instances, list) or not 1 <= len(instances) <= 4096:
                     raise ValueError("Invalid external instance collection")
                 for item in instances:
-                    if item["id"] in instance_ids:
+                    if not isinstance(item, dict):
+                        raise ValueError("Invalid external instance record")
+                    identity = item["id"]
+                    if not isinstance(identity, str) or not identity or identity in instance_ids:
                         raise ValueError("Repeated external instance")
-                    instance_ids.add(item["id"])
+                    instance_ids.add(identity)
+                    self.address(item["instance_ip"], "external instance IP")
+                    self.address(item["namespace_ip"], "external namespace IP")
+                    if item["namespace_ip"] in namespaces:
+                        raise ValueError("External instances reuse a namespace IP")
+                    namespaces.add(item["namespace_ip"])
                     self.number(item["share"], "instance share", positive=True)
                 if not math.isclose(math.fsum(i["share"] for i in instances), 1, abs_tol=1e-8):
                     raise ValueError("External instance shares do not sum to one")
@@ -655,14 +769,19 @@ class Halo:
 
     def make_summary(self, now: float) -> ClusterSummary:
         """Drop CPU, queue, per-source costs and raw windows at the cluster boundary."""
-        services = [{"service": name, "overflow": plan["overflow"], "instances": [
-            {key: item[key] for key in ("id", "host_id", "namespace_ip", "instance_ip", "spare")}
-            for item in plan["instances"]]} for name, plan in sorted(self._plans.items())]
+        services = []
+        for name, plan in sorted(self._plans.items()):
+            instances = []
+            for item in plan["instances"]:
+                instances.append({key: item[key] for key in (
+                    "id", "host_id", "namespace_ip", "instance_ip", "spare")})
+            services.append({"service": name, "overflow": plan["overflow"], "instances": instances})
         expiry = min((p["valid_until"] for p in self._plans.values()), default=now + 15)
         return ClusterSummary(epoch=self._epoch, sequence=self._sequence, generated_at=now,
                               valid_until=min(now + 15, expiry), services=services)
 
     def compatible_external(self, service: str, now: float) -> dict | None:
+        """Use only a root decision referring to this still-published summary."""
         update, summary = self._root_update, self._summary
         # Pending observations do not replace the published local plan. A root
         # response remains compatible until that plan's summary version changes.
