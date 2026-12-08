@@ -1,7 +1,6 @@
 package server
 
 import (
-	"NetManager/balancing"
 	"NetManager/env"
 	"NetManager/handlers"
 	"NetManager/logger"
@@ -199,15 +198,7 @@ func register(writer http.ResponseWriter, request *http.Request) {
 	// Shut down stage 1 server so HandleRequests proceeds to stage 2
 	if initServer != nil {
 		go func() {
-			if err := initServer.Shutdown(context.Background()); err != nil {
-				logger.ErrorLogger().Printf("Registration shutdown: %v", err)
-				return
-			}
-			// Shutdown waits for the registration handler and its response to
-			// finish. A breakpoint in the report cannot delay NodeEngine's ACK.
-			if err := balancing.Control.Run(context.Background(), mqtt.GetNetMqttClient().PublishBalancingReport); err != nil {
-				logger.ErrorLogger().Printf("Balancing loop: %v", err)
-			}
+			_ = initServer.Shutdown(context.Background())
 		}()
 	}
 }

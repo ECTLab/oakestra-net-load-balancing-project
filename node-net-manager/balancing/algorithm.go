@@ -3,7 +3,6 @@ package balancing
 
 import (
 	"NetManager/TableEntryCache"
-	"context"
 	"net/netip"
 )
 
@@ -20,10 +19,7 @@ type SourceAlgorithm interface {
 
 type Controller interface {
 	Algorithm
-	Run(context.Context, func(Report)) error
-	Report() Report
 	Apply(Update)
-	SendToCluster(func(Report))
 }
 
 // Change this one selection when installing another worker algorithm.
@@ -38,7 +34,7 @@ func NewSelector(algorithm Algorithm) *Selector {
 	return &Selector{algorithm: algorithm}
 }
 
-// Packet selection and the control loop use the same worker object.
+// Packet selection and incoming policy updates use the same worker object.
 var Default = NewSelector(Control)
 
 func (s *Selector) Select(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) (int, bool) {

@@ -549,8 +549,16 @@ class Halo:
     def source_delays(self, source: dict, instances: list[dict], reports: dict,
                       now: float) -> dict[str, float]:
         """Combine an independent host ping, attributed failures and queue residual."""
-        report = reports.get((source["worker_id"], "paths"))
-        pings = {item["host_ip"]: item for item in report.paths} if report else {}
+        # NodeEngine sends CPU, requests, queues and pings in one window.
+        # Accept the old paths stream only during a rolling upgrade; a newer
+        # measurement wins if the two worker versions temporarily overlap.
+        pings = {}
+        for kind in ("paths", "telemetry"):
+            report = reports.get((source["worker_id"], kind))
+            for item in report.paths if report else ():
+                previous = pings.get(item["host_ip"])
+                if previous is None or item["measured_at"] >= previous["measured_at"]:
+                    pings[item["host_ip"]] = item
         outcomes = {(item.get("instance_ip") or item.get("namespace_ip")): item
                     for item in source.get("outcomes", [])}
         result = {}
