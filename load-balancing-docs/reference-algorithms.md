@@ -134,6 +134,9 @@ ranking, the first replica with a token is admitted. If none is eligible, the
 caller waits or cancels. Waiting holds no feedback lock and does not stop other
 replica groups. There is no random fallback, forced token or artificial clock
 advance. Complete every admitted request once, including failed requests.
+An admission checks cancellation before taking a token, including after a wait
+for the group's lock. Admission and feedback sample time under the same lock
+so token accounting follows the order of those operations.
 Invalid feedback releases the reservation and returns an error without learning
 invented measurements.
 

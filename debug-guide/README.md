@@ -76,6 +76,9 @@ Remote SSH and F5 do not ask for the same saved passwords again. Workspace Trust
 
 Running the launcher with no arguments starts a guided menu: **Action → Server → Component → Debug/Release**. Enter a listed number or name; press **Enter** to accept the displayed `[default]`. Invalid menu input is retried. The component list comes from this repository's manifests and is filtered by the selected host's role, so adding inventory hosts does not require editing the launcher. **Ctrl+C** cancels.
 
+Concurrent launchers take turns updating the shared Oakestra editor profile
+on the laptop. They can open independent remote workspaces after setup.
+
 | Setting | Default and selection |
 |---|---|
 | Action | `Open`; the menu also offers checks, load operations, laptop setup, host provisioning, inventory editing and host-key review. |
@@ -241,7 +244,12 @@ After an interrupted debugger, end its adapter/process, then use the owning proj
 python3 debug-guide/helpers/linux/console.py restore cluster_service_manager
 ```
 
-On this project's worker, substitute `NetManager`. Do not use a global Docker cleanup. Backup/reset helpers are maintenance tools, not daily development steps; the launcher never resets application data.
+On this project's worker, substitute `NetManager`. Recovery checks the selected
+component under the worker lock. If the other daemon owns Debug, the command
+reports its name and preserves that session. Recover it from the workspace for
+that component.
+
+Backups and database resets use separate maintenance commands.
 
 | Directory | Contents |
 |---|---|

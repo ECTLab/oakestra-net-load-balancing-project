@@ -1285,6 +1285,98 @@
         "newly_added_classes_documented_and_commented": true,
         "paper_and_pinned_author_source_mapping": "load-balancing-docs/reference-algorithms.md"
       }
+    },
+    {
+      "audit_id": "reverification-2026-12-09",
+      "recorded_at": "2026-12-10T01:43:49+03:30",
+      "status": "recorded checks passed with the separately reproduced upstream CrosVM fixture failure",
+      "previous_pushed_revisions": {
+        "oakestra-net-load-balancing-project": "dfa06f2cdb847d6a8589699fbab758e9c2d339fa",
+        "oakestra-load-balancing-project": "43d21ab1520436cdf52b41a4862d9e321f07349f"
+      },
+      "verified_fix_revisions": {
+        "oakestra-net-load-balancing-project": "82e77d44b65d20b567735fb9a95cf87d41438ce1",
+        "oakestra-load-balancing-project": "79af8b6126334ee1ba299b34ee1d102a6de979ba"
+      },
+      "real_backend_workflows_before_fixes": 28,
+      "real_backend_workflows_repeated_on_fixed_code": 4,
+      "configured_workspaces": 58,
+      "windows_launcher_cases": 44,
+      "windows_launches_in_parallel_pairs": 24,
+      "menu_cases": 58,
+      "real_editor": {
+        "passed": true,
+        "vscode": "1.149.1",
+        "projects": [
+          {
+            "project": "net",
+            "case_count": 10,
+            "task_exits_all_successful": true
+          },
+          {
+            "project": "core",
+            "case_count": 10,
+            "task_exits_all_successful": true
+          }
+        ],
+        "core_first_cold_automation_attempt_canceled_before_deployment": true
+      },
+      "retained_python_tests": {
+        "oakestra-net-load-balancing-project-helpers": 26,
+        "oakestra-load-balancing-project-helpers": 26,
+        "halo-cluster": 84,
+        "halo-root": 24,
+        "paper-l3": 39
+      },
+      "go_tests": {
+        "core_tests_except_crosvm_fixture": 93,
+        "core_balancing_race": true,
+        "crosvm_baseline_sha": "7c850a37bc0b7684e0ef7557e88fd542ae87bec5",
+        "crosvm_baseline_result": "TestFetchImage: no kernel found",
+        "scheduler_build_and_vet": true,
+        "scheduler_named_cases": 108,
+        "net_named_cases": 190,
+        "net_reference_cases": 22,
+        "passed_with_recorded_upstream_failure": true
+      },
+      "private_class_profiles": 12,
+      "real_predeployment_rejections": 34,
+      "halo_formulas": {
+        "passed": true,
+        "matching_thesis_source_documents": 12,
+        "symbolic_derivatives": 3,
+        "rows_checked_against_independent_optimizer": 72,
+        "max_normalized_objective_gap": 3.9497571879820725e-13,
+        "integration_cases": [
+          "three_distinct_source_rows",
+          "local_capacity_gate",
+          "source_capacity_conservation",
+          "external_cluster_instance_product",
+          "equal_excess",
+          "no_receiver_local_fallback"
+        ]
+      },
+      "active_halo_control": {
+        "simultaneous_debuggers": 3,
+        "combined_windows": 20,
+        "net_new_flow_selection": true,
+        "added_breakpoint_after_continue": true
+      },
+      "fixed_windows_profile_write_conflict": true,
+      "fixed_worker_cleanup_target_and_failed_probe": true,
+      "fixed_c3_cancel_before_token_and_monotonic_refill": true,
+      "c3_new_regression_rounds": 50,
+      "ssh_password_only": true,
+      "normal_editor_profile_unchanged": true,
+      "final_release_snapshot": {
+        "hosts": 8,
+        "components": 28,
+        "clean_checkouts": 16
+      },
+      "matching_vscode_server_cache_verified_on_all_hosts": true,
+      "project_backend_workflows_before_fixes": 7,
+      "project_backend_workflows_repeated_on_fixed_code": 2,
+      "reference_routing_implementation_owned_here": true
     }
   ],
   "current_organization": "Unified Core telemetry, selection-only NetManager, class-owned coalesced control updates and coherent cycle snapshots. Earlier entries describe their own source revisions."
