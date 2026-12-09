@@ -106,7 +106,7 @@
         "console": "integratedTerminal",
         "noDebug": true,
         "env": {
-          "OAK_SSH_CREDENTIALS": "${input:labSshCredentials}"
+          "OAK_SSH_CREDENTIALS": "${command:oakestra.savedSshPasswords}"
         },
         "postDebugTask": "OAK: stop Release viewer root_service_manager"
       },
@@ -124,7 +124,7 @@
         "console": "integratedTerminal",
         "noDebug": true,
         "env": {
-          "OAK_SSH_CREDENTIALS": "${input:labSshCredentials}"
+          "OAK_SSH_CREDENTIALS": "${command:oakestra.savedSshPasswords}"
         },
         "postDebugTask": "OAK: stop Release viewer cluster_service_manager"
       },
@@ -142,7 +142,7 @@
         "console": "integratedTerminal",
         "noDebug": true,
         "env": {
-          "OAK_SSH_CREDENTIALS": "${input:labSshCredentials}"
+          "OAK_SSH_CREDENTIALS": "${command:oakestra.savedSshPasswords}"
         },
         "postDebugTask": "OAK: stop Release viewer NetManager"
       },

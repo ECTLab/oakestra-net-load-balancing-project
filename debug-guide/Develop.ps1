@@ -203,7 +203,7 @@ function Initialize-OakPasswordStore([string]$Guide, $Inventory) {
 }
 
 function Install-OakCredentialExtension([string]$Guide, [string]$AuthPath, [string]$CodePath, [string]$UserDataPath, [string]$ExtensionsPath) {
-    $installed = Join-Path $ExtensionsPath 'oakestra.saved-passwords-1.1.0'
+    $installed = Join-Path $ExtensionsPath 'oakestra.saved-passwords-1.1.1'
     $extensionSource = Join-Path $Guide 'helpers\windows\editor-extension'
     $same = $true
     foreach ($name in @('extension.js')) {
@@ -228,7 +228,7 @@ function Install-OakCredentialExtension([string]$Guide, [string]$AuthPath, [stri
     try {
         $files = @{
             '[Content_Types].xml' = '<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="json" ContentType="application/json"/><Default Extension="js" ContentType="application/javascript"/><Default Extension="vsixmanifest" ContentType="text/xml"/></Types>'
-            'extension.vsixmanifest' = '<?xml version="1.0" encoding="utf-8"?><PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Language="en-US" Id="saved-passwords" Publisher="oakestra" Version="1.1.0"/><DisplayName>Oakestra Development Controls</DisplayName><Description xml:space="preserve">Windows-protected per-IP lab credentials.</Description><Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.85.0"/><Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="ui"/></Properties></Metadata><Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/><Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets></PackageManifest>'
+            'extension.vsixmanifest' = '<?xml version="1.0" encoding="utf-8"?><PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Language="en-US" Id="saved-passwords" Publisher="oakestra" Version="1.1.1"/><DisplayName>Oakestra Development Controls</DisplayName><Description xml:space="preserve">Windows-protected per-IP lab credentials.</Description><Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.85.0"/><Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="ui"/></Properties></Metadata><Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/><Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets></PackageManifest>'
             'extension/package.json' = [IO.File]::ReadAllText((Join-Path $source 'package.json'))
             'extension/extension.js' = [IO.File]::ReadAllText((Join-Path $source 'extension.js'))
         }
@@ -366,6 +366,8 @@ foreach ($server in $servers) { Set-Value $platforms $server.alias 'linux' }
 Set-Value $settings 'remote.SSH.remotePlatform' $platforms
 Set-Value $settings 'remote.SSH.defaultExtensions' $extensions[1..4]
 Set-Value $settings 'remote.SSH.path' (Get-OakSshPath $authPath)
+# Pipe-based SSH startup avoids the editor's terminal bootstrap path.
+Set-Value $settings 'remote.SSH.useLocalServer' $true
 Set-Value $settings 'remote.SSH.showLoginTerminal' $false
 Set-Value $settings 'remote.SSH.localServerDownload' 'always'
 Set-Value $settings 'remote.SSH.configFile' $sshConfig
@@ -378,7 +380,7 @@ $knownText = [IO.File]::ReadAllText((Join-Path (Split-Path $InventoryPath -Paren
 Write-IfChanged $sshConfig $config
 Write-IfChanged $knownPath $knownText
 Write-IfChanged $settingsPath (($settings | ConvertTo-Json -Depth 100) + "`n")
-$state = [pscustomobject]@{ Version=3; InventoryHash=(Get-FileHash -LiteralPath $InventoryPath).Hash; KnownKeysHash=(Get-FileHash -LiteralPath (Join-Path (Split-Path $InventoryPath -Parent) 'known_hosts')).Hash; SetupHash=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash; CodePath=$codePath; SshPath=$ssh.Source; SshConfig=$sshConfig; UserDataPath=$userDataPath; ExtensionsPath=$extensionsPath }
+$state = [pscustomobject]@{ Version=3; InventoryHash=(Get-FileHash -LiteralPath $InventoryPath).Hash; KnownKeysHash=(Get-FileHash -LiteralPath (Join-Path (Split-Path $InventoryPath -Parent) 'known_hosts')).Hash; SetupHash=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash; CredentialAdapterPath=(Get-OakSshPath $authPath); CodePath=$codePath; SshPath=$ssh.Source; SshConfig=$sshConfig; UserDataPath=$userDataPath; ExtensionsPath=$extensionsPath }
 Write-IfChanged (Join-Path $editorRoot 'setup.json') (($state | ConvertTo-Json) + "`n")
 Write-Host 'Oakestra-only VS Code and password SSH are ready. Normal VS Code settings are unchanged.' -ForegroundColor Green
 $state
@@ -586,8 +588,8 @@ $statePath = Join-Path $profileRoot 'setup.json'
 $setup = $null
 if (-not $ForceSetup -and (Test-Path -LiteralPath $statePath)) {
     $candidate = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
-    if ($candidate.Version -eq 3 -and $candidate.SetupHash -eq (Get-FileHash -LiteralPath $PSCommandPath).Hash -and $candidate.InventoryHash -eq (Get-FileHash -LiteralPath $InventoryPath).Hash -and $candidate.KnownKeysHash -eq (Get-FileHash -LiteralPath (Join-Path (Split-Path $InventoryPath -Parent) 'known_hosts')).Hash) {
-        $required = @($candidate.CodePath,$candidate.SshConfig,(Join-Path $candidate.UserDataPath 'User\settings.json'),(Join-Path $candidate.ExtensionsPath 'oakestra.saved-passwords-1.1.0\package.json'))
+    if ($candidate.Version -eq 3 -and $candidate.CredentialAdapterPath -eq (Get-OakSshPath $authPath) -and $candidate.SetupHash -eq (Get-FileHash -LiteralPath $PSCommandPath).Hash -and $candidate.InventoryHash -eq (Get-FileHash -LiteralPath $InventoryPath).Hash -and $candidate.KnownKeysHash -eq (Get-FileHash -LiteralPath (Join-Path (Split-Path $InventoryPath -Parent) 'known_hosts')).Hash) {
+        $required = @($candidate.CodePath,$candidate.SshConfig,(Join-Path $candidate.UserDataPath 'User\settings.json'),(Join-Path $candidate.ExtensionsPath 'oakestra.saved-passwords-1.1.1\package.json'))
         if (-not @($required | Where-Object { -not $_ -or -not (Test-Path -LiteralPath $_) }).Count) { $setup = $candidate }
     }
 }

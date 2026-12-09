@@ -33,9 +33,15 @@ async function rerunSelected(options) {
       const label = session.configuration.postDebugTask;
       const cleanup = label ? completion(vscode.tasks.onDidEndTaskProcess, e => e.execution.task.name === label, 'Previous run cleanup') : null;
       try {
-        await vscode.debug.stopDebugging(session);
-        await ended.promise;
-        if (cleanup && (await cleanup.promise).exitCode !== 0) {
+        // Observe both waits immediately: one timeout must not leave the other
+        // promise rejected without a handler. Defer stop so sync errors join
+        // the same Promise.all error path as asynchronous adapter failures.
+        const [, , cleanupResult] = await Promise.all([
+          Promise.resolve().then(() => vscode.debug.stopDebugging(session)),
+          ended.promise,
+          cleanup ? cleanup.promise : Promise.resolve(null)
+        ]);
+        if (cleanupResult && cleanupResult.exitCode !== 0) {
           throw new Error('The previous run cleanup failed. Check its task terminal before running again.');
         }
       } finally { ended.dispose(); if (cleanup) cleanup.dispose(); }

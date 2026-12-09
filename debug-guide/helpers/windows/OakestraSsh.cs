@@ -141,7 +141,21 @@ internal static class OakestraSsh
                 Task stdout = child.StandardOutput.BaseStream.CopyToAsync(Console.OpenStandardOutput());
                 Task stderr = child.StandardError.BaseStream.CopyToAsync(Console.OpenStandardError());
                 var stdin = new Thread(() => {
-                    try { Console.OpenStandardInput().CopyTo(child.StandardInput.BaseStream); child.StandardInput.Close(); }
+                    try
+                    {
+                        Stream input = Console.OpenStandardInput();
+                        Stream output = child.StandardInput.BaseStream;
+                        byte[] buffer = new byte[8192];
+                        int count;
+                        // VS Code sends a short command, then waits with stdin
+                        // still open. Flush each chunk instead of waiting for EOF.
+                        while ((count = input.Read(buffer, 0, buffer.Length)) > 0)
+                        {
+                            output.Write(buffer, 0, count);
+                            output.Flush();
+                        }
+                        child.StandardInput.Close();
+                    }
                     catch (IOException) { }
                     catch (ObjectDisposedException) { }
                 });
