@@ -564,6 +564,11 @@ def main():
         elif args.action == 'ensure':
             current = inspect(args.component)
             labels = current['Config'].get('Labels',{}) if current else {}
+            # Recheck under this component's existing lock. Another window may
+            # have started Debug after the caller checked peer ownership.
+            if statefile.exists() and labels.get('oak.debug')=='true' and current['State']['Running']:
+                print(args.component + ': preserving peer debug session')
+                return
             if statefile.exists() or labels.get('oak.debug')=='true':
                 raise RuntimeError('An active/interrupted debugger owns this component; Stop it or run restore first')
             if labels.get('oak.source') == 'true' and labels.get('oak.source.digest') == digest(args.component):

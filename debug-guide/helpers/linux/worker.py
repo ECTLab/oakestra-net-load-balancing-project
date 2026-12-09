@@ -168,6 +168,11 @@ def install_cli(component):
 
 def release(component, ensure=False):
     if STATE.exists():
+        # main holds the existing worker lock. Preserve a peer that acquired
+        # ownership after ensure_local checked; explicit Release still refuses.
+        if ensure and json.loads(STATE.read_text()).get('component') in ('NetManager', 'nodeengined'):
+            print(component + ': preserving peer debug session')
+            return
         raise RuntimeError('Stop the active worker debugger and run restore before deploying release')
     if component=='nodeengined' and (ROOT/'debug-guide/helpers/linux/migrate-worker-config.py').exists():
         report=json.loads(subprocess.check_output([sys.executable,str(ROOT/'debug-guide/helpers/linux/migrate-worker-config.py')]))

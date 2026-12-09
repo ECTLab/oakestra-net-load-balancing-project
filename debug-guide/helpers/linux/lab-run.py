@@ -51,10 +51,15 @@ def read_passwords():
     except (ValueError, TypeError):
         raise RuntimeError('Saved per-IP passwords are incomplete. Open Develop.ps1 to update them.') from None
 
-def ready(name, c):
+def ready(name, c, repo=None):
     url = c.get('health_url')
     if not url: return
     for _ in range(120):
+        # A peer can enter Debug after ensure_local's first ownership check.
+        # Its API may be paused; preserve that session instead of waiting on it.
+        if repo is not None and peer_debugger(repo, name, c):
+            print(name + ': preserving peer debug session; health wait skipped', flush=True)
+            return
         try:
             with urllib.request.urlopen(url, timeout=2) as r:
                 body = r.read()
@@ -96,7 +101,7 @@ def ensure_local(skip=None):
             continue
         script = 'worker.py' if c.get('worker') else 'manager.py'
         run('python3',str(repo/'debug-guide/helpers/linux'/script),'ensure',name)
-        ready(name,c)
+        ready(name,c,repo)
 
 def ssh(host, arguments):
     password = PASSWORDS.get(host['ip']) or os.environ.get('SSHPASS')
