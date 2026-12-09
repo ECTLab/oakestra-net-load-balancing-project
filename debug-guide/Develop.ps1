@@ -168,6 +168,33 @@ function Get-OakCredentialKey([string]$Address) {
     try { return -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Address)) | ForEach-Object { $_.ToString('x2') }) } finally { $sha.Dispose() }
 }
 
+function Use-OakEditorSetupLock([scriptblock]$Configure) {
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $mutex = [Threading.Mutex]::new($false, ('Local\OakestraEditorSetup-' + $sid))
+    $held = $false
+    try {
+        try { $held = $mutex.WaitOne([TimeSpan]::FromMinutes(3)) }
+        catch [Threading.AbandonedMutexException] { $held = $true }
+        if (-not $held) { throw 'The Oakestra editor setup is busy. Wait for the other launcher to finish.' }
+        & $Configure
+    } finally {
+        if ($held) { $mutex.ReleaseMutex() }
+        $mutex.Dispose()
+    }
+}
+
+function Write-OakAuthMetadata([string]$Path, [string]$Content) {
+    if ([IO.File]::Exists($Path) -and [IO.File]::ReadAllText($Path) -ceq $Content) { return }
+    $temporary = $Path + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+    try {
+        [IO.File]::WriteAllText($temporary, $Content, [Text.UTF8Encoding]::new($false))
+        if ([IO.File]::Exists($Path)) { [IO.File]::Replace($temporary, $Path, [NullString]::Value) }
+        else { [IO.File]::Move($temporary, $Path) }
+    } finally {
+        if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
+    }
+}
+
 function Initialize-OakPasswordStore([string]$Guide, $Inventory) {
     Add-Type -AssemblyName System.Security
     $auth = Join-Path $env:LOCALAPPDATA 'Oakestra\VSCode\Auth'
@@ -179,9 +206,9 @@ function Initialize-OakPasswordStore([string]$Guide, $Inventory) {
     $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
     $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new('S-1-5-18'), 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
     [IO.Directory]::SetAccessControl($auth, $acl)
-    $hosts = @{}
+    $hosts = [ordered]@{}
     foreach ($hostEntry in $Inventory.servers) { $hosts[$hostEntry.alias] = $hostEntry.ip }
-    [IO.File]::WriteAllText((Join-Path $auth 'hosts.json'), ($hosts | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+    Write-OakAuthMetadata (Join-Path $auth 'hosts.json') ($hosts | ConvertTo-Json)
     foreach ($entry in $Inventory.servers) {
         $old = Join-Path $auth "root_$($entry.ip).dpapi"
         $new = Join-Path $auth ("root_" + (Get-OakCredentialKey $entry.ip) + '.dpapi')
@@ -198,7 +225,7 @@ function Initialize-OakPasswordStore([string]$Guide, $Inventory) {
         foreach ($name in @('ssh.exe','scp.exe','Oakestra-AskPass.exe')) { Copy-Item -LiteralPath $build -Destination (Join-Path $binary $name) }
         Remove-Item -LiteralPath $build
     }
-    [IO.File]::WriteAllText((Join-Path $auth 'transport.json'), ((@{ssh=$transport} | ConvertTo-Json)), [Text.UTF8Encoding]::new($false))
+    Write-OakAuthMetadata (Join-Path $auth 'transport.json') (@{ssh=$transport} | ConvertTo-Json)
     return $auth
 }
 
@@ -583,21 +610,28 @@ if ($Action -eq 'LoadNew') { return } # Local file creation does not need SSH or
 if ($guided -and $Action -notlike 'Load*' -and -not $provided.ForceSetup) {
     $ForceSetup = (Read-OakChoice 'Refresh the laptop editor setup?' @('No','Yes') 'No' '' @{No='Reuse the cached setup';Yes='Check/repair the project-only editor'}) -eq 'Yes'
 }
-$authPath = Initialize-OakPasswordStore $guide $inventory
-$statePath = Join-Path $profileRoot 'setup.json'
-$setup = $null
-if (-not $ForceSetup -and (Test-Path -LiteralPath $statePath)) {
-    $candidate = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
-    if ($candidate.Version -eq 3 -and $candidate.CredentialAdapterPath -eq (Get-OakSshPath $authPath) -and $candidate.SetupHash -eq (Get-FileHash -LiteralPath $PSCommandPath).Hash -and $candidate.InventoryHash -eq (Get-FileHash -LiteralPath $InventoryPath).Hash -and $candidate.KnownKeysHash -eq (Get-FileHash -LiteralPath (Join-Path (Split-Path $InventoryPath -Parent) 'known_hosts')).Hash) {
-        $required = @($candidate.CodePath,$candidate.SshConfig,(Join-Path $candidate.UserDataPath 'User\settings.json'),(Join-Path $candidate.ExtensionsPath 'oakestra.saved-passwords-1.1.2\package.json'))
-        if (-not @($required | Where-Object { -not $_ -or -not (Test-Path -LiteralPath $_) }).Count) { $setup = $candidate }
+# Both projects share the isolated local profile. Release this lock before
+# password prompts, SSH, deployment or opening any editor window.
+$editor = Use-OakEditorSetupLock {
+    $auth = Initialize-OakPasswordStore $guide $inventory
+    $statePath = Join-Path $profileRoot 'setup.json'
+    $state = $null
+    if (-not $ForceSetup -and (Test-Path -LiteralPath $statePath)) {
+        $candidate = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+        if ($candidate.Version -eq 3 -and $candidate.CredentialAdapterPath -eq (Get-OakSshPath $auth) -and $candidate.SetupHash -eq (Get-FileHash -LiteralPath $PSCommandPath).Hash -and $candidate.InventoryHash -eq (Get-FileHash -LiteralPath $InventoryPath).Hash -and $candidate.KnownKeysHash -eq (Get-FileHash -LiteralPath (Join-Path (Split-Path $InventoryPath -Parent) 'known_hosts')).Hash) {
+            $required = @($candidate.CodePath,$candidate.SshConfig,(Join-Path $candidate.UserDataPath 'User\settings.json'),(Join-Path $candidate.ExtensionsPath 'oakestra.saved-passwords-1.1.2\package.json'))
+            if (-not @($required | Where-Object { -not $_ -or -not (Test-Path -LiteralPath $_) }).Count) { $state = $candidate }
+        }
     }
+    if (-not $state) { $state = Setup-OakEditor $inventory $auth }
+    else {
+        Install-OakCredentialExtension $guide $auth $state.CodePath $state.UserDataPath $state.ExtensionsPath
+        Write-Host 'Using the prepared project-only editor; server tools are reused.'
+    }
+    [pscustomobject]@{Auth = $auth; Setup = $state}
 }
-if (-not $setup) { $setup = Setup-OakEditor $inventory $authPath }
-else {
-    Install-OakCredentialExtension $guide $authPath $setup.CodePath $setup.UserDataPath $setup.ExtensionsPath
-    Write-Host 'Using the prepared project-only editor; server tools are reused.'
-}
+$authPath = $editor.Auth
+$setup = $editor.Setup
 if ($Action -eq 'TrustHost') {
     $scan = Join-Path $env:TEMP ('oakestra-host-key-' + [guid]::NewGuid().ToString('N'))
     try {
@@ -619,8 +653,10 @@ if ($Action -eq 'TrustHost') {
         $answer = Read-OakChoice 'Trust these fingerprints after checking the server console?' @('No','Yes') 'No' ''
         if ($answer -ne 'Yes') { throw 'Host key was not added.' }
         $known = Join-Path (Split-Path $InventoryPath -Parent) 'known_hosts'
-        [IO.File]::AppendAllText($known, ([string]::Join("`n",$keys) + "`n"), [Text.UTF8Encoding]::new($false))
-        Setup-OakEditor $inventory $authPath | Out-Null
+        Use-OakEditorSetupLock {
+            [IO.File]::AppendAllText($known, ([string]::Join("`n",$keys) + "`n"), [Text.UTF8Encoding]::new($false))
+            Setup-OakEditor $inventory $authPath | Out-Null
+        }
     } finally { Remove-Item -LiteralPath $scan -ErrorAction SilentlyContinue }
     return
 }
