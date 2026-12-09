@@ -1,5 +1,8 @@
 package balancing
 
+// Shared Oakestra route adapter, not an additional balancing algorithm. Read
+// identities from TableEntryCache and keep the caller's original slice indexes.
+
 import (
 	"NetManager/TableEntryCache"
 	"fmt"
@@ -29,6 +32,8 @@ func endpointKey(namespace, instance netip.Addr) (string, bool) {
 	return namespace.String() + "|" + instance.String(), true
 }
 
+// orderedReplicas validates one service's routes and gives policies a stable
+// replica order. An invalid/mixed group returns no candidates and no state key.
 func orderedReplicas(serviceIP netip.Addr, entries []TableEntryCache.TableEntry) ([]orderedReplica, string) {
 	if !serviceIP.IsValid() || len(entries) == 0 {
 		return nil, ""
@@ -63,6 +68,7 @@ func orderedReplicas(serviceIP netip.Addr, entries []TableEntryCache.TableEntry)
 	return result, job + "|" + serviceIP.Unmap().String()
 }
 
+// replicaSignature identifies membership changes without depending on input order.
 func replicaSignature(replicas []orderedReplica) string {
 	var result strings.Builder
 	for _, replica := range replicas {

@@ -1,5 +1,10 @@
 package balancing
 
+// Reference: L3, Middleware 2024, weighted backend routing; the paper's
+// Algorithms 1/2 are implemented by algorithms/l3.py in the cluster manager.
+// https://mostafaei.bitbucket.io/Publications/L3-Middleware24.pdf
+// https://github.com/oliviermichaelis/l3/tree/ea5e3ea2e559705fbed33b0ed921323fd3732062
+
 import (
 	"NetManager/TableEntryCache"
 	"errors"
@@ -28,12 +33,14 @@ type L3 struct {
 
 var _ Controller = (*L3)(nil)
 
+// Apply is the existing controller callback; Install returns validation errors.
 func (algorithm *L3) Apply(update Update) {
 	if err := algorithm.Install(update); err != nil {
 		log.Printf("L3 rejected policy: %v", err)
 	}
 }
 
+// l3Address validates one address under the current IPv4 semantic-route contract.
 func l3Address(value string) (netip.Addr, bool) {
 	address, err := netip.ParseAddr(value)
 	address = address.Unmap()
@@ -96,6 +103,8 @@ func (algorithm *L3) Install(update Update) error {
 	return nil
 }
 
+// Pick draws one weighted-random candidate from the current unexpired snapshot.
+// Its result is a caller-slice index; it never measures latency or updates weights.
 func (algorithm *L3) Pick(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) int {
 	if algorithm == nil {
 		return -1

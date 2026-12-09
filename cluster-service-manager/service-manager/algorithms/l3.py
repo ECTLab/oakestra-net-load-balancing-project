@@ -2,6 +2,10 @@
 
 This is the paper's P99 algorithm, not the authors' log-normal-mean variant.
 No HALO cost or capacity term is mixed into the comparison algorithm.
+
+Paper: https://mostafaei.bitbucket.io/Publications/L3-Middleware24.pdf
+Source: https://github.com/oliviermichaelis/l3/tree/ea5e3ea2e559705fbed33b0ed921323fd3732062
+See load-balancing-docs/reference-algorithms.md for the paper/source differences.
 """
 
 import logging
@@ -25,6 +29,7 @@ class L3:
 
     def __init__(self, interval_seconds: float = 5.0, *, failure_penalty: float = .6,
                  read_metrics=None, read_routes=None, publish=None):
+        """Bind readers/sender and initialize this source cluster's private state."""
         self.interval_seconds = self.number(interval_seconds, "interval", positive=True)
         if self.interval_seconds > 20:
             raise ValueError("L3 interval must not exceed 20 seconds (worker policy TTL is at most 60 seconds)")
@@ -44,6 +49,7 @@ class L3:
 
     @staticmethod
     def number(value, name: str, *, positive=False) -> float:
+        """Validate one nonnegative numeric input without accepting bool as int."""
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(name + " must be numeric")
         try:
@@ -56,6 +62,7 @@ class L3:
 
     @staticmethod
     def address(value) -> str:
+        """Return one validated existing unicast IPv4 route address."""
         if not isinstance(value, str):
             raise ValueError("L3 requires an IPv4 address")
         parsed = ip_address(value)
@@ -64,6 +71,7 @@ class L3:
         return str(parsed)
 
     def start(self) -> None:
+        """Start at most one periodic controller thread after readers are bound."""
         if not callable(self.read_metrics) or not callable(self.read_routes):
             raise ValueError("Bind real L3 RPC metrics and existing route readers before start")
         with self._lifecycle:
@@ -74,6 +82,7 @@ class L3:
             self._thread.start()
 
     def stop(self) -> None:
+        """Signal this controller's loop to stop; never join its own thread."""
         with self._lifecycle:
             self._stopped.set()
             thread = self._thread
@@ -83,6 +92,7 @@ class L3:
         # start will not create another thread while that reader is still alive.
 
     def _run(self) -> None:
+        """Schedule cycles independently; log a failed cycle and allow the next."""
         while not self._stopped.is_set():
             started = time.monotonic()
             try:
@@ -93,10 +103,12 @@ class L3:
 
     @staticmethod
     def _new_average(initial, decay, delta, now):
+        """Create one EWMA prior: value, half-life, idle drift and sample time."""
         return {"value": initial, "initial": initial, "decay": decay, "delta": delta, "at": now}
 
     @staticmethod
     def _average(state, sample, now):
+        """Update one EWMA at the sample time; missing latency drifts to its prior."""
         if now < state["at"]:
             raise ValueError("L3 sample time moved backwards")
         if sample is None:
@@ -110,7 +122,9 @@ class L3:
         state["at"] = now
 
     def _new_backend(self, now):
-        # Initial values and decay constants match entry.go in the authors' repo.
+        """Create a backend's four independent priors; do not invent a measurement."""
+        # Numeric priors match entry.go; the paper's half-life interpretation is
+        # applied by _average, rather than the repository's e-folding convention.
         return {"p99": self._new_average(5, 5, .1, now),
                 "inflight": self._new_average(100, 5, 1, now),
                 "success": self._new_average(1, 10, .01, now),
@@ -229,11 +243,15 @@ class L3:
         return states, {key: value for key, value in versions.items() if key in live_keys}
 
     def _rows(self, services, states):
+        """Convert paper backend weights into existing normalized instance rows."""
         rows = []
         for service, route in sorted(services.items()):
             service_ip = self.address(route["service_ip"])
             state = states[service]
-            raw = {backend: self.backend_weight(*[values[key]["value"] for key in ("p99", "success", "rps", "inflight")])
+            raw = {backend: self.backend_weight(p99=values["p99"]["value"],
+                                                success=values["success"]["value"],
+                                                rps=values["rps"]["value"],
+                                                inflight=values["inflight"]["value"])
                    for backend, values in state["backends"].items()}
             # TrafficSplit stores integer backend weights. An equivalent local
             # service balances replicas; equal splitting represents that step.
@@ -259,6 +277,7 @@ class L3:
         return rows
 
     def tick(self) -> None:
+        """Coordinate one read/compute/publish cycle through the dedicated methods."""
         if not callable(self.read_metrics) or not callable(self.read_routes):
             raise ValueError("L3 RPC metrics and route readers are not configured")
         if not self._cycle.acquire(blocking=False):
@@ -286,6 +305,7 @@ class L3:
             self._cycle.release()
 
     def send_to_worker(self, worker_id: str, update: WorkerUpdate) -> None:
+        """Send one completed update through the bound sender or existing MQTT queue."""
         if self.publish is not None:
             self.publish(worker_id, update)
             return
@@ -293,13 +313,16 @@ class L3:
         mqtt_publish_balancing_update(worker_id, update)
 
     def on_worker_report(self, worker_id: str, report: WorkerReport) -> None:
+        """Preserve the protocol; HALO reports cannot supply L3 successful-RPC P99."""
         # HALO CPU/ping reports have no successful-RPC P99. Use the bound reader.
         return
 
     def on_root_update(self, update: RootUpdate) -> None:
+        """Preserve the protocol; paper L3 has no root optimization step."""
         # Reference L3 has no root optimization stage.
         return
 
     def send_to_root(self, summary: ClusterSummary) -> None:
+        """Preserve the protocol without publishing HALO capacity summaries."""
         # Existing protocol compatibility; do not publish HALO capacity reports.
         return

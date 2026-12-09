@@ -1,5 +1,9 @@
 package balancing
 
+// Reference: NGINX release-1.28.0, ngx_http_upstream_get_least_conn_peer.
+// https://github.com/nginx/nginx/blob/release-1.28.0/src/http/modules/ngx_http_upstream_least_conn_module.c
+// This is unweighted LC with rotating ties, not NGINX's weighted health/retry code.
+
 import (
 	"NetManager/TableEntryCache"
 	"errors"
@@ -39,8 +43,11 @@ type ConnectionLease struct {
 
 var _ Controller = (*LeastConnections)(nil)
 
+// Apply ignores upstream weights; LC learns only from real connection lifetimes.
 func (*LeastConnections) Apply(Update) {}
 
+// Acquire atomically selects a minimum-count replica and reserves its connection.
+// Call Release on failed dial or full closure, even after membership changes.
 func (algorithm *LeastConnections) Acquire(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) (*ConnectionLease, error) {
 	if algorithm == nil {
 		return nil, errors.New("nil least-connections selector")
@@ -76,6 +83,7 @@ func (algorithm *LeastConnections) Acquire(serviceIP netip.Addr, candidates []Ta
 		owner: algorithm, service: key, replica: replica.id, released: new(bool)}, nil
 }
 
+// Release decrements the lease's original replica once; foreign/reused handles fail.
 func (algorithm *LeastConnections) Release(lease *ConnectionLease) error {
 	if lease == nil || algorithm == nil || lease.owner != algorithm || lease.released == nil {
 		return errors.New("foreign connection lease")
@@ -94,6 +102,8 @@ func (algorithm *LeastConnections) Release(lease *ConnectionLease) error {
 	return nil
 }
 
+// Pick adapts Acquire to the existing selector only when OnDispatch retains the
+// lease for real closure. A failed/panicking adapter releases that reservation.
 func (algorithm *LeastConnections) Pick(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) (chosen int) {
 	chosen = -1
 	if algorithm == nil || algorithm.OnDispatch == nil {
@@ -116,6 +126,7 @@ func (algorithm *LeastConnections) Pick(serviceIP netip.Addr, candidates []Table
 	return lease.Index
 }
 
+// Reset forgets an idle service; active leases must finish before it can reset.
 func (algorithm *LeastConnections) Reset(service string, serviceIP netip.Addr) error {
 	if algorithm == nil {
 		return errors.New("nil least-connections selector")

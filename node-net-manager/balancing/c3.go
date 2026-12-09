@@ -1,5 +1,10 @@
 package balancing
 
+// References: C3, NSDI 2015, Sections 3-4 and Algorithms 1/2; authors' absim
+// commit 348dac6afbc06532dda2d9da31808cfec5746d63, simulations/client.py.
+// https://www.usenix.org/conference/nsdi15/technical-sessions/presentation/suresh
+// https://github.com/lalithsuresh/absim/tree/348dac6afbc06532dda2d9da31808cfec5746d63
+
 import (
 	"NetManager/TableEntryCache"
 	"context"
@@ -66,12 +71,12 @@ type c3Group struct {
 }
 
 type c3Backend struct {
-	pending                                    uint64
-	observed                                   bool
-	network, service, queue                    float64
-	rate, tokens, refilled                     float64
-	receive, count, windowStart                float64
-	lastDecrease, lastIncrease, rateAtDecrease float64
+	pending                                    uint64  // This coordinator's admitted, unfinished RPCs.
+	observed                                   bool    // Whether real server feedback initialized the estimates.
+	network, service, queue                    float64 // Milliseconds, milliseconds, waiting requests.
+	rate, tokens, refilled                     float64 // RPCs/interval, available tokens, last refill in ms.
+	receive, count, windowStart                float64 // Replies/interval, this bucket's replies, bucket start in ms.
+	lastDecrease, lastIncrease, rateAtDecrease float64 // CUBIC event times in ms and rate at the last decrease.
 }
 
 var _ Controller = (*C3)(nil)
@@ -106,15 +111,19 @@ func NewC3(config C3Config) (*C3, error) {
 	return &C3{config: config, groups: make(map[string]*c3Group)}, nil
 }
 
+// c3Positive accepts only finite positive rate-control parameters.
 func c3Positive(value float64) bool { return value > 0 && !math.IsInf(value, 0) && !math.IsNaN(value) }
 
 // Apply deliberately ignores HALO weights: C3 learns from its own RPC feedback.
 func (*C3) Apply(Update) {}
 
+// Pick is the source-agnostic compatibility entry point for PickForSource.
 func (algorithm *C3) Pick(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) int {
 	return algorithm.PickForSource(netip.Addr{}, serviceIP, candidates)
 }
 
+// PickForSource hands one admitted RPC handle to a real completion adapter.
+// It is not a nonblocking packet-loop replacement; use cancellable Acquire for RPCs.
 func (algorithm *C3) PickForSource(sourceIP, serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) (chosen int) {
 	chosen = -1
 	if algorithm == nil || algorithm.OnDispatch == nil {
@@ -217,8 +226,11 @@ func (algorithm *C3) Acquire(ctx context.Context, sourceIP, serviceIP netip.Addr
 	}
 }
 
+// intervalMS converts the configured duration to the units used by the reference.
 func (algorithm *C3) intervalMS() float64 { return algorithm.config.Interval.Seconds() * 1000 }
 
+// score is C3's network + theta^3 * service-time ranking. It corresponds to
+// absim Client.computeExpectedDelay; pending belongs to this coordinator.
 func (algorithm *C3) score(backend *c3Backend) float64 {
 	if !backend.observed {
 		return 0
@@ -227,6 +239,7 @@ func (algorithm *C3) score(backend *c3Backend) float64 {
 	return backend.network + math.Pow(theta, 3)*backend.service
 }
 
+// refill accrues tokens at the existing rate, capped at absim's 50-token bucket.
 func (algorithm *C3) refill(backend *c3Backend, nowMS float64) {
 	backend.tokens = math.Min(50, backend.tokens+backend.rate*(nowMS-backend.refilled)/algorithm.intervalMS())
 	backend.refilled = nowMS
@@ -244,6 +257,8 @@ func (algorithm *C3) receiveRate(backend *c3Backend, nowMS float64) {
 	}
 }
 
+// updateRate applies C3's CUBIC increase or multiplicative decrease, corresponding
+// to absim Client.updateRates. Token refill happens before this rate change.
 func (algorithm *C3) updateRate(backend *c3Backend, nowMS float64) {
 	if backend.rate < backend.receive {
 		elapsed := nowMS - backend.lastDecrease

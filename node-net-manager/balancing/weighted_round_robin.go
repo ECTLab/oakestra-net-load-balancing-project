@@ -1,5 +1,8 @@
 package balancing
 
+// Reference: NGINX release-1.28.0, ngx_http_upstream_get_round_robin_peer.
+// https://github.com/nginx/nginx/blob/release-1.28.0/src/http/ngx_http_upstream_round_robin.c
+
 import (
 	"NetManager/TableEntryCache"
 	"errors"
@@ -24,6 +27,7 @@ type smoothRoundRobinState struct {
 
 var _ Controller = (*WeightedRoundRobin)(nil)
 
+// Apply ignores upstream policies; Configure supplies this baseline's weights.
 func (*WeightedRoundRobin) Apply(Update) {}
 
 // Configure reuses the existing Weight DTO's namespace/instance addresses. ID
@@ -70,6 +74,8 @@ func (algorithm *WeightedRoundRobin) Configure(service string, serviceIP netip.A
 	return nil
 }
 
+// Pick performs one smooth-WRR step: add weights, select the largest score and
+// subtract the total from that winner. It returns the original candidate index.
 func (algorithm *WeightedRoundRobin) Pick(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) int {
 	if algorithm == nil {
 		return -1
@@ -124,6 +130,7 @@ func (algorithm *WeightedRoundRobin) Pick(serviceIP netip.Addr, candidates []Tab
 	return replicas[winner].index
 }
 
+// Reset clears one rotation's scores while retaining its configured weights.
 func (algorithm *WeightedRoundRobin) Reset(service string, serviceIP netip.Addr) {
 	if algorithm == nil {
 		return

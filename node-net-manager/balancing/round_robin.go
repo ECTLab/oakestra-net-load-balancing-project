@@ -1,5 +1,9 @@
 package balancing
 
+// Reference: the equal round-robin policy described by NGINX. This class uses
+// a plain cursor; NGINX's weighted recurrence is in weighted_round_robin.go.
+// https://nginx.org/en/docs/http/load_balancing.html
+
 import (
 	"NetManager/TableEntryCache"
 	"net/netip"
@@ -20,8 +24,11 @@ type roundRobinCursor struct {
 
 var _ Controller = (*RoundRobin)(nil)
 
+// Apply ignores policy messages because RR depends only on current membership.
 func (*RoundRobin) Apply(Update) {}
 
+// Pick advances one service's cursor and returns an index in the caller's slice.
+// The mutex makes cursor advancement atomic across simultaneous new flows.
 func (algorithm *RoundRobin) Pick(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) int {
 	if algorithm == nil {
 		return -1
