@@ -10,15 +10,17 @@ record covers the added classes and regression checks, not a performance ranking
 | Net before this addition | `c58f6afa3ad99814efe9d79bc35cbf4513ffef85` |
 | Added class commit | `748475b088012ed9196f1e5578910242983ef411` |
 | Core protected revision | `7c850a37bc0b7684e0ef7557e88fd542ae87bec5` |
-| Existing tracked files modified, deleted or renamed | **0** in both repositories |
+| Existing application files modified, deleted or renamed by the reference-class work | **0** in both repositories |
 | New source files | **7** in Net; **0** in Core |
 | New documentation | This record and `reference-algorithms.md` |
 | Existing factories/defaults | Unchanged; HALO remains active |
-| Runtime lab deployments during these checks | **0** |
+| Reference-class activations in the running lab | **0**; native checks use private source copies |
 
 The class commit contains only additions: six Go files in
 `node-net-manager/balancing` and `algorithms/l3.py` in the cluster service manager.
-No module dependency, database, wire DTO, route, port or debug helper changed.
+That class commit changes no module dependency, database, wire DTO, route, port
+or debug helper. Later debugger fixes have their own commits and verification
+in the [development manual](../debug-guide/README.md#12-verification-scope-changed-files-and-recovery).
 Tests, source clones and generated fixtures are outside both application repos.
 
 ## Executed checks
@@ -83,3 +85,28 @@ checked against paper equations rather than silently accepting the repository's
 different variant. These checks do not prove general convergence, failure
 recovery or lower tail latency. Production LC/C3 lifecycle adapters and an
 actual L3 RPC observer are still required, as explicitly described in the guide.
+
+## Readability and native-debugger recheck
+
+The class clarification commit `a440659` adds source/paper links and method
+comments to the same seven added files. L3's positional weight call is written
+with explicit parameter names. The equations, factories and production
+activation status stay the same; no existing HALO/Core application file is edited.
+
+The repeated run passed 39 Python L3 cases, both modules' full build/vet,
+their selected Go cases and both balancing race checks. The real HTTP window
+contained 2,010 and 1,033 successful RPCs over 10.0031 seconds, with P99
+observations 0.007475 and 0.012972 seconds. Its timer publications were
+5.00020 seconds apart. These are new fixture observations, not a latency ranking.
+
+Actual Delve/debugpy sessions stopped inside RR, WRR, LC, C3, the Go L3 sampler
+and the Python L3 controller. They inspected values and stepped before letting
+the retained cases finish successfully. The optional generated private workspace
+was then exercised using all 12 profiles' build/DAP settings: six Debug cases
+hit class breakpoints, and six Release cases finished without breakpoints.
+Tests, generated workspaces and their equation driver stay outside the code repos.
+
+The retained `tests/class_workspace.py` creates that workspace after the source
+runner finishes. It is for reviewing inactive classes; the real project keeps
+HALO selected. Actual HALO telemetry, control updates and source-specific WRR
+were checked separately with live traffic in the debugger audit.

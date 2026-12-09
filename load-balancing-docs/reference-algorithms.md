@@ -235,6 +235,127 @@ truncated to positive integers when exporting, matching TrafficSplit storage.
 The `success==0` boundary and exploration floor do not prove outage avoidance;
 use only destinations eligible under the platform's existing lifecycle checks.
 
+## Add another method with the existing contracts
+
+Add a class only at the layers its method actually needs. RR does not need a
+root optimizer, and C3's paper does not become a three-layer policy merely
+because Oakestra has three layers. HALO already has distinct root, cluster and
+worker classes. Keep those roles separate when the new method needs them.
+
+| Layer | New class location | Existing contract | Future startup selection |
+| --- | --- | --- | --- |
+| Worker | `node-net-manager/balancing/<method>.go` | `Controller`: `Pick` and `Apply`; optional `SourceAlgorithm.PickForSource` | Construct the class at `Control` in `balancing/algorithm.go`; `Default` already uses it |
+| Cluster | `cluster-service-manager/service-manager/algorithms/<method>.py` | `Algorithm` in that package's `types.py` | Import/construct the class as `default` in that package's `__init__.py` |
+| Root, if required | `root-service-manager/service-manager/algorithms/<method>.py` | Root `Algorithm` in its own `types.py` | Import/construct `default` in the root package's `__init__.py` |
+
+Those are future activation points, not factory edits made by this addition.
+For a worker-only stateless policy, one class file and one startup construction
+are sufficient. A new metric or a connection/RPC lifecycle requirement also
+needs its real observer/adapter; the class interface cannot create that data.
+Do not promise a one-line activation for LC, C3 or L3 before their required
+adapters are present.
+
+Use the existing candidate slice, route identities, `Update`, `WorkerUpdate`,
+`WorkerReport`, `ClusterSummary` and `RootUpdate` where their meanings fit.
+`Pick` returns an index into the supplied slice, or `-1` if no destination is
+eligible. A policy that ignores upstream weights implements an explicit no-op
+`Apply`; it must not inherit HALO weights accidentally. A policy using the
+existing row contract can validate/install its own snapshots in `Apply`.
+Do not alter the packet loop, database or transport to select a class.
+
+For Python, preserve these responsibilities in the class:
+
+| Method | One responsibility |
+| --- | --- |
+| `start` / `stop` | Own and stop one class loop; a repeated start must not create another thread |
+| `_run` | Schedule `tick` and log cycle failures |
+| `tick` | Coordinate one cycle by calling the observation, calculation and sending methods |
+| `on_worker_report` / `on_cluster_report` | Accept the message defined for that layer; do not run a second periodic loop in a route handler |
+| `on_root_update` | Accept a compatible upper-layer decision when this method uses one |
+| `send_to_worker` / `send_to_cluster` / `send_to_root` | Hand one complete result to the existing transport adapter |
+| Named calculation methods | Calculate the documented score, capacity or weight without transport operations |
+
+Implement only the receive/send methods in that layer's existing protocol.
+L3's root-facing methods intentionally do nothing because reference L3 has no
+root optimizer. Route handlers and transport adapters remain responsible for
+delivery; a Python call cannot step into a remote Go process. The existing
+[HALO contract](skeleton-implementation-low-level.md) maps the current message
+paths and identity sources. Core continues to own its separate telemetry class.
+
+### Follow each calculation to its reference
+
+The source comments state the units, state changes and error/return behavior.
+The following mapping identifies each calculation rather than treating a
+repository's algorithm name as proof of correctness.
+
+| Method/function | Its job | Reference boundary |
+| --- | --- | --- |
+| RR `Pick` | Advance one service's cursor once | Equal round robin; no weighted or health/retry claims |
+| WRR `Configure` | Validate and store explicit static weights | Oakestra adapter using existing `Weight` addresses |
+| WRR `Pick` | Apply one smooth recurrence | NGINX `ngx_http_upstream_get_round_robin_peer` |
+| LC `Acquire` / `Release` | Reserve a minimum-count connection / release that handle once | NGINX LC principle, unweighted here; full connection lifetime is required |
+| C3 `score` | Calculate `network + theta^3 * service` | Paper ranking; absim `Client.computeExpectedDelay` |
+| C3 `refill` | Accrue tokens at the previous sending rate | Authors' token bucket, cap 50 |
+| C3 `receiveRate` | Close complete reply-count intervals, including idle intervals | Corrected bucket accounting, explicitly distinct from the simulator's index/unit ambiguity |
+| C3 `updateRate` | Apply the CUBIC increase/decrease rule | Paper rate control; absim `Client.updateRates` |
+| C3 `Complete` | Finish one admission and pass valid feedback to the estimate/rate steps | absim `updateEma` and `updateRates`; failed RPCs do not supply fabricated feedback |
+| L3 `_average` | Update one sample's EWMA | Paper half-lives; the repository uses a different time-constant interpretation |
+| L3 `backend_weight` | Calculate one backend's raw weight | Eqs. (3)-(4), Algorithm 1 |
+| L3 `adjust_weights` | Adjust backend weights for an observed RPS change | Algorithm 2, including floating-point exponent `1.5` |
+| L3 `_rows` | Map backend shares to existing destination rows | Equal division within an equivalent backend's replicas, an explicit Oakestra mapping |
+| Go L3 `Install` / `Pick` | Accept one snapshot / draw one destination | Existing DTO validation followed by weighted randomness, not WRR |
+| Existing HALO calculations | Local cost, root spare-capacity shares and integration | The proposal's [algorithm guide](algorithm.md) and bundled LaTeX labels; no C3/L3 equation is substituted |
+
+Default differences matter. C3 uses the paper's `20 ms` interval and
+one-interval hysteresis; the pinned simulator defaults to `10 ms` and a
+hysteresis factor of `2`. Its `beta=.2`, maximum step `10`, `C=4e-6` and
+50-token cap are retained as documented. The L3 differences are listed above.
+The implementation therefore follows a stated version rather than claiming
+bit-for-bit equivalence to every paper/repository variant.
+
+### Debug a class without changing the production selection
+
+The [remote-development manual](../debug-guide/README.md) covers actual HALO
+F5 deployment, breakpoints and stepping. The new comparison classes remain
+inactive in that production profile. A breakpoint in an inactive class will
+not be reached by HALO traffic.
+
+Use the retained verification source copy for native class debugging. Its
+runner and location are described in the [verification record](reference-algorithm-verification.md#reference-versions-and-reproduction).
+The retained runner also creates `reference-algorithms.code-workspace` in that
+private Linux copy. Open it in the existing Oakestra Remote SSH window. It has
+Debug and Release profiles for RR, WRR, LC, C3, the Go L3 sampler and Python L3
+equations. F5 builds/runs the selected private test; **OAK: Rebuild and Run
+Again** rebuilds it after edits. It deploys no production component. Keep edits
+intended for the real project in the actual project checkout; this copy is for
+inspection and isolated experiments.
+
+For a manual build, run this from the private copy's `node-net-manager` directory:
+
+```bash
+GOWORK=off go test -c -gcflags="all=-N -l" -o balancing.test ./balancing
+```
+
+Keep the runner's `REFERENCE_TEST_DATA` environment for source-oracle cases.
+The code repository and its factories remain untouched. These unit fixtures
+are test inputs, not telemetry sent into the running lab. The Python profile
+checks the weight equation; it does not pretend to be an integrated RPC observer.
+
+| Class | Breakpoint after assignment | Useful locals/state |
+| --- | --- | --- |
+| RR | `Pick`, cursor advancement | `key`, `replicas`, `state.next`, `chosen` |
+| WRR | `Pick`, winner-score subtraction | `weights`, `state.current`, `total`, `winner` |
+| LC | `Acquire`, count increment; `Release`, decrement | `state.counts`, `winner`, `lease`, `*lease.released` |
+| C3 | `score`; `Acquire`, token debit; `Complete`, feedback update | `theta`, `backend.tokens`, `backend.pending`, `feedback`, `backend.rate` |
+| Python L3 | `backend_weight`, `adjust_weights`, then `tick` | `estimated`, `ratio`, `change`, raw/adjusted weights, rows |
+| Go L3 | `Install` before the state swap; `Pick` at the draw | `update`, `algorithm.rows`, `target`, `cumulative` |
+
+Run the Python cases with the private copy's cluster service-manager directory
+on `PYTHONPATH`; break in `L3.backend_weight`, then follow `_rows` and `tick`.
+The callback readers in an integrated experiment must still supply the real
+metrics described above. After actual activation, a network-boundary trace uses
+separate debugger windows for the sending and receiving processes.
+
 ## What verification establishes
 
 RR advances its cursor modulo the current replica count, giving one visit per

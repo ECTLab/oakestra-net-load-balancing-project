@@ -1143,6 +1143,148 @@
         "duration_reference": "https://tsung.readthedocs.io/en/stable/conf-load.html",
         "initial_unbounded_client_overload_exceeded_the_private_harness_deadline": true
       }
+    },
+    {
+      "audit_id": "debugger-and-class-audit-2026-12-09",
+      "date": "2026-12-09",
+      "timezone": "Asia/Tehran",
+      "status": "passed within the stated test matrix",
+      "verified_code_heads": {
+        "oakestra-net-load-balancing-project": "5a8fb277d520d299a98e7d65271a4d9ce21327d6",
+        "oakestra-load-balancing-project": "dabeb559d7830b88fb8c5e08f028b50f445596e2"
+      },
+      "project_owned_backend_workflows": 7,
+      "paired_backend_workflows": 28,
+      "workflow_checks": [
+        "selected-source precheck",
+        "peer preparation",
+        "real breakpoint and variables",
+        "console readiness",
+        "Stop restores Release",
+        "Release console output",
+        "stopping viewer keeps Release running"
+      ],
+      "actual_editor_checks": {
+        "project_go_and_python_matrix_cases": 10,
+        "fresh_debug_release_processes": true,
+        "go_step_into_over_out": true,
+        "additional_completed_release_rerun_cases": 2,
+        "final_control_extension_version": "1.1.2",
+        "matrix_scope": "Ten original Go/Python cases per project, followed by two completed Release reruns per project with version 1.1.2 and two real peer debuggers.",
+        "physical_key_presses_synthesized": false,
+        "scope": "Actual VS Code commands and adapters executed; keybinding declarations were checked."
+      },
+      "project_helper_checks": {
+        "existing_unit_cases": 26,
+        "peer_transition_regressions": 15,
+        "editor_control_cases": 17,
+        "powershell_menu_cases": 29
+      },
+      "paired_real_negative_prechecks": 24,
+      "paired_live_laptop_launcher_checks": 20,
+      "paired_generated_workspaces": 58,
+      "live_concurrent_peers_preserved_during_release_reruns": true,
+      "runtime_debugger_checks": {
+        "python_and_go": true,
+        "conditions_and_separate_hit_counts": true,
+        "logpoints_per_language": 4,
+        "multiple_threads_or_goroutines": true,
+        "invalid_watch_does_not_end_session": true,
+        "stdout_stderr_output_events": true,
+        "handled_error_continues": true,
+        "unhandled_exception_inspected": true
+      },
+      "real_halo_boundary_checks": {
+        "simultaneous_root_cluster_core_debuggers": 3,
+        "combined_core_cpu_request_ping_report": true,
+        "root_receives_reduced_summaries": true,
+        "root_decision_received_on_cluster_class_thread": true,
+        "duplicate_events_receipted": 12,
+        "malformed_events_rejected": 24,
+        "net_mqtt_apply_install_and_source_specific_wrr": true,
+        "add_breakpoint_after_continue_same_session": true,
+        "local_and_overflow_workload_completed": true
+      },
+      "reboot": {
+        "passed": true,
+        "hosts": 8,
+        "new_boot_ids": true,
+        "automatic_release_components": 28,
+        "cached_tool_and_editor_files_unchanged": true,
+        "source_clean": true,
+        "data_reset_or_reinstallation": false,
+        "powered_off": false
+      },
+      "post_reboot_component_workflows": [
+        "root_service_manager",
+        "NetManager"
+      ],
+      "laptop_load_workflow": {
+        "created_xml_uploaded_ran_in_tmux": true,
+        "status_fetch_stop": true,
+        "completed_project_run_exit": 0,
+        "active_run_stop_recorded_as_interrupted": true,
+        "concurrent_load_rejected": true,
+        "temporary_target_removed": true
+      },
+      "corrected_debugger_defects": [
+        "short SSH stdin chunks buffered until EOF",
+        "cached editor could retain an obsolete credential-adapter path",
+        "Stop and postDebugTask timeouts could leave an unobserved rejection",
+        "Stop API acknowledgement could stay pending after session end and successful cleanup",
+        "Release input-variable scope during programmatic rerun",
+        "peer entered Debug between preliminary ownership check and ensure/health wait"
+      ],
+      "source_scope": {
+        "existing_application_files_changed_by_reference_class_work": 0,
+        "new_reference_source_files_in_this_project": 7,
+        "net_routing_factories_still_halo": true,
+        "production_protocol_or_database_change_in_this_audit": false
+      },
+      "cleanup": {
+        "private_fixture_processes_stopped": true,
+        "owned_debug_and_load_sessions_removed": true,
+        "all_28_release_components_healthy": true,
+        "servers_left_powered_on": true,
+        "no_tools_reinstalled_after_reboot": true,
+        "normal_code_settings_and_ssh_config_unchanged": true,
+        "no_lab_addresses_or_passwords_in_tracked_files": true,
+        "tests_retained_outside_code_repositories": true
+      },
+      "reproduction": {
+        "private_debug_evidence": "Dissertation/HALO/_build/goal-debug-audit-20261209",
+        "reference_evidence": "Dissertation/corrival/algorithm-verification",
+        "report_meaning": "Functional and regression evidence, not a claim of absence of every possible bug or of lower P95/P99."
+      },
+      "integration_limits": [
+        "The reference-class factories were not activated.",
+        "LC requires real full-connection lifecycle callbacks.",
+        "C3 requires cancellable RPC admission, completion and actual server service-time/queue feedback.",
+        "L3 requires a real source-cluster successful-RPC observer; current CPU/ping totals do not contain P99.",
+        "The production datapath balances new flows; keepalive does not make it per-request L7 balancing."
+      ],
+      "netmanager_interruption_recovery": {
+        "automatic_source_release_restored": true,
+        "owner_record_removed": true,
+        "background_console_ended": true,
+        "paired_daemons_running": true,
+        "same_target_debug_and_release_rejected": true,
+        "recovery_seconds": 6.51,
+        "passed": true,
+        "source_modified": false,
+        "component": "NetManager"
+      },
+      "reference_class_checks": {
+        "python_l3_cases": 39,
+        "linux_named_go_case_entries": 212,
+        "new_go_reference_cases": 20,
+        "full_builds_and_vet_modules": 2,
+        "balancing_race_modules": 2,
+        "native_class_breakpoint_checks": 6,
+        "private_profile_configurations_executed": 12,
+        "newly_added_classes_documented_and_commented": true,
+        "paper_and_pinned_author_source_mapping": "load-balancing-docs/reference-algorithms.md"
+      }
     }
   ],
   "current_organization": "Unified Core telemetry, selection-only NetManager, class-owned coalesced control updates and coherent cycle snapshots. Earlier entries describe their own source revisions."

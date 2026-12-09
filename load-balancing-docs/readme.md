@@ -22,8 +22,10 @@ authoritative academic notation.
 | [High-level implementation](skeleton-implementation-high-level.md) | Ownership, lifecycle and the complete event path |
 | [Low-level implementation](skeleton-implementation-low-level.md) | Actual classes, methods, messages, validation and extension points |
 | [Remote development manual](../debug-guide/README.md) | Project-only VS Code setup, Debug/Release, breakpoints, the real test app and Tsung |
+| [Reference classes and extension standard](reference-algorithms.md) | RR, WRR, LC, C3 and L3; references, required adapters, one-class extension points and private test profiles |
+| [Reference-class verification](reference-algorithm-verification.md) | Protected source, paper/source differences, executed cases and native debugger evidence |
 
-These four files describe this networking checkout. Core's measurement details
+These guides describe this networking checkout. Core's measurement details
 belong to its [own guide](https://github.com/ECTLab/oakestra-load-balancing-project/blob/lb_develop/load-balancing-docs/readme.md).
 
 ## Implemented algorithm class standard

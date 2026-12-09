@@ -143,7 +143,7 @@ When editing one algorithm method, replace that method's body and preserve the o
 
 Python uses `justMyCode`; ordinary third-party library internals are skipped. Go Debug disables optimization/inlining. Worker management CLI profiles are separate from daemon debugging and do not restart daemons. Pausing a real distributed process can delay requests that need it.
 
-For worker **NetManager** debugging, the message `waiting for NodeEngine registration` is expected during startup. The helper starts the required NodeEngine peer when the registration socket is ready, even if that peer was previously stopped. Waiting for the editor or an early breakpoint does not expire after one minute. The first report is sent after the registration HTTP response completes.
+For worker **NetManager** debugging, the message `waiting for NodeEngine registration` is expected during startup. The helper starts the required NodeEngine peer when the registration socket is ready, even if that peer was previously stopped. Waiting for the editor or an early breakpoint does not expire after one minute. NetManager installs policies and selects destinations; the separate Core NodeEngine collector sends telemetry after registration.
 
 If the NetManager debug target exits and closing the editor skipped `postDebugTask`, its worker helper restores the saved service states and ends the old background prelaunch task. A process paused at a breakpoint is still alive and is not restored. Helper errors are recorded in `~/.cache/oakestra-debug/<repository>/worker-resume.log`; use section 9 if an ownership record remains.
 
@@ -156,6 +156,11 @@ error can leave the process running normally; logs and watches show what was
 rejected. Predeployment checks do not replace these runtime breakpoints.
 
 **Run again:** select the desired Debug or Release profile, then press **Ctrl+Shift+F5** or use **OAK: Rebuild and Run Again** in the debug toolbar/Command Palette. It saves files, stops the old session, waits for its cleanup and starts the selected profile with its build/deployment task again. F5 in a paused session remains Continue. After updating the local control extension, reload the Oakestra window once. A breakpoint in a request handler needs an actual request through that handler; a startup breakpoint is reached when the service starts.
+
+The rerun command confirms the session-end event and successful cleanup task.
+It can proceed when both finish even if an adapter leaves its Stop API response
+pending. A missing end event, failed cleanup or cleanup timeout still blocks a
+new deployment and reports the error.
 
 ## 6. Run Release without breakpoints
 
@@ -281,12 +286,12 @@ and existing tracked peer debuggers are preserved. Two sessions cannot own the
 same target. Do not use two windows to debug NodeEngine and NetManager on the
 same worker simultaneously; use another worker for the other Go target.
 
-Each class owns its lifecycle. Worker reports default to 5 seconds and its
-independent ping period defaults to 30 seconds. The Python class constructor
-defaults to 5 seconds; root also wakes for new summaries. Change these at the
-existing class construction, not by adding a timer to an MQTT handler. The
-worker starts after NodeEngine registration. An MQTT connection alone does not
-mean the worker has registered or that application measurements exist.
+Each class owns its lifecycle. In Core, `HaloTelemetry` reports every 5 seconds
+and probes on an independent 30-second period by default. In Net, the cluster
+and root class cycles default to 5 seconds; root also wakes for new summaries.
+Change periods at the existing class construction, not by adding a timer to an
+MQTT handler. Collection starts after NodeEngine identity/MQTT initialization.
+An MQTT connection alone does not mean application measurements exist.
 
 ### Actual breakpoints and watch expressions
 
@@ -361,7 +366,7 @@ its scores; an unrelated service reusing a VIP has its own policy identity.
 
 ### Add another algorithm class
 
-1. Add its own worker, cluster and root class files, implementing the same
+1. Add a class only at the layers the method needs, implementing the same
    `Controller` / `Algorithm` contracts. Keep computation and lifecycle state
    within each class. Reuse existing send adapters and payloads when suitable.
 2. Change the single worker `Control` construction in `balancing/algorithm.go`;
@@ -379,6 +384,13 @@ protocol and change only that layer's factory. Reuse the transport adapters and
 DTOs instead of inheriting the HALO implementation. A Go source-aware policy
 implements `PickForSource` explicitly; a source-agnostic one implements `Pick`.
 The selector dispatches according to those declared methods.
+
+The added RR, WRR, Least Connections, C3 and L3 classes and their exact required
+inputs are described in [the comparison-class guide](../load-balancing-docs/reference-algorithms.md).
+They are available for review and isolated use; the startup factories still
+select HALO. Least Connections/C3 require actual lifecycle callbacks, and L3
+requires successful-RPC observations. Selecting a class alone does not supply
+those missing inputs.
 
 The component process supplies the role and existing Oakestra configuration
 supplies its identity/upstream. A worker process and a cluster-controller process
@@ -464,14 +476,13 @@ historical reports remain historical. Test fixtures never become runtime input.
 The live test verifies actual message paths and normalized policies; it is not
 evidence of improved P95/P99 or a global optimization guarantee.
 
-The recorded matrix passed 36 cluster tests, 20 root tests and 26 debug-helper
-tests in each project, plus Linux builds, selected Go tests and the worker race
-test. Three current network debuggers inspected actual source records, local
-solver inputs, reduced root summaries and a new-flow selection with three
-candidates. The real workload covered calibration, local routing, overflow and
-the first request after an idle window. VS Code commands covered stepping,
-pause/continue, a newly added conditional/hit-count breakpoint and repeated
-Debug/Release runs. The report separates these from older scaffold checks.
+The current three-layer debugger check uses Net's root/cluster classes and
+Core's NodeEngine collector simultaneously. It inspects real CPU/request/ping
+windows and reduced root decisions. A separate NetManager session follows MQTT
+policy installation and source-specific selection across three candidates,
+including a new breakpoint added after Continue. No application source is
+edited to manufacture those values. Current counts and source revisions are in
+the final dated report entry; earlier entries describe their own versions.
 
 NodeEngine reruns also refresh the same worker's NetManager. This removes stale
 port mappings that can survive an abruptly terminated runtime and direct the
@@ -480,16 +491,35 @@ Release use that reset; unrelated workers and the routing equations are unaffect
 
 | Implementation files | Why they changed |
 |---|---|
-| `balancing/halo.go`, `types.go`, `algorithm.go` under `node-net-manager` | Real policy state, independent pings, complete DTOs, source-aware selection through the existing contract. |
+| `balancing/halo.go`, `types.go`, `algorithm.go` under `node-net-manager` | Real policy state, policy DTOs and source-aware selection through the existing contract. Telemetry and pings belong to Core. |
 | `node-net-manager/proxy/Datapath.go` | Pass source namespace on cold selection; established flow behavior remains intact. |
-| `node-net-manager/mqtt/Balancing.go` | Existing report/update adapters, disconnected-client guard. |
+| `node-net-manager/mqtt/Balancing.go` | Decode an incoming policy and call the selected controller; reject invalid JSON without replacing the current selector. |
 | Each manager's `algorithms/halo.py`, `algorithms/types.py` | Actual cost/capacity calculations, reduced summaries, integration, bounded senders and validation. |
 | `root-service-manager/service-manager/service_manager.py` | Validate/coalesce in the existing report handler; avoid one extra thread per incoming report. |
 | Dedicated regression files, removed after verification | Mathematical, invalid-input, ordering, expiry, callback and concurrency cases are retained outside the code repositories. |
 | `debug-guide/helpers/linux/manager.py`, `lab-run.py`, `worker.py` in both projects | Predeployment callback/protocol validation, same-target ownership protection, run-specific recovery and local network reset on NodeEngine reruns. |
 | Debug-helper regression sources, removed after verification | The external regression copy still checks the guards; the actual predeployment checks remain in the helpers. |
 | HTTP test application, removed from the current code tree | Retrieve its historical source into a private directory using section 11. |
-| This manual, the four algorithm guides and the dated report | Match actual code, units, limits and reproducible use. |
+| This manual, the algorithm/reference guides and the dated report | Match actual code, units, limits and reproducible use. |
+
+The 9 December Windows fix changes only `Develop.ps1`, the Windows SSH adapter,
+the local development-control extension and this project's workspace template.
+It flushes short SSH input while stdin remains open, refreshes the cached adapter
+when its source changes, handles simultaneous Stop/cleanup failures and resolves
+Release credentials directly through the saved-password command. It changes no
+application class, factory, network protocol, database or server authentication.
+
+The separate Linux helper fix rechecks peer ownership under the existing
+manager/worker locks and during peer health waits. A peer that enters Debug
+during preparation is preserved. Explicit Debug/Release still refuses to take
+over the same owned target; interrupted/untracked manager states still require
+restore. No new lock service, listener or deployment protocol is introduced.
+
+The comparison classes now have a separate
+[extension and breakpoint guide](../load-balancing-docs/reference-algorithms.md#add-another-method-with-the-existing-contracts).
+Its optional private workspace has 12 Debug/Release test profiles. These inspect
+inactive comparison classes without changing the HALO startup selection or
+sending test observations into the production lab.
 
 The [Core guide](https://github.com/ECTLab/oakestra-load-balancing-project/blob/lb_develop/debug-guide/README.md)
 lists only Core's measurement changes. General service structs and database
@@ -518,3 +548,18 @@ The final dated entry in the [verification record](reports/halo-verification-202
 lists the current source revisions, test counts and real-server results.
 Earlier entries apply to their own revisions. Dedicated regression sources and
 temporary test services remain outside the code repositories.
+
+### Latest checked matrix - 9 December 2026
+
+| Check | Result |
+|---|---|
+| This project's real backend Debug/Release workflows | 7 passed; 28 across the paired lab |
+| Actual editor | Go/Python stepping and fresh Debug/Release runs; commands and adapters executed |
+| Latest control extension 1.1.2 | Two additional completed Release reruns per project preserved two live peer debuggers |
+| Per-project helper regressions | 26 existing + 15 peer-transition cases; 17 editor-control cases and 29 menu cases |
+| Runtime error/output checks | Conditional and separate hit-count breakpoints, logpoints, threads, invalid Watch, exceptions, stdout/stderr |
+| Reboot | All 8 hosts restarted; 28 source Release components returned without tool reinstallation |
+| Post-reboot rerun | Root network manager, worker NetManager and Core NodeEngine Debug/Release passed |
+| Private load | Both laptop launchers created/uploaded/ran/fetched/stopped Tsung; active-stop and overlap rejection checked |
+
+The final dated JSON entry records exact source heads, scope and retained evidence. These finite checks do not certify arbitrary future code changes or a latency improvement.
