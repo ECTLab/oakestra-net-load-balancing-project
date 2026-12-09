@@ -176,9 +176,9 @@ func (algorithm *C3) Acquire(ctx context.Context, sourceIP, serviceIP netip.Addr
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		now := time.Now()
-		millis := now.Sub(group.created).Seconds() * 1000
 		group.mu.Lock()
+		// Use the same locked clock order as completion when accruing tokens.
+		millis := time.Since(group.created).Seconds() * 1000
 		// Remove departed replicas once their outstanding requests have drained.
 		live := make(map[string]bool, len(replicas))
 		for _, replica := range replicas {
@@ -202,6 +202,11 @@ func (algorithm *C3) Acquire(ctx context.Context, sourceIP, serviceIP netip.Addr
 			backend := group.backends[replica.id]
 			algorithm.refill(backend, millis)
 			if backend.tokens >= 1 {
+				// Cancellation can happen while waiting for the group's lock.
+				if err := ctx.Err(); err != nil {
+					group.mu.Unlock()
+					return nil, err
+				}
 				backend.tokens--
 				backend.pending++
 				group.mu.Unlock()
