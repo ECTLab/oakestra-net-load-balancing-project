@@ -140,8 +140,9 @@ def main():
     if a.action=='follow':follow(a.component);return
     stop(a.component)
     if a.action=='restore':
-        args=['python3',str(GUIDE/'helpers/linux'/('worker.py' if OWNED[a.component].get('worker') else 'manager.py')),'restore']
-        if not OWNED[a.component].get('worker'):args.append(a.component)
-        subprocess.run(args,check=True)
+        helper = 'worker.py' if OWNED[a.component].get('worker') else 'manager.py'
+        restored = subprocess.run(['python3', str(GUIDE/'helpers/linux'/helper), 'restore', a.component])
+        if restored.returncode:
+            raise SystemExit(restored.returncode)
 
 if __name__=='__main__':main()

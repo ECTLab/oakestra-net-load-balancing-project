@@ -20,13 +20,19 @@ def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 def active(service):
     return subprocess.run(['systemctl', 'is-active', '--quiet', service]).returncode == 0
-def restore():
+def restore(component=None):
+    """Restore the named target, or the current owner for internal recovery."""
     if not STATE.exists():
         print('No active worker debug session')
         return
     state = json.loads(STATE.read_text())
+    owner = state.get('component') if isinstance(state, dict) else None
+    if owner not in ('NetManager', 'nodeengined'):
+        raise RuntimeError('Invalid worker ownership record; inspect it before recovery')
+    if component is not None and owner != component:
+        raise RuntimeError(f'{component}: the active worker debugger belongs to {owner}; stop it from its own workspace')
     # A launch session must have ended before postDebugTask calls this.
-    if state['component'] == 'NetManager':
+    if owner == 'NetManager':
         run('systemctl', 'stop', 'nodeengine')
         run('systemctl', 'stop', 'netmanager')
         DROPIN.unlink(missing_ok=True)
@@ -35,7 +41,7 @@ def restore():
         # An abruptly terminated NodeEngine can leave old port mappings in its
         # peer. The runtime removes containers on restart, so reset that peer
         # before NodeEngine registers and creates replacement namespaces.
-        run('systemctl', 'restart' if state['component'] == 'nodeengined' else 'start', 'netmanager')
+        run('systemctl', 'restart' if owner == 'nodeengined' else 'start', 'netmanager')
     if state['nodeengine']:
         run('systemctl', 'restart', 'nodeengine')
     STATE.unlink()
@@ -215,7 +221,11 @@ def main():
         resume(a.session); return
     with open('/run/oakestra-worker-debug.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if a.action == 'restore': restore()
+        if a.action == 'restore':
+            try:
+                restore(a.component)
+            except (RuntimeError, ValueError) as error:
+                p.exit(1, str(error) + '\n')
         elif a.action in ('release','ensure') and a.component: release(a.component,a.action=='ensure')
         elif a.component: prepare(a.component)
         else: p.error('prepare requires a component')

@@ -30,6 +30,7 @@ def main():
     line=line_at(file,marker);debugger=None;process=None;log=None
     probe=StepProbe(ROOT,file,line,'go') if a.stepping else None
     report={'component':a.component}
+    restore_target = a.prepared and not a.external_restore
     try:
         if probe:
             probe.install();line=line_at(file,marker)
@@ -38,6 +39,7 @@ def main():
                 run('bash',str(ROOT/'debug-guide/helpers/linux/build-worker.sh'),a.component)
                 run('python3',str(ROOT/'debug-guide/helpers/linux/worker.py'),'prepare',a.component)
             else:run('python3',str(ROOT/'debug-guide/helpers/linux/manager.py'),'start',a.component)
+            restore_target = True
         if worker:
             with socket.socket() as reserve:
                 reserve.bind(('127.0.0.1',0));port=reserve.getsockname()[1]
@@ -87,8 +89,8 @@ def main():
             except subprocess.TimeoutExpired:process.terminate();process.wait(timeout=10)
         if log:log.close()
         if probe:probe.restore()
-        if not a.external_restore:
-            if worker:run('python3',str(ROOT/'debug-guide/helpers/linux/worker.py'),'restore')
-            else:run('python3',str(ROOT/'debug-guide/helpers/linux/manager.py'),'restore',a.component)
+        if restore_target:
+            helper = 'worker.py' if worker else 'manager.py'
+            run('python3', str(ROOT/'debug-guide/helpers/linux'/helper), 'restore', a.component)
 
 if __name__=='__main__':main()

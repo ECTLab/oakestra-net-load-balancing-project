@@ -97,13 +97,16 @@ def main():
     if a.native_stepping: bootline = line_at(entry, 'configure_logging()')
     probe=StepProbe(ROOT,entry,bootline,'python') if a.stepping else None
     debugger = None
+    restore_target = a.prepared and not a.external_restore
     report = {'component': a.component,'passed':False}
     try:
         if probe:
             probe.install()
             bootline=line_at(entry,'signal.signal(signal.SIGINT' if monitor else 'app = Flask(__name__)')
             handlerline=None if monitor else line_at(handler,marker)
-        if not a.prepared:subprocess.run(['python3', manager, 'start', a.component], check=True)
+        if not a.prepared:
+            subprocess.run(['python3', manager, 'start', a.component], check=True)
+            restore_target = True
         debugger = DAP(c['debug_port'])
         debugger.call('initialize', {'adapterID': 'debugpy', 'clientID': 'oak-check', 'linesStartAt1': True,
                                     'columnsStartAt1': True, 'pathFormat': 'path'})
@@ -165,8 +168,9 @@ def main():
     finally:
         if debugger: debugger.close()
         if probe:probe.restore()
-        if not a.external_restore:subprocess.run(['python3', manager, 'restore', a.component], check=True)
-        report['original_restored'] = not a.external_restore
+        if restore_target:
+            subprocess.run(['python3', manager, 'restore', a.component], check=True)
+        report['original_restored'] = restore_target
         print('OAK_CHECK ' + json.dumps(report), flush=True)
 
 if __name__ == '__main__': main()
