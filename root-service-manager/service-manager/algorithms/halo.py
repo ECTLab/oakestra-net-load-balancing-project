@@ -28,6 +28,7 @@ class Halo:
         self._reports: dict[str, tuple[dict, ClusterSummary]] = {}
         self._streams: dict[str, dict] = {}
         self._published_basis: dict = {}
+        self._published_decisions: list[dict] = []
         self._cycle_lock = Lock()
         self._outbox: dict[str, tuple[dict, ClusterUpdate]] = {}
         self._senders: set[str] = set()
@@ -194,9 +195,7 @@ class Halo:
             live = {key: value for key, value in self._reports.items() if value[1].valid_until > now}
             basis = {key: {"epoch": value[1].epoch, "sequence": value[1].sequence}
                      for key, value in live.items()}
-            if basis == self._published_basis:
-                return
-            jobs = self.catalog()
+            jobs = self.catalog() if live else {}
             services: dict[str, dict[str, dict]] = {}
             for key, (_, report) in live.items():
                 for item in report.services:
@@ -211,10 +210,14 @@ class Halo:
                                       "clusters": [], "total_overflow": 0, "external_capacity": 0})
                 else:
                     decisions.append(self.allocate(service, summaries))
+            # A route may be removed while the same summaries are still fresh.
+            if basis == self._published_basis and decisions == self._published_decisions:
+                return
             with self._lock:
                 # The basis names the reports used by this decision. New
                 # summaries wait for the next cycle instead of cancelling it.
                 self._published_basis = basis
+                self._published_decisions = decisions
                 self._sequence += 1
             expiry = min((r.valid_until for _, r in live.values()), default=now + 15)
             update = ClusterUpdate(epoch=self._epoch, sequence=self._sequence, generated_at=now,

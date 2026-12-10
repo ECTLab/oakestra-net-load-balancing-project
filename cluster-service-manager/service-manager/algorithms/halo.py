@@ -561,9 +561,7 @@ class Halo:
                 if service not in jobs:
                     continue
                 source_ip = observation["source_ip"]
-                owns_source = any(i.get("worker_id") == worker_id and i.get("namespace_ip") == source_ip
-                                  for job in jobs.values() for i in job.get("instance_list", []))
-                if not owns_source:
+                if (worker_id, source_ip) not in active_sources:
                     continue
                 self.validate_attempts(observation)
                 vip = observation["service_ip"]
@@ -622,8 +620,8 @@ class Halo:
                 previous = pings.get(item["host_ip"])
                 if previous is None or item["measured_at"] >= previous["measured_at"]:
                     pings[item["host_ip"]] = item
-        # Namespace identifies a replica even when replicas share a host IP.
-        outcomes = {(item.get("namespace_ip") or item.get("instance_ip")): item
+        # Both addresses must agree with the route when both were reported.
+        outcomes = {(item.get("namespace_ip") or "", item.get("instance_ip") or ""): item
                     for item in source.get("outcomes", [])}
         result = {}
         source["path_valid_until"] = now + 15
@@ -637,7 +635,9 @@ class Halo:
             rtt = self.number(ping["rtt_seconds"], "ping RTT")
             source["path_valid_until"] = min(source["path_valid_until"], ping_expiry)
             self.number(ping["samples"], "ping samples", positive=True)
-            outcome = outcomes.get(instance["namespace_ip"]) or outcomes.get(instance["instance_ip"])
+            namespace, address = instance["namespace_ip"], instance["instance_ip"]
+            outcome = (outcomes.get((namespace, address)) or outcomes.get((namespace, ""))
+                       or outcomes.get(("", address)))
             failure = self.unobserved_failure_rate  # An explicit assumption, not a measured zero.
             if outcome and source.get("path_coverage_complete") is True:
                 succeeded = self.number(outcome["succeeded"], "path successes")
@@ -698,6 +698,8 @@ class Halo:
                     raise ValueError("Invalid path outcome record")
                 identity = outcome.get("namespace_ip") or outcome.get("instance_ip")
                 self.address(identity, "path destination")
+                if outcome.get("namespace_ip") and outcome.get("instance_ip"):
+                    self.address(outcome["instance_ip"], "path instance address")
                 if identity in identities:
                     raise ValueError("Repeated path outcome")
                 identities.add(identity)
@@ -800,16 +802,26 @@ class Halo:
     def publish_weights(self, now: float) -> None:
         """Publish complete worker snapshots; missing rows remain explicitly unavailable."""
         grouped: dict[str, list[dict]] = {}
+        expiries: dict[str, float] = {}
         probes: dict[str, dict[str, dict]] = {}
         for (service, source_ip), source in self._known_sources.items():
+            worker_id = source["worker_id"]
             plan = self._plans.get(service)
             row = {"service": service, "service_ip": source["service_ip"],
                    "source_ip": source_ip, "status": "unavailable", "weights": []}
             if plan and plan["valid_until"] > now:
                 planned_source = next((s for s in plan["rows"] if s["source_ip"] == source_ip), None)
                 if planned_source:
-                    row = self.compose_row(plan, planned_source, self.compatible_external(service, now))
-            grouped.setdefault(source["worker_id"], []).append(row)
+                    external = (self.compatible_external(service, now)
+                                if planned_source["overflow"] > 0 else None)
+                    row = self.compose_row(plan, planned_source, external)
+                    if row["status"] != "unavailable":
+                        expiry = plan["valid_until"]
+                        if row["status"] in {"capacity", "overload"}:
+                            expiry = min(expiry, self._root_update.valid_until)
+                        # Only this worker's usable rows can limit its snapshot.
+                        expiries[worker_id] = min(expiries.get(worker_id, now + 15), expiry)
+            grouped.setdefault(worker_id, []).append(row)
         # Request probes even before a cost row can be solved.
         jobs, workers = self.catalog()
         for source in self._known_sources.values():
@@ -818,16 +830,12 @@ class Halo:
                 if item.get("worker_id") in workers and item.get("host_ip"):
                     targets[item["host_ip"]] = {"host_ip": item["host_ip"]}
         self._sequence += 1
-        expiry = min((p["valid_until"] for p in self._plans.values()), default=now + 15)
-        if self._root_update and any(row["status"] in {"capacity", "overload"}
-                                     for rows in grouped.values() for row in rows):
-            expiry = min(expiry, self._root_update.valid_until)
         # Send an empty complete snapshot once when the final source disappears.
         # This also stops probes left over from the removed application.
         for worker_id in sorted(set(grouped) | self._published_workers):
             self.send_to_worker(worker_id, WorkerUpdate(
                 epoch=self._epoch, sequence=self._sequence, generated_at=now,
-                valid_until=min(now + 15, max(now + .1, expiry)), rows=grouped.get(worker_id, []),
+                valid_until=expiries.get(worker_id, now + 15), rows=grouped.get(worker_id, []),
                 probes=list(probes.get(worker_id, {}).values())))
         self._published_workers = set(grouped)
 

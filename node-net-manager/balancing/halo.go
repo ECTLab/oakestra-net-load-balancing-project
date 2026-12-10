@@ -19,8 +19,9 @@ import (
 // -----------------------------------------------------------------------------
 
 type weightedRow struct {
-	row    WeightRow
-	scores []float64
+	row         WeightRow
+	scores      []float64
+	byNamespace map[netip.Addr]int
 }
 
 // Halo installs cluster policies and selects destinations with smooth WRR.
@@ -89,7 +90,11 @@ func (h *Halo) Install(update Update) error {
 		if rows[key] != nil {
 			return errors.New("duplicate source/service row")
 		}
-		rows[key] = &weightedRow{row: row, scores: make([]float64, len(row.Weights))}
+		byNamespace := make(map[netip.Addr]int, len(row.Weights))
+		for index, weight := range row.Weights {
+			byNamespace[netip.MustParseAddr(weight.NamespaceIP)] = index
+		}
+		rows[key] = &weightedRow{row: row, scores: make([]float64, len(row.Weights)), byNamespace: byNamespace}
 		managed[managedKey(row.Service, row.ServiceIP)] = true
 	}
 	h.mu.Lock()
@@ -206,22 +211,27 @@ func (h *Halo) PickForSource(sourceIP, serviceIP netip.Addr, candidates []TableE
 	}
 	indices := make([]int, len(weighted.row.Weights))
 	// Every positive weight must resolve to exactly one current route. Do not
-	// redistribute a missing destination's share among the remaining routes.
-	for w, weight := range weighted.row.Weights {
-		indices[w] = -1
-		for index := range candidates {
-			candidate := &candidates[index]
-			namespace, _ := TableEntryCache.AddrFromIP(candidate.Nsip)
-			instance := TableEntryCache.InstanceAddrsOf(candidate).V4
-			identity := fmt.Sprintf("%s/%d/%s", candidate.JobName, candidate.Instancenumber, instance)
-			if candidate.JobName == weighted.row.Service && namespace.String() == weight.NamespaceIP && instance.String() == weight.InstanceIP && identity == weight.ID {
-				if indices[w] != -1 {
-					return -1
-				}
-				indices[w] = index
-			}
+	// redistribute a missing destination's share. Zero marks an unresolved route.
+	for index := range candidates {
+		candidate := &candidates[index]
+		namespace, _ := TableEntryCache.AddrFromIP(candidate.Nsip)
+		weightIndex, expected := weighted.byNamespace[namespace]
+		if !expected || candidate.JobName != weighted.row.Service {
+			continue
 		}
-		if indices[w] < 0 {
+		weight := weighted.row.Weights[weightIndex]
+		instance := TableEntryCache.InstanceAddrsOf(candidate).V4.String()
+		identity := fmt.Sprintf("%s/%d/%s", candidate.JobName, candidate.Instancenumber, instance)
+		if instance != weight.InstanceIP || identity != weight.ID {
+			continue
+		}
+		if indices[weightIndex] != 0 {
+			return -1
+		}
+		indices[weightIndex] = index + 1
+	}
+	for _, index := range indices {
+		if index == 0 {
 			return -1
 		}
 	}
@@ -239,5 +249,5 @@ func (h *Halo) PickForSource(sourceIP, serviceIP netip.Addr, candidates []TableE
 		return -1
 	}
 	weighted.scores[winner] -= total
-	return indices[winner]
+	return indices[winner] - 1
 }
