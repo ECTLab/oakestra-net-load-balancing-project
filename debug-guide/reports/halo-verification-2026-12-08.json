@@ -1377,6 +1377,48 @@
       "project_backend_workflows_before_fixes": 7,
       "project_backend_workflows_repeated_on_fixed_code": 2,
       "reference_routing_implementation_owned_here": true
+    },
+    {
+      "audit_id": "debugger-concurrency-stress-2026-12-10",
+      "recorded_at": "2026-12-10T10:51:56+03:30",
+      "tested_revisions": {
+        "oakestra-net-load-balancing-project": "5a78e71db0e28defc3a5530fc9b05aa350997133",
+        "oakestra-load-balancing-project": "0a8e8f26474b5433274b22791bf4a7a425971692"
+      },
+      "maximum_parallel_windows_launchers": 6,
+      "windows_launcher_cases": 30,
+      "generated_workspaces_checked": 58,
+      "workspace_generations": 112,
+      "workspace_reads": 5914,
+      "workspace_invalid_reads_before": 27,
+      "workspace_invalid_reads_after": 0,
+      "changed_workspace_writes_per_project": 127,
+      "competing_viewers_per_component": 6,
+      "remaining_log_viewers_per_component": 1,
+      "log_reconnects_per_project": 54,
+      "steady_reader_descriptors_verified": true,
+      "simultaneous_backend_workflows_in_first_wave": 4,
+      "simultaneous_backend_workflows_repeated_after_peer_fix": 4,
+      "vscode_version": "1.149.1",
+      "real_editor_runs": [
+        {
+          "project": "net",
+          "passed_cases": 10
+        },
+        {
+          "project": "core",
+          "passed_cases": 10
+        }
+      ],
+      "core_cluster_interpreters_verified": 2,
+      "actual_release_log_checks": 4,
+      "predeployment_rejections": 34,
+      "force_go_scheduler_handoff_verified": true,
+      "interrupted_worker_recovery_seconds": 6.77,
+      "rejected_worker_duplicate_without_disturbing_owner": true,
+      "release_components_after_stress": 28,
+      "clean_server_checkouts": 16,
+      "this_project_source_revision": "5a78e71db0e28defc3a5530fc9b05aa350997133"
     }
   ],
   "current_organization": "Unified Core telemetry, selection-only NetManager, class-owned coalesced control updates and coherent cycle snapshots. Earlier entries describe their own source revisions."

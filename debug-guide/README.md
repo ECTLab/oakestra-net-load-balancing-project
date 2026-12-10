@@ -78,6 +78,8 @@ Running the launcher with no arguments starts a guided menu: **Action → Server
 
 Concurrent launchers take turns updating the shared Oakestra editor profile
 on the laptop. They can open independent remote workspaces after setup.
+Regenerating a workspace leaves its previous complete file available until the
+new file is ready. Unchanged workspace files are reused.
 
 | Setting | Default and selection |
 |---|---|
@@ -250,6 +252,12 @@ reports its name and preserves that session. Recover it from the workspace for
 that component.
 
 Backups and database resets use separate maintenance commands.
+
+Each component has one log viewer at a time. The viewer closes each finished
+reader before reconnecting after a service restart. When a peer debugger exits,
+deployment preparation allows five seconds for its Release recovery before
+reporting an interruption. If it reports an interruption, run the restore
+command for that peer's component.
 
 | Directory | Contents |
 |---|---|
@@ -571,3 +579,8 @@ are stored outside the code repositories.
 The 9 December record covers the earlier eight-host reboot and the Debug and
 Release checks that followed it. The results here cover deployment and
 routing behavior. Latency improvement remains a separate measurement.
+
+The subsequent debugger stress entry in the verification record covers
+overlapping launches, workspace and log-viewer concurrency, Go and Python
+editor reruns, invalid-build rejection, and recovery after an interrupted
+worker debugger.
