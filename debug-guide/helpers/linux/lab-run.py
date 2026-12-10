@@ -88,15 +88,23 @@ def peer_debugger(repo, name, c):
         # Worker preparation deliberately coordinates both paired daemons.
         return True
     state = Path.home() / '.cache/oakestra-debug' / repo.name / name / 'state.json'
-    if not state.exists(): return False
-    with (state.parent / 'lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_SH)
-        if not state.exists(): return False
-        probe = subprocess.run(['docker', 'inspect', name], capture_output=True, text=True)
-        current = json.loads(probe.stdout)[0] if probe.returncode == 0 else None
-        if not current or not current['State']['Running'] or current['Config'].get('Labels', {}).get('oak.debug') != 'true':
+    if not state.exists():
+        return False
+    deadline = time.monotonic() + 5
+    while True:
+        with (state.parent / 'lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH)
+            if not state.exists():
+                return False
+            probe = subprocess.run(['docker', 'inspect', name], capture_output=True, text=True)
+            current = json.loads(probe.stdout)[0] if probe.returncode == 0 else None
+            if current and current['State']['Running'] and current['Config'].get('Labels', {}).get('oak.debug') == 'true':
+                return True
+        # A clean Go debugger can exit before postDebug restores its Release.
+        # Release the lock so that cleanup can finish between checks.
+        if time.monotonic() >= deadline:
             raise RuntimeError(name + ': interrupted peer debugger; run its restore command first')
-    return True
+        time.sleep(.15)
 
 def ensure_local(skip=None):
     if not MY_HOST: raise RuntimeError('Hostname is absent from the private inventory')
