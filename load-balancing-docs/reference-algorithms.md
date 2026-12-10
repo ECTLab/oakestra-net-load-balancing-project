@@ -240,26 +240,29 @@ use only destinations eligible under the platform's existing lifecycle checks.
 
 ## Add another method with the existing contracts
 
-Add a class only at the layers its method actually needs. RR does not need a
-root optimizer, and C3's paper does not become a three-layer policy merely
-because Oakestra has three layers. HALO already has distinct root, cluster and
-worker classes. Keep those roles separate when the new method needs them.
+Give each participating stage one policy class in its existing package.
+HALO uses a worker selector, a cluster controller and a root controller. A
+worker-only method such as RR uses just the worker selector. Core NodeEngine
+continues to supply telemetry through its own `HaloTelemetry` class.
 
 | Layer | New class location | Existing contract | Future startup selection |
 | --- | --- | --- | --- |
-| Worker | `node-net-manager/balancing/<method>.go` | `Controller`: `Pick` and `Apply`; optional `SourceAlgorithm.PickForSource` | Construct the class at `Control` in `balancing/algorithm.go`; `Default` already uses it |
-| Cluster | `cluster-service-manager/service-manager/algorithms/<method>.py` | `Algorithm` in that package's `types.py` | Import/construct the class as `default` in that package's `__init__.py` |
-| Root, if required | `root-service-manager/service-manager/algorithms/<method>.py` | Root `Algorithm` in its own `types.py` | Import/construct `default` in the root package's `__init__.py` |
+| Worker | `node-net-manager/balancing/<method>.go` | [`Controller`](../node-net-manager/balancing/algorithm.go) defines `Pick` and `Apply`. `SourceAlgorithm` adds optional `PickForSource`. | Construct the class at `Control` in the same file. `Default` uses that object. |
+| Cluster | `cluster-service-manager/service-manager/algorithms/<method>.py` | Cluster [`Algorithm`](../cluster-service-manager/service-manager/algorithms/types.py) | Import and construct the class as `default` in the cluster [`__init__.py`](../cluster-service-manager/service-manager/algorithms/__init__.py). |
+| Root | `root-service-manager/service-manager/algorithms/<method>.py` | Root [`Algorithm`](../root-service-manager/service-manager/algorithms/types.py) | Import and construct the class as `default` in the root [`__init__.py`](../root-service-manager/service-manager/algorithms/__init__.py). |
 
-Those are future activation points, not factory edits made by this addition.
-For a worker-only stateless policy, one class file and one startup construction
-are sufficient. A new metric or a connection/RPC lifecycle requirement also
-needs its real observer/adapter; the class interface cannot create that data.
-Do not promise a one-line activation for LC, C3 or L3 before their required
-adapters are present.
+For a policy that uses current inputs, the implementation is one new class
+file per affected stage and activation is one startup binding per stage.
+For example, `var Control Controller = &RoundRobin{}` activates RR at startup.
+For Python, import the class in the package's `__init__.py` and set
+`default: Algorithm = MyPolicy()`. Construction binds state and callbacks.
+Start the controller loop in `start` so the Debug and Release predeployment
+check can import the class to verify its interface. Methods such as LC, C3 and
+L3 also need the real observers or lifecycle callbacks described above.
 
-Use the existing candidate slice, route identities, `Update`, `WorkerUpdate`,
-`WorkerReport`, `ClusterSummary` and `RootUpdate` where their meanings fit.
+Reuse existing route identities and the candidate slice. Use the installed
+MQTT and HTTP adapters with `Update`, `WorkerUpdate`, `WorkerReport`,
+`ClusterSummary` and `RootUpdate` where their meanings fit.
 `Pick` returns an index into the supplied slice, or `-1` if no destination is
 eligible. A policy that ignores upstream weights implements an explicit no-op
 `Apply`; it must not inherit HALO weights accidentally. A policy using the
