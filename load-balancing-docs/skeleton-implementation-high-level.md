@@ -111,6 +111,11 @@ A root reply must reference the currently published local summary. Queued worker
 reports do not replace that summary. Publishing a different local summary or
 reaching its expiry invalidates the old root reference.
 
+The root checks current registrations while it has live summaries and sends
+a replacement if a route change invalidates the decision. A worker's complete
+update uses the earliest deadline among its available rows. A root deadline
+affects the update only when a row uses an external share.
+
 Invalid input, counter resets and missing CPU/readiness/probe data never turn
 into measured zeros. The current valid snapshot has a bounded lifetime. Once a
 service is managed by HALO, an expired/missing row cannot silently select Random.

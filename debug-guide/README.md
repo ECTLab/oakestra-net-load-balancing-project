@@ -323,15 +323,17 @@ process; a receiver breakpoint in another window follows the network boundary.
 | Capacity / `capacity` | [cluster-service-manager/service-manager/algorithms/halo.py:96](../cluster-service-manager/service-manager/algorithms/halo.py#L96) | `observation`, `duration`, then `mu`, usable limit |
 | Local solve / `solve_rates` | [cluster-service-manager/service-manager/algorithms/halo.py:160](../cluster-service-manager/service-manager/algorithms/halo.py#L160) | `demand`, `capacities`, `limits`, `delays`, solved rates and multiplier |
 | Cluster upward send / `send_to_root` | [cluster-service-manager/service-manager/algorithms/halo.py:418](../cluster-service-manager/service-manager/algorithms/halo.py#L418) | `summary.services`: only spare capacity, identities and overflow |
-| Root receive / `on_cluster_report` | [root-service-manager/service-manager/algorithms/halo.py:140](../root-service-manager/service-manager/algorithms/halo.py#L140) | `cluster`, `report.services`, epoch/sequence |
-| Root allocation / `allocate` | [root-service-manager/service-manager/algorithms/halo.py:65](../root-service-manager/service-manager/algorithms/halo.py#L65) | `summaries`, receiver spare capacity, cluster/instance shares |
-| Root downward send / `send_to_cluster` | [root-service-manager/service-manager/algorithms/halo.py:254](../root-service-manager/service-manager/algorithms/halo.py#L254) | `cluster`, `update.basis`, `update.services` |
+| Root receive / `on_cluster_report` | [root-service-manager/service-manager/algorithms/halo.py:141](../root-service-manager/service-manager/algorithms/halo.py#L141) | `cluster`, `report.services`, epoch/sequence |
+| Root allocation / `allocate` | [root-service-manager/service-manager/algorithms/halo.py:66](../root-service-manager/service-manager/algorithms/halo.py#L66) | `summaries`, receiver spare capacity, cluster/instance shares |
+| Root route recheck / `tick` | [root-service-manager/service-manager/algorithms/halo.py:214](../root-service-manager/service-manager/algorithms/halo.py#L214) | `basis`, `decisions`, `self._published_decisions` |
+| Root downward send / `send_to_cluster` | [root-service-manager/service-manager/algorithms/halo.py:257](../root-service-manager/service-manager/algorithms/halo.py#L257) | `cluster`, `update.basis`, `update.services` |
 | Cluster root receive / `on_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:379](../cluster-service-manager/service-manager/algorithms/halo.py#L379) | `update`, active `self._summary` basis |
 | Apply queued root decision / `process_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:403](../cluster-service-manager/service-manager/algorithms/halo.py#L403) | queued `update`, current published plan; execution is on the class thread |
 | Final row / `compose_row` | [cluster-service-manager/service-manager/algorithms/halo.py:244](../cluster-service-manager/service-manager/algorithms/halo.py#L244) | `plan`, `source`, `external`; local gate and final sum |
+| Worker snapshot send / `publish_weights` | [cluster-service-manager/service-manager/algorithms/halo.py:836](../cluster-service-manager/service-manager/algorithms/halo.py#L836) | `worker_id`, `grouped`, `expiries`, `probes` |
 | Worker downward receive / `balancingUpdateHandler` | [node-net-manager/mqtt/Balancing.go:13](../node-net-manager/mqtt/Balancing.go#L13) | `message.Payload()`, decoded `update` |
-| Atomic policy validation / `Install` | [node-net-manager/balancing/halo.go:76](../node-net-manager/balancing/halo.go#L76) | `update.Rows`, expiry, new maps; old policy is kept if invalid |
-| New-flow selection / `PickForSource` | [node-net-manager/balancing/halo.go:186](../node-net-manager/balancing/halo.go#L186) | source/service address, candidates, matching row and WRR scores |
+| Atomic policy validation / `Install` | [node-net-manager/balancing/halo.go:77](../node-net-manager/balancing/halo.go#L77) | `update.Rows`, expiry, new maps; old policy is kept if invalid |
+| New-flow selection / `PickForSource` | [node-net-manager/balancing/halo.go:212](../node-net-manager/balancing/halo.go#L212) | source/service address, candidates, matching row and WRR scores |
 
 Without an opt-in application, Core telemetry timers and manager messages are
 still debuggable, but capacity and nonempty weight rows cannot be invented.

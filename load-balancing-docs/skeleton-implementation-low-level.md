@@ -125,9 +125,10 @@ their capacity. The root cannot manufacture an instance from a summary alone.
 | Worker reporting | Core `HaloTelemetry.Interval`, default 5 seconds; one in-flight sender, panic recovery; NetManager does not publish reports. |
 | Worker probing | Core `HaloTelemetry.PingInterval`, default 30 seconds; up to 8 concurrent hosts, 3 probes each, 1-second per-probe deadline; successful samples only. Lease is three ping intervals. |
 | Cluster loop | Constructor `interval_seconds=5.0`; one class thread, latest report per `(worker,kind)` and one latest root decision. Root events wake the thread without resetting the local-solve deadline. |
-| Root loop | Constructor `interval_seconds=5.0`, also wakes when a summary arrives; expiry still runs on its own timer. |
+| Root loop | Constructor `interval_seconds=5.0`. A summary also wakes the loop. Live summaries are checked against current registrations on each cycle, and a changed decision gets a new sequence. |
 | Cost parameters | Cluster constructor: `safety_margin=0.1`, `queue_weight=1.0` (kappa), `failure_penalty=1.0` seconds, `unobserved_failure_rate=0.0` explicit assumption. |
 | Report/summary age | Current telemetry and control leases are bounded around 15 seconds, with at most 1 second allowed future skew. Ping age uses its independent lease. Keep server clocks synchronized. |
+| Worker update expiry | Each message uses the earliest expiry of the available rows for that worker, capped at 15 seconds from generation. Rows using root shares also inherit the root deadline. |
 | Slow HTTP peer | One sender and one replaceable pending item per peer; failures are logged and later sends recover. Receive paths never wait for numerical completion. |
 | Out-of-order update | Epoch/sequence/timestamp checks reject stale versions; recently retired epochs are bounded and pruned. |
 | Invalid worker policy | Validate every row, address, weight and sum before atomic install. Identical refreshed rows retain WRR scores; changed rows reset them. A missing positive candidate rejects selection; it is not removed followed by normalization. |

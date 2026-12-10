@@ -242,12 +242,20 @@ class thread applies the latest decision to the published local plan, without
 rerunning the optimizer. Root events do not postpone the normal local-solve
 deadline. Monitoring is windowed and publication is event-driven. New reports, readiness changes, and root decisions trigger review. Edges do not wait for simultaneous layer computations. Retain an old complete policy only while it remains valid; otherwise use a valid temporary policy or return unavailable.
 
+The root checks the current route catalog even when its summary versions are
+unchanged. If a registered destination disappears, it publishes the revised
+decision with a fresh sequence and the original summary expiry. Each worker
+snapshot expires at the earliest deadline of its available rows. An external
+row also depends on the root decision's deadline. An unavailable row carries
+no weights and does not shorten another row's lease.
+
 In the current code, the WRR hook is reached for a new flow or when an old route cannot be revalidated. Existing flows keep their destinations while those routes remain present. Selection after destination removal does not guarantee transparent connection migration. Request-level control under shared connections requires a request-layer integration.
 
-Composing the final table and updating smooth-WRR scores are $O(n)$ for $n$
-weighted destinations. The current worker also matches each weighted destination
-against $m$ resolved routes before choosing; this validation costs $O(nm)$.
-Optimization cost depends on the solver and required accuracy.
+Composing a row with $n$ weighted destinations takes $O(n)$. The worker builds
+a namespace index when it installs the row. Each selection scans $m$ current
+routes once, checks the identity of every positive destination, and updates
+the scores in $O(m+n)$ time. Optimization cost depends on the solver and
+required accuracy.
 
 ## Numerical implementation and model limits
 
