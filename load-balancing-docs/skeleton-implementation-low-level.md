@@ -176,9 +176,11 @@ details rather than additional thesis equations.
 
 ## Changes compared with the original project
 
-Comparison baseline: upstream `develop` commit `51235c0976488df724f088a5e7e7e02de77e09b3`.
-The table lists modified **pre-existing production files**, separately from
-new production files; debug tooling and documentation are not source hooks.
+The baseline for the HALO integration is upstream `develop` commit
+`51235c0976488df724f088a5e7e7e02de77e09b3`. The table lists the files that
+connect HALO to the existing runtime. The
+[reference class guide](reference-algorithms.md#files-and-responsibilities)
+lists the independent comparison classes added later.
 
 | Pre-existing file | Reason |
 |---|---|
@@ -191,7 +193,7 @@ new production files; debug tooling and documentation are not source hooks.
 | [root-service-manager/service-manager/interfaces/clusters_interface.py](../root-service-manager/service-manager/interfaces/clusters_interface.py) | Send root shares to registered clusters using the existing HTTP client. |
 | [root-service-manager/service-manager/service_manager.py](../root-service-manager/service-manager/service_manager.py) | Start the selected root class and receive reduced cluster reports. |
 
-New production files at this baseline:
+### New HALO integration files
 
 - [cluster-service-manager/service-manager/algorithms/__init__.py](../cluster-service-manager/service-manager/algorithms/__init__.py)
 - [cluster-service-manager/service-manager/algorithms/halo.py](../cluster-service-manager/service-manager/algorithms/halo.py)

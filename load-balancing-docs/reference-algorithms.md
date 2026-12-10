@@ -140,14 +140,26 @@ so token accounting follows the order of those operations.
 Invalid feedback releases the reservation and returns an error without learning
 invented measurements.
 
-Defaults use the paper's `20 ms` rate interval, `beta=0.2`, maximum increase `10`
-and one-interval hysteresis. Initial rates, 50-token bucket and `C=4e-6` come from
-the authors' simulator; CUBIC time is in milliseconds. The simulator's default
-interval/hysteresis configuration is different and is not silently substituted.
-Reply-rate estimation uses completed time buckets, including empty buckets;
-token accrual integrates the rate active during each period. These explicitly
-correct the simulator's bucket-index/unit ambiguity and retroactive rate accrual.
-Ranking and CUBIC update equations are tested against its actual methods.
+The timing settings depend on the implementation.
+
+| Implementation | Rate interval | Hysteresis after a rate increase |
+| --- | ---: | ---: |
+| Net `NewC3` with defaults | 20 ms | 20 ms (one interval) |
+| C3 paper, Section 4 | 20 ms | 40 ms (two intervals) |
+| Authors' absim CLI defaults | 10 ms | 20 ms (two intervals) |
+| Standalone HTTP benchmark | 20 ms | 40 ms (two intervals) |
+
+For the paper's timing in Net, set `Interval: 20 * time.Millisecond` and
+`Hysteresis: 40 * time.Millisecond` in `C3Config`. The class defaults to
+`beta=0.2` and a maximum increase of `10`. Initial rates, the 50-token bucket
+and `C=4e-6` come from absim. CUBIC uses elapsed time in milliseconds.
+
+The Net class advances the receive-rate estimate through elapsed empty
+buckets and accrues tokens at the rate active during each period. The standalone
+benchmark uses the authors' reply-bucket and token accounting with the paper's
+timing. Its latency and admission results apply to that benchmark coordinator.
+The Net regression checks compare the score and CUBIC equations with the author
+methods. [C3 paper, Section 4](https://www.usenix.org/system/files/conference/nsdi15/nsdi15-paper-suresh.pdf#page=8) · [absim CLI](https://github.com/lalithsuresh/absim/blob/348dac6afbc06532dda2d9da31808cfec5746d63/simulations/experiment.py#L312-L324)
 
 Real C3 requires server processing-time and queue feedback. Current CPU/ping
 telemetry cannot replace these values. Its `Pick` needs an `OnDispatch` adapter
@@ -301,8 +313,8 @@ repository's algorithm name as proof of correctness.
 | WRR `Pick` | Apply one smooth recurrence | NGINX `ngx_http_upstream_get_round_robin_peer` |
 | LC `Acquire` / `Release` | Reserve a minimum-count connection / release that handle once | NGINX LC principle, unweighted here; full connection lifetime is required |
 | C3 `score` | Calculate `network + theta^3 * service` | Paper ranking; absim `Client.computeExpectedDelay` |
-| C3 `refill` | Accrue tokens at the previous sending rate | Authors' token bucket, cap 50 |
-| C3 `receiveRate` | Close complete reply-count intervals, including idle intervals | Corrected bucket accounting, explicitly distinct from the simulator's index/unit ambiguity |
+| C3 `refill` | Accrue tokens at the previous sending rate | The Net class retains the authors' 50-token cap and integrates elapsed time at the old rate. |
+| C3 `receiveRate` | Close complete reply-count intervals, including idle intervals | Completed-interval accounting used by the Net class |
 | C3 `updateRate` | Apply the CUBIC increase/decrease rule | Paper rate control; absim `Client.updateRates` |
 | C3 `Complete` | Finish one admission and pass valid feedback to the estimate/rate steps | absim `updateEma` and `updateRates`; failed RPCs do not supply fabricated feedback |
 | L3 `_average` | Update one sample's EWMA | Paper half-lives; the repository uses a different time-constant interpretation |
@@ -311,13 +323,6 @@ repository's algorithm name as proof of correctness.
 | L3 `_rows` | Map backend shares to existing destination rows | Equal division within an equivalent backend's replicas, an explicit Oakestra mapping |
 | Go L3 `Install` / `Pick` | Accept one snapshot / draw one destination | Existing DTO validation followed by weighted randomness, not WRR |
 | Existing HALO calculations | Local cost, root spare-capacity shares and integration | The proposal's [algorithm guide](algorithm.md) and bundled LaTeX labels; no C3/L3 equation is substituted |
-
-Default differences matter. C3 uses the paper's `20 ms` interval and
-one-interval hysteresis; the pinned simulator defaults to `10 ms` and a
-hysteresis factor of `2`. Its `beta=.2`, maximum step `10`, `C=4e-6` and
-50-token cap are retained as documented. The L3 differences are listed above.
-The implementation therefore follows a stated version rather than claiming
-bit-for-bit equivalence to every paper/repository variant.
 
 ### Debug a class without changing the production selection
 

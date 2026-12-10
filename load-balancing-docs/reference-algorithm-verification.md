@@ -1,7 +1,8 @@
 # Reference-algorithm verification — 9 December 2026
 
-Read [the class and integration guide](reference-algorithms.md) first. This
-record covers the added classes and regression checks, not a performance ranking.
+These checks apply to the revisions below. For the current class contracts and
+the C3 settings used by the standalone HTTP comparison, see the
+[class and integration guide](reference-algorithms.md#c3).
 
 ## Source protection
 
