@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+from tempfile import mkstemp
 
 ROOT = Path(__file__).resolve().parents[3]
 GUIDE = ROOT / 'debug-guide'
@@ -21,6 +22,24 @@ def component_of(config):
     if args[:1] == ['release'] and len(args) >= 2:
         return args[1]
     return None
+
+
+def save_workspace(path, workspace):
+    """Leave complete workspace JSON available during concurrent launches."""
+    content = json.dumps(workspace, indent=2) + '\n'
+    try:
+        if path.read_text(encoding='utf-8') == content:
+            return
+    except FileNotFoundError:
+        pass
+    handle, name = mkstemp(prefix=f'.{path.name}.', dir=path.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(handle, 'w', encoding='utf-8') as file:
+            file.write(content)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def make_workspace(root, host, component, mode):
@@ -125,7 +144,7 @@ def main():
             subprocess.run(['/usr/local/bin/go','work','edit','-dropuse='+str(legacy_module)],cwd=ROOT,env=dict(os.environ,GOWORK=str(work)),check=True)
     output = GUIDE / '.runtime/workspaces' / (args.mode.title() + '-' + args.component + '.code-workspace')
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(workspace, indent=2) + '\n')
+    save_workspace(output, workspace)
     print('Ready: ' + host['alias'] + ' (' + host['role'] + ')')
     if host['role'] != 'loadgen':
         print('First F5 profile: ' + workspace['launch']['configurations'][0]['name'])

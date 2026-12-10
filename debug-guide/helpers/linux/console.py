@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Stream a selected component's container/file/systemd logs into a VS Code task."""
 import argparse
+from contextlib import contextmanager
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -20,23 +22,70 @@ def birth(pid):
     try:return Path('/proc',str(pid),'stat').read_text().split(') ',1)[1].split()[19]
     except (OSError,IndexError):return None
 
-def state_path(name):return CACHE/(name+'.json')
+def state_path(name):
+    return CACHE / (name + '.json')
+
+
+@contextmanager
+def console_lock(name):
+    CACHE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with (CACHE / (name + '.lock')).open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def stop_current(name):
+    """Stop the recorded follower while holding this component's lock."""
+    file = state_path(name)
+    try:
+        record = json.loads(file.read_text())
+    except FileNotFoundError:
+        return
+    pid = record['pid']
+    if birth(pid) != record['birth']:
+        file.unlink(missing_ok=True)
+        return
+    try:
+        args = Path('/proc', str(pid), 'cmdline').read_bytes().split(b'\0')
+        cwd = Path('/proc', str(pid), 'cwd').resolve(strict=True)
+        script = Path(__file__).resolve()
+        if not any(arg and (cwd / os.fsdecode(arg)).resolve() == script for arg in args):
+            raise RuntimeError('Console PID identity changed; left untouched')
+        if birth(pid) == record['birth']:
+            os.kill(pid, signal.SIGTERM)
+    except (FileNotFoundError, ProcessLookupError):
+        file.unlink(missing_ok=True)
+        return
+    for _ in range(150):
+        if not file.exists():
+            return
+        if birth(pid) != record['birth']:
+            file.unlink(missing_ok=True)
+            return
+        time.sleep(.1)
+    raise RuntimeError('Previous console did not stop')
+
 
 def stop(name):
-    file=state_path(name)
-    if not file.exists():return
-    record=json.loads(file.read_text());pid=record['pid']
-    if birth(pid)==record['birth']:
-        args=Path('/proc',str(pid),'cmdline').read_bytes().split(b'\0')
-        cwd=Path('/proc',str(pid),'cwd').resolve()
-        if not any(a and (cwd/os.fsdecode(a)).resolve()==Path(__file__).resolve() for a in args):
-            raise RuntimeError('Console PID identity changed; left untouched')
-        os.kill(pid,signal.SIGTERM)
-        for _ in range(60):
-            if not file.exists():return
-            time.sleep(.1)
-        raise RuntimeError('Previous console did not stop')
-    file.unlink(missing_ok=True)
+    with console_lock(name):
+        stop_current(name)
+
+
+def finish_reader(process):
+    if process.stdin:
+        try:
+            process.stdin.close()
+        except OSError:
+            pass
+    try:
+        process.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        process.terminate()
+        try:
+            process.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
 
 FILE_READER=r"""
 import os,select,sys,time
@@ -76,28 +125,66 @@ for f,_ in handles.values():f.close()
 """
 
 def follow(name):
-    os.environ.pop('SSHPASS',None)
-    os.environ.pop('OAK_SSH_CREDENTIALS',None)
-    CACHE.mkdir(parents=True,exist_ok=True,mode=0o700)
-    stop(name)
-    file=state_path(name);file.write_text(json.dumps({'pid':os.getpid(),'birth':birth(os.getpid())}));file.chmod(0o600)
-    ended=threading.Event();children=[];threads=[];readiness=[];guard=threading.Lock()
-    for sig in (signal.SIGTERM,signal.SIGINT,signal.SIGHUP):signal.signal(sig,lambda *_:ended.set())
-    def stream(label,args,input_pipe=False):
-        connected=threading.Event();readiness.append(connected)
+    os.environ.pop('SSHPASS', None)
+    os.environ.pop('OAK_SSH_CREDENTIALS', None)
+    ended = threading.Event()
+    children = set()
+    threads = []
+    readiness = []
+    guard = threading.Lock()
+    output_lock = threading.Lock()
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, lambda *_: ended.set())
+    file = state_path(name)
+    pid = os.getpid()
+    # Claim the slot only after the old reader removes its record. Its cleanup
+    # never takes this lock, so a waiting handoff cannot deadlock with Stop.
+    with console_lock(name):
+        if ended.is_set():
+            return
+        stop_current(name)
+        temporary = file.with_name(f'.{file.name}.{pid}.tmp')
+        try:
+            temporary.write_text(json.dumps({'pid': pid, 'birth': birth(pid)}))
+            temporary.chmod(0o600)
+            temporary.replace(file)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    def stream(label, args, input_pipe=False):
+        connected = threading.Event()
+        readiness.append(connected)
+
         def read():
             while not ended.is_set():
                 with guard:
-                    if ended.is_set():return
-                    p=subprocess.Popen(args,stdin=subprocess.PIPE if input_pipe else subprocess.DEVNULL,
-                                       stdout=subprocess.PIPE,stderr=subprocess.STDOUT,bufsize=0)
-                    children.append(p)
-                    if not input_pipe:connected.set()
-                for line in iter(p.stdout.readline,b''):
-                    if input_pipe and b'OAK_FILE_STREAM_READY' in line:connected.set();continue
-                    with guard:print('['+name+'/'+label+'] '+line.decode(errors='replace').rstrip(),flush=True)
+                    if ended.is_set():
+                        return
+                    reader = subprocess.Popen(
+                        args, stdin=subprocess.PIPE if input_pipe else subprocess.DEVNULL,
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0,
+                    )
+                    children.add(reader)
+                    if not input_pipe:
+                        connected.set()
+                try:
+                    with reader.stdout:
+                        for line in iter(reader.stdout.readline, b''):
+                            if input_pipe and b'OAK_FILE_STREAM_READY' in line:
+                                connected.set()
+                                continue
+                            message = line.decode(errors='replace').rstrip()
+                            with output_lock:
+                                print(f'[{name}/{label}] {message}', flush=True)
+                finally:
+                    finish_reader(reader)
+                    with guard:
+                        children.discard(reader)
                 ended.wait(1)  # Reattach after a normal service/container restart.
-        t=threading.Thread(target=read,daemon=True);t.start();threads.append(t)
+
+        thread = threading.Thread(target=read, daemon=True)
+        thread.start()
+        threads.append(thread)
     try:
         c=OWNED[name]
         if c.get('worker'):
@@ -115,23 +202,27 @@ def follow(name):
             stream('container',['docker','logs','--follow','--timestamps','--tail','40',name])
             if c.get('log_files'):
                 stream('file',['docker','exec','-i',name,'/usr/local/bin/python','-u','-c',FILE_READER,*c['log_files']],True)
-        if not all(event.wait(15) for event in readiness):raise RuntimeError('Log reader did not become ready')
-        print('OAK_CONSOLE_READY '+name,flush=True)
-        ended.wait()
+        deadline = time.monotonic() + 15
+        while not all(event.is_set() for event in readiness) and not ended.wait(.1):
+            if time.monotonic() >= deadline:
+                raise RuntimeError('Log reader did not become ready')
+        if not ended.is_set():
+            print('OAK_CONSOLE_READY '+name, flush=True)
+            ended.wait()
     finally:
-        for p in children:
-            if p.stdin:
-                try:p.stdin.close()
-                except OSError:pass
-        for p in children:
-            try:p.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                p.terminate()
-                try:p.wait(timeout=3)
-                except subprocess.TimeoutExpired:p.kill();p.wait()
-        for t in threads:t.join(timeout=1)
-        if file.exists() and json.loads(file.read_text()).get('pid')==os.getpid():file.unlink()
-        print('OAK_CONSOLE_STOPPED '+name,flush=True)
+        ended.set()
+        with guard:
+            readers = tuple(children)
+        for reader in readers:
+            finish_reader(reader)
+        for thread in threads:
+            thread.join(timeout=1)
+        try:
+            if json.loads(file.read_text()).get('pid') == pid:
+                file.unlink(missing_ok=True)
+        except FileNotFoundError:
+            pass
+        print('OAK_CONSOLE_STOPPED '+name, flush=True)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
