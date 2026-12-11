@@ -24,6 +24,12 @@ async function rerunSelected(options) {
   }
   rerunning = true;
   try {
+    let selected;
+    if (options && options.configurationName !== undefined) {
+      const configurations = vscode.workspace.getConfiguration('launch').get('configurations', []);
+      selected = configurations.find(c => c.name === options.configurationName && c.name.startsWith('OAK:'));
+      if (!selected) throw new Error('Choose an OAK profile from this workspace.');
+    }
     if (!await vscode.workspace.saveAll(false)) throw new Error('Save the changed files before running again.');
     let session = vscode.debug.activeDebugSession;
     while (session && session.parentSession) session = session.parentSession;
@@ -49,14 +55,7 @@ async function rerunSelected(options) {
     }
     // After the old session AND its postDebugTask finish, a fresh start runs
     // preLaunchTask again. A plain DAP restart can skip that deployment task.
-    if (options && options.configurationName) {
-      const configurations = vscode.workspace.getConfiguration('launch').get('configurations', []);
-      const selected = configurations.find(c => c.name === options.configurationName && c.name.startsWith('OAK:'));
-      if (!selected) {
-        throw new Error('Choose an OAK profile from this workspace.');
-      }
-      return await vscode.debug.startDebugging(undefined, selected);
-    }
+    if (selected) return await vscode.debug.startDebugging(undefined, selected);
     return await vscode.commands.executeCommand('workbench.action.debug.start');
   } finally { rerunning = false; }
 }
