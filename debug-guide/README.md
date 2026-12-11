@@ -147,6 +147,14 @@ When editing one algorithm method, replace that method's body and preserve the o
 | Debug Console | Python/Go stdout and stderr, including `print`. |
 | Terminal | Build output and the selected component's service/file logs. |
 
+The Terminal identifies the source of each followed record, such as a
+container, journal, or regular log file. The Python manager writes its
+records to stdout and its rotating file. The same record can appear under
+both source labels. A slow Terminal has a limited display buffer. If it fills,
+the viewer reports skipped chunks and Stop can still restore the service.
+Read the original service log or its log file when you need the retained
+records.
+
 Python uses `justMyCode`; ordinary third-party library internals are skipped. Go Debug disables optimization/inlining. Worker management CLI profiles are separate from daemon debugging and do not restart daemons. Pausing a real distributed process can delay requests that need it.
 
 For worker **NetManager** debugging, `waiting for NodeEngine registration` is expected during startup. The helper requests the NodeEngine start when the debug process has created its registration socket. NetManager installs policies and selects destinations; the separate Core NodeEngine collector sends telemetry after registration.
