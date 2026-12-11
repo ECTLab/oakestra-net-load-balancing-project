@@ -17,6 +17,11 @@ import (
 	"time"
 )
 
+const (
+	l3PolicyLifetimeSeconds = 60
+	l3ClockSkewSeconds      = 2
+)
+
 // L3 is the data-plane weighted-random sampler. The cluster L3 controller
 // calculates the weights; this class does not recompute them from TCP flows.
 // Only l3:-prefixed epochs are accepted, so a HALO snapshot cannot silently turn
@@ -27,6 +32,7 @@ type L3 struct {
 	sequence  uint64
 	generated float64
 	expires   float64
+	retired   map[string]float64
 	rows      map[string]map[string]float64
 	draw      func() float64 // Nil uses Go's concurrent-safe random generator.
 }
@@ -54,11 +60,11 @@ func (algorithm *L3) Install(update Update) error {
 		return errors.New("nil L3 controller")
 	}
 	now := float64(time.Now().UnixNano()) / 1e9
-	if update.Schema != 1 || !strings.HasPrefix(update.Epoch, "l3:") || len(update.Epoch) <= 3 ||
+	if update.Schema != 1 || !strings.HasPrefix(update.Epoch, "l3:") || len(update.Epoch) <= 3 || len(update.Epoch) > 128 ||
 		update.Sequence == 0 || math.IsNaN(update.GeneratedAt) || math.IsInf(update.GeneratedAt, 0) ||
 		math.IsNaN(update.ValidUntil) || math.IsInf(update.ValidUntil, 0) ||
-		update.GeneratedAt <= 0 || update.GeneratedAt > now+2 || update.ValidUntil <= now ||
-		update.ValidUntil <= update.GeneratedAt || update.ValidUntil-update.GeneratedAt > 60 {
+		update.GeneratedAt <= 0 || update.GeneratedAt > now+l3ClockSkewSeconds || update.ValidUntil <= now ||
+		update.ValidUntil <= update.GeneratedAt || update.ValidUntil-update.GeneratedAt > l3PolicyLifetimeSeconds {
 		return errors.New("invalid or expired L3 snapshot envelope")
 	}
 	rows := make(map[string]map[string]float64, len(update.Rows))
@@ -93,9 +99,25 @@ func (algorithm *L3) Install(update Update) error {
 	}
 	algorithm.mu.Lock()
 	defer algorithm.mu.Unlock()
-	if update.GeneratedAt < algorithm.generated || (update.Epoch == algorithm.epoch && update.Sequence <= algorithm.sequence) ||
+	for epoch, expiry := range algorithm.retired {
+		if expiry <= now {
+			delete(algorithm.retired, epoch)
+		}
+	}
+	if algorithm.retired[update.Epoch] > now || update.GeneratedAt < algorithm.generated ||
+		(update.Epoch == algorithm.epoch && update.Sequence <= algorithm.sequence) ||
 		(update.Epoch != algorithm.epoch && algorithm.epoch != "" && update.GeneratedAt <= algorithm.generated) {
 		return errors.New("old or repeated L3 snapshot")
+	}
+	if algorithm.epoch != "" && update.Epoch != algorithm.epoch {
+		if len(algorithm.retired) >= 128 {
+			return errors.New("too many L3 controller restarts")
+		}
+		if algorithm.retired == nil {
+			algorithm.retired = make(map[string]float64)
+		}
+		// Retain the old epoch while any queued policy it sent could still be valid.
+		algorithm.retired[algorithm.epoch] = now + l3PolicyLifetimeSeconds + l3ClockSkewSeconds
 	}
 	algorithm.epoch, algorithm.sequence = update.Epoch, update.Sequence
 	algorithm.generated, algorithm.expires = update.GeneratedAt, update.ValidUntil

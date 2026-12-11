@@ -24,9 +24,6 @@ type Controller interface {
 	Apply(Update)
 }
 
-// Change this one selection when installing another worker algorithm.
-var Control Controller = &Halo{}
-
 // Selector holds the one algorithm used at the packet-selection point.
 type Selector struct {
 	algorithm Algorithm
@@ -36,8 +33,18 @@ func NewSelector(algorithm Algorithm) *Selector {
 	return &Selector{algorithm: algorithm}
 }
 
-// Packet selection and incoming policy updates use the same worker object.
-var Default = NewSelector(Control)
+// Change this startup binding to select a worker policy for both entry points.
+var Default = NewSelector(&Halo{})
+
+// Apply forwards a received snapshot to the same policy used for selection.
+func (s *Selector) Apply(update Update) {
+	if s == nil {
+		return
+	}
+	if controller, ok := s.algorithm.(Controller); ok {
+		controller.Apply(update)
+	}
+}
 
 // Select is the legacy entry point for algorithms that do not need a caller IP.
 func (s *Selector) Select(serviceIP netip.Addr, candidates []TableEntryCache.TableEntry) (int, bool) {

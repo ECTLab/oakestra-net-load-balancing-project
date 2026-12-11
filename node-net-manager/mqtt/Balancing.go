@@ -14,5 +14,5 @@ func balancingUpdateHandler(_ mqtt.Client, message mqtt.Message) {
 		logger.ErrorLogger().Print("Invalid balancing update; keeping the current selector")
 		return
 	}
-	balancing.Control.Apply(*update)
+	balancing.Default.Apply(*update)
 }

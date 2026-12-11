@@ -3,7 +3,6 @@ package mqtt
 import (
 	"NetManager/logger"
 	"crypto/tls"
-	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -137,15 +136,10 @@ func (netmqtt *NetMqttClient) PublishToBroker(topic string, payload string) erro
 	logger.DebugLogger().Printf("MQTT - publish to - %s - the payload - %s", topic, payload)
 	token := netmqtt.mainMqttClient.Publish(fmt.Sprintf("nodes/%s/net/%s", netmqtt.clientID, topic), 1, false, payload)
 	netmqtt.mqttWriteMutex.Unlock()
-	if !token.WaitTimeout(time.Second * 5) {
-		err := errors.New("MQTT publish timed out")
-		log.Printf("ERROR: %v", err)
-		return err
+	if token.WaitTimeout(time.Second*5) && token.Error() != nil {
+		log.Printf("ERROR: MQTT PUBLISH: %s", token.Error())
 	}
-	if token.Error() != nil {
-		log.Printf("ERROR: MQTT PUBLISH: %v", token.Error())
-	}
-	return token.Error()
+	return nil
 }
 
 func (netmqtt *NetMqttClient) RegisterTopic(topic string, handler mqtt.MessageHandler) {

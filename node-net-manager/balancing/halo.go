@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -75,7 +76,8 @@ func (h *Halo) Apply(update Update) {
 // Install checks a complete snapshot before replacing active rows or WRR scores.
 func (h *Halo) Install(update Update) error {
 	now := unixSeconds(time.Now())
-	if update.Schema != 1 || update.Epoch == "" || len(update.Epoch) > 128 || update.Sequence == 0 ||
+	if update.Schema != 1 || update.Epoch == "" || strings.HasPrefix(update.Epoch, "l3:") ||
+		len(update.Epoch) > 128 || update.Sequence == 0 ||
 		!finite(update.GeneratedAt) || !finite(update.ValidUntil) || update.GeneratedAt <= 0 ||
 		update.GeneratedAt > now+1 || update.ValidUntil <= now || update.ValidUntil <= update.GeneratedAt ||
 		update.ValidUntil-update.GeneratedAt > 15.1 || len(update.Rows) > 4096 {

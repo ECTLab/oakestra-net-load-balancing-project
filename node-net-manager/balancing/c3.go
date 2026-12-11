@@ -83,7 +83,7 @@ var _ Controller = (*C3)(nil)
 var _ SourceAlgorithm = (*C3)(nil)
 
 // NewC3 uses paper defaults for delta=20 ms, beta=.2, smax=10 and hysteresis
-// of one delta. CubicC=4e-6 is the authors' simulator setting, not a measured
+// of two intervals. CubicC=4e-6 is the authors' simulator setting, not a measured
 // server parameter. Zero optional fields select these documented defaults.
 func NewC3(config C3Config) (*C3, error) {
 	if config.Clients <= 0 {
@@ -102,7 +102,7 @@ func NewC3(config C3Config) (*C3, error) {
 		config.MaxStep = 10
 	}
 	if config.Hysteresis == 0 {
-		config.Hysteresis = config.Interval
+		config.Hysteresis = 2 * config.Interval
 	}
 	if config.Interval <= 0 || config.Hysteresis < 0 || config.Beta <= 0 || config.Beta >= 1 ||
 		!c3Positive(config.CubicC) || !c3Positive(config.MaxStep) || math.IsNaN(config.Beta) {
