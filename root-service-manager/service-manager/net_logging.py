@@ -4,22 +4,22 @@ from logging.handlers import RotatingFileHandler
 
 
 def configure_logging():
+    my_logger = logging.getLogger("root_service_manager")
+    if my_logger.handlers:
+        return my_logger
+
     format_str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
     formatter = logging.Formatter(format_str)
-    my_filename = "sm.log"
-
-    logging.basicConfig(filename=my_filename, format=format_str, level=logging.DEBUG)
-    my_logger = logging.getLogger("root_service_manager")
 
     stdout_handler = logging.StreamHandler(sys.stdout)
     stdout_handler.setLevel(logging.DEBUG)
-    formatter = logging.Formatter(
-        "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-    )
     stdout_handler.setFormatter(formatter)
+    rotating_handler = RotatingFileHandler("sm.log", maxBytes=1500, backupCount=2, encoding="utf-8")
+    rotating_handler.setFormatter(formatter)
+    # Dependency logs share the same file handle and rotation lock.
+    logging.basicConfig(handlers=[rotating_handler], level=logging.DEBUG)
+    my_logger.propagate = False
     my_logger.addHandler(stdout_handler)
-
-    rotating_handler = RotatingFileHandler(my_filename, maxBytes=1500, backupCount=2)
     my_logger.addHandler(rotating_handler)
 
     return my_logger
