@@ -111,3 +111,19 @@ The retained `tests/class_workspace.py` creates that workspace after the source
 runner finishes. It is for reviewing inactive classes; the real project keeps
 HALO selected. Actual HALO telemetry, control updates and source-specific WRR
 were checked separately with live traffic in the debugger audit.
+
+## 11 December follow-up
+
+The follow-up reran the retained source oracles on the current Net classes,
+the 39 L3 Python tests, the HALO regression suite and the Go race checks.
+The real L3 HTTP fixture produced a policy on its five-second timer. The worker
+accepted the same serialized rows with their original lease length. The runner
+refreshes the fixture timestamp for the wire-format test so compilation time
+does not consume the lease. Independent tests exercise expired policies.
+
+The newly reproduced cases cover one worker binding across MQTT and selection,
+C3's default two-interval hysteresis, rejection of retired L3 producers, and
+separation of L3 weights from HALO weights and probe targets. RR and WRR also
+passed through the normal route resolver with existing flows pinned.
+The full procedure and logs are in `Oakestra/Debug Lab/Code Audit`, outside both
+application repositories.

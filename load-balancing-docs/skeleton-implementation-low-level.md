@@ -10,7 +10,7 @@ collection is documented in the
 
 | Layer | Source and entry points | Responsibility |
 |---|---|---|
-| Worker | [algorithm.go](../node-net-manager/balancing/algorithm.go): `Algorithm`, optional `SourceAlgorithm`, `Controller`, `Selector` | `Control = &Halo{}`; `Default = NewSelector(Control)` shares that object between policy installation and selection. `Random` is independent; HALO uses the original uniform fallback directly. |
+| Worker | [algorithm.go](../node-net-manager/balancing/algorithm.go): `Algorithm`, optional `SourceAlgorithm`, `Controller`, `Selector` | `Default = NewSelector(&Halo{})` is the startup binding for policy installation and route selection. HALO uses the original uniform fallback before a service obtains a policy. |
 | Worker | [halo.go](../node-net-manager/balancing/halo.go): `Apply`, `Install`, `PickForSource` | Complete policy validation, source/service WRR and expiry; no telemetry timer or publisher. |
 | Cluster | [halo.py](../cluster-service-manager/service-manager/algorithms/halo.py): `start`, `stop`, `tick`, `on_worker_report`, `on_root_update`, `process_root_update`, `send_to_root`, `send_to_worker` | Receive/coalesce, local solve, summaries, root compatibility and final worker snapshots. |
 | Root | [halo.py](../root-service-manager/service-manager/algorithms/halo.py): `start`, `stop`, `tick`, `on_cluster_report`, `send_to_cluster` | Receive reduced summaries, allocate external shares, send compatible versions. |
@@ -147,7 +147,7 @@ for performance measurements.
 ## Extending and verifying
 
 The worker `Random` class implements both `Pick` and the no-op `Apply`, so
-`Control = &Random{}` is a valid startup selection. Its empty-list result is
+`Default = NewSelector(&Random{})` is a valid startup selection. Its empty-list result is
 unavailable. HALO ownership is tracked by service name plus VIP, and an expired
 managed row remains unavailable rather than changing policy implicitly.
 
@@ -255,7 +255,7 @@ should not infer its role from a machine name, test alias or address pattern.
 
 | Layer | New class location | Existing selection point | Reused boundary |
 |---|---|---|---|
-| Worker selection | `node-net-manager/balancing/<name>.go` | `Control` in `balancing/algorithm.go` | `Controller`: `Pick`, `Apply`; optionally `SourceAlgorithm.PickForSource` |
+| Worker selection | `node-net-manager/balancing/<name>.go` | `Default` in `balancing/algorithm.go` | `Controller`: `Pick`, `Apply`; optionally `SourceAlgorithm.PickForSource` |
 | Cluster policy | `cluster-service-manager/service-manager/algorithms/<name>.py` | That package's `algorithms/__init__.py` | Its `Algorithm` protocol and existing worker/root transport adapters |
 | Root policy | `root-service-manager/service-manager/algorithms/<name>.py` | That package's `algorithms/__init__.py` | Its `Algorithm` protocol and existing cluster transport adapter |
 

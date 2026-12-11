@@ -32,7 +32,7 @@ belong to its [own guide](https://github.com/ECTLab/oakestra-load-balancing-proj
 
 | Layer | Selected object | Class | Main responsibility |
 |---|---|---|---|
-| Worker | `balancing.Control` | [Go Halo](../node-net-manager/balancing/halo.go) | Atomic weight installation, source-specific smooth WRR; no telemetry loop |
+| Worker | `balancing.Default` | [Go Halo](../node-net-manager/balancing/halo.go) | Atomic weight installation and source-specific smooth WRR |
 | Cluster | `algorithms.default` | [Cluster Halo](../cluster-service-manager/service-manager/algorithms/halo.py) | Capacity, queue correction, local allocation, overflow and final rows |
 | Root | `algorithms.default` | [Root Halo](../root-service-manager/service-manager/algorithms/halo.py) | Common external cluster and instance shares |
 
@@ -103,14 +103,13 @@ same in the root package when that layer's policy changes. Implement its lifecyc
 Reuse the existing transport adapters and DTOs. Keep the new class's state and
 calculation separate from HALO. Keep observations, summaries and final weights explicit.
 
-For Go, implement `Algorithm` and the worker `Controller` contract in
-`node-net-manager/balancing`, then select the object at `Control` before process
-startup. A source-aware implementation also supplies `PickForSource`. `Default`
-is constructed from the selected object once; changing only `Control` dynamically
-after startup is not a supported switch. The existing [Random](../node-net-manager/balancing/random.go)
-class implements `Pick` and a no-op `Apply`; `Control = &Random{}` is a valid
-startup selection. Random remains the baseline for
-services that have never been activated for HALO.
+For Go, implement the worker `Controller` contract in
+`node-net-manager/balancing` and pass the object to `NewSelector` at the
+`Default` startup binding. A source-aware implementation also supplies
+`PickForSource`. The selector sends policy updates and destination selection
+to that one instance. The [Random class](../node-net-manager/balancing/random.go)
+implements `Pick` and a no-op `Apply`. Use `NewSelector(&Random{})` to select it.
+HALO uses uniform selection while a service is waiting for its first policy.
 
 An algorithm producing the existing final-row contract can keep the existing
 WRR worker unchanged while replacing only the controller layer it needs. Give an algorithm requiring additional observations matching

@@ -40,12 +40,14 @@ address. It preserves the original candidate index; it creates no node registry.
 Each worker class implements the existing `Controller` interface. RR, WRR,
 Least Connections and C3 ignore `Apply(Update)`: consuming HALO-optimized weights
 would turn a baseline into a different, mixed algorithm. L3 accepts only epochs
-beginning with `l3:`. This separates policy streams; it is not authentication.
+beginning with `l3:`. HALO retains its active weights when it receives an L3
+update, including an empty one.
 
 No extra root class is added for methods whose reference algorithm has no root
 optimization stage. L3 has one controller per source cluster and one sampler
 per worker. Its root protocol methods intentionally publish/consume nothing.
-The Core repository needs no extra class for these additions and remains intact.
+Core continues to supply HALO measurements through its own collector. The
+baseline classes and their measurement contracts belong to Net and its callers.
 
 ## Using the classes in an isolated experiment
 
@@ -76,11 +78,9 @@ configuration preserves the cycle. Changed membership/configuration starts a
 new cycle. Ordinary integer weights reproduce the NGINX recurrence exactly;
 fractional and extreme weights use floating-point arithmetic.
 
-When activation is eventually authorized, the existing worker factory has two
-linked variables: `Control` and `Default = NewSelector(Control)`. Select the
-class once at startup so incoming updates and selection use the same object.
-Do not replace `Control` later while `Default` still points to another object.
-No activation edit is included here.
+Use `Default = NewSelector(&RoundRobin{})` to choose RR at startup. Use a
+configured `WeightedRoundRobin` object to choose WRR. Both policy updates and
+route selection go through that single worker binding.
 
 ### Least Connections
 
@@ -144,15 +144,16 @@ The timing settings depend on the implementation.
 
 | Implementation | Rate interval | Hysteresis after a rate increase |
 | --- | ---: | ---: |
-| Net `NewC3` with defaults | 20 ms | 20 ms (one interval) |
+| Net `NewC3` with defaults | 20 ms | 40 ms (two intervals) |
 | C3 paper, Section 4 | 20 ms | 40 ms (two intervals) |
 | Authors' absim CLI defaults | 10 ms | 20 ms (two intervals) |
 | Standalone HTTP benchmark | 20 ms | 40 ms (two intervals) |
 
-For the paper's timing in Net, set `Interval: 20 * time.Millisecond` and
-`Hysteresis: 40 * time.Millisecond` in `C3Config`. The class defaults to
-`beta=0.2` and a maximum increase of `10`. Initial rates, the 50-token bucket
-and `C=4e-6` come from absim. CUBIC uses elapsed time in milliseconds.
+Net defaults to the paper's timing and keeps two hysteresis intervals when
+`Interval` is customized. Set `Hysteresis` explicitly for a different value.
+The class defaults to `beta=0.2` and a maximum increase of `10`. Initial rates,
+the 50-token bucket and `C=4e-6` come from absim. CUBIC uses elapsed time in
+milliseconds.
 
 The Net class advances the receive-rate estimate through elapsed empty
 buckets and accrues tokens at the rate active during each period. The standalone
@@ -213,7 +214,7 @@ weight enters this baseline. Successful latency uses the paper's P99 directly.
 
 The sampler copies and validates whole `Update` snapshots. Invalid input leaves
 the previous valid snapshot intact until its expiry. It rejects HALO epochs,
-duplicate/old versions, malformed destinations and invalid shares. Expired or
+retired producers, duplicate or older versions, malformed destinations, and invalid shares. Expired or
 unconfigured policies return no destination. No random-policy fallback occurs.
 The class supports the current IPv4 semantic-route contract.
 
@@ -259,13 +260,13 @@ continues to supply telemetry through its own `HaloTelemetry` class.
 
 | Layer | New class location | Existing contract | Future startup selection |
 | --- | --- | --- | --- |
-| Worker | `node-net-manager/balancing/<method>.go` | [`Controller`](../node-net-manager/balancing/algorithm.go) defines `Pick` and `Apply`. `SourceAlgorithm` adds optional `PickForSource`. | Construct the class at `Control` in the same file. `Default` uses that object. |
+| Worker | `node-net-manager/balancing/<method>.go` | [`Controller`](../node-net-manager/balancing/algorithm.go) defines `Pick` and `Apply`. `SourceAlgorithm` adds optional `PickForSource`. | Pass the class to `NewSelector` at the `Default` startup binding. |
 | Cluster | `cluster-service-manager/service-manager/algorithms/<method>.py` | Cluster [`Algorithm`](../cluster-service-manager/service-manager/algorithms/types.py) | Import and construct the class as `default` in the cluster [`__init__.py`](../cluster-service-manager/service-manager/algorithms/__init__.py). |
 | Root | `root-service-manager/service-manager/algorithms/<method>.py` | Root [`Algorithm`](../root-service-manager/service-manager/algorithms/types.py) | Import and construct the class as `default` in the root [`__init__.py`](../root-service-manager/service-manager/algorithms/__init__.py). |
 
 For a policy that uses current inputs, the implementation is one new class
 file per affected stage and activation is one startup binding per stage.
-For example, `var Control Controller = &RoundRobin{}` activates RR at startup.
+For example, `var Default = NewSelector(&RoundRobin{})` activates RR at startup.
 For Python, import the class in the package's `__init__.py` and set
 `default: Algorithm = MyPolicy()`. Construction binds state and callbacks.
 Start the controller loop in `start` so the Debug and Release predeployment

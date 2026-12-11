@@ -25,11 +25,11 @@ through the existing overlay to the selected destination.
 
 | Process | Selected class | Existing startup hook |
 |---|---|---|
-| Worker NetManager | `balancing.Halo` | `Control` is the shared selector/policy object; MQTT calls `Apply`, the cold-flow path calls `PickForSource`. No worker telemetry timer. |
+| Worker NetManager | `balancing.Halo` | `Default` routes MQTT policy updates and new-flow selection to the same policy object. |
 | Cluster service manager | `algorithms.Halo` | `balancing.start()` after Mongo/MQTT initialization |
 | Root service manager | `algorithms.Halo` | `balancing.start()` after Mongo initialization |
 
-The source selection points are `balancing.Control` and each Python package's
+The source selection points are `balancing.Default` and each Python package's
 `algorithms/__init__.py`. Managers retain their existing `python service_manager.py`
 startup. The Core project starts its independent optional measurement collector;
 it does not implement the cluster/root routing algorithms.

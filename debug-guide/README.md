@@ -332,8 +332,8 @@ process; a receiver breakpoint in another window follows the network boundary.
 | Final row / `compose_row` | [cluster-service-manager/service-manager/algorithms/halo.py:244](../cluster-service-manager/service-manager/algorithms/halo.py#L244) | `plan`, `source`, `external`; local gate and final sum |
 | Worker snapshot send / `publish_weights` | [cluster-service-manager/service-manager/algorithms/halo.py:836](../cluster-service-manager/service-manager/algorithms/halo.py#L836) | `worker_id`, `grouped`, `expiries`, `probes` |
 | Worker downward receive / `balancingUpdateHandler` | [node-net-manager/mqtt/Balancing.go:13](../node-net-manager/mqtt/Balancing.go#L13) | `message.Payload()`, decoded `update` |
-| Atomic policy validation / `Install` | [node-net-manager/balancing/halo.go:77](../node-net-manager/balancing/halo.go#L77) | `update.Rows`, expiry, new maps; old policy is kept if invalid |
-| New-flow selection / `PickForSource` | [node-net-manager/balancing/halo.go:212](../node-net-manager/balancing/halo.go#L212) | source/service address, candidates, matching row and WRR scores |
+| Atomic policy validation / `Install` | [node-net-manager/balancing/halo.go:78](../node-net-manager/balancing/halo.go#L78) | `update.Rows`, expiry, new maps; old policy is kept if invalid |
+| New-flow selection / `PickForSource` | [node-net-manager/balancing/halo.go:220](../node-net-manager/balancing/halo.go#L220) | source/service address, candidates, matching row and WRR scores |
 
 Without an opt-in application, Core telemetry timers and manager messages are
 still debuggable, but capacity and nonempty weight rows cannot be invented.
@@ -363,9 +363,9 @@ NetManager contains no ping, report timer or upward telemetry publisher.
 
 | Call site | Selected object |
 |---|---|
-| `balancing/algorithm.go` | `Control = &Halo{}` and `Default = NewSelector(Control)` share one object. |
+| `balancing/algorithm.go` | `Default = NewSelector(&Halo{})` binds one policy for both paths. |
 | `proxy/Datapath.go`, `resolveRoute` | New flows call `Default.SelectForSource`, then `Halo.PickForSource`. |
-| `mqtt/Balancing.go`, `balancingUpdateHandler` | A policy calls `Control.Apply`, then `Halo.Install`. |
+| `mqtt/Balancing.go`, `balancingUpdateHandler` | A policy calls `Default.Apply`, then `Halo.Install`. |
 
 All worker measurements are in the Core project's single
 `go_node_engine/balancing/halo_telemetry.go` class, `HaloTelemetry`. It owns
@@ -387,9 +387,9 @@ its scores; an unrelated service reusing a VIP has its own policy identity.
 1. Add a class only at the layers the method needs, implementing the same
    `Controller` / `Algorithm` contracts. Keep computation and lifecycle state
    within each class. Reuse existing send adapters and payloads when suitable.
-2. Change the single worker `Control` construction in `balancing/algorithm.go`;
-   `Default = NewSelector(Control)` already uses that same object. A source-aware
-   method implements optional `SourceAlgorithm`; existing Random remains valid.
+2. Pass the worker policy to `NewSelector` at `Default` in
+   `balancing/algorithm.go`. A source-aware policy also implements
+   `SourceAlgorithm`. For example, `NewSelector(&RoundRobin{})` chooses RR.
 3. Select the new Python class in each `algorithms/__init__.py`. Preserve
    `start`, `stop`, `tick` and the send/receive signatures. The predeployment
    import/protocol check verifies these boundaries without starting the app.
