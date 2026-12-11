@@ -14,8 +14,14 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
 STATE = Path('/run/oakestra-worker-debug.json')
+WORKER_LOCK = Path('/run/oakestra-worker-debug.lock')
 DROPIN = Path('/run/systemd/system/netmanager.service.d/99-oakestra-vscode-debug.conf')
+NETMANAGER_SOCKET = Path('/etc/netmanager/netmanager.sock')
 RELEASE_STATE = Path.home() / '.cache/oakestra-debug' / ROOT.name / 'worker-release.json'
+ATTACH_TIMEOUT = 180
+EXIT_GRACE = 5
+
+
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 def active(service):
@@ -31,7 +37,8 @@ def restore(component=None):
         raise RuntimeError('Invalid worker ownership record; inspect it before recovery')
     if component is not None and owner != component:
         raise RuntimeError(f'{component}: the active worker debugger belongs to {owner}; stop it from its own workspace')
-    # A launch session must have ended before postDebugTask calls this.
+    if debug_target_alive(owner):
+        raise RuntimeError(f'{owner}: stop the running debugger before restoring the worker')
     if owner == 'NetManager':
         run('systemctl', 'stop', 'nodeengine')
         run('systemctl', 'stop', 'netmanager')
@@ -57,51 +64,59 @@ def session_state(session_id):
     return state if state.get('session_id') == session_id else None
 
 
+def debug_target_alive(component):
+    binary = str(ROOT / 'debug-guide' / '.runtime' / component)
+    for process in Path('/proc').glob('[0-9]*/exe'):
+        try:
+            if os.readlink(process).removesuffix(' (deleted)') == binary:
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def resume(session_id):
-    # Starting the editor or an early breakpoint may take longer than one minute.
-    while True:
-        state = session_state(session_id)
-        if state is None or state['component'] != 'NetManager':
-            return
-        if Path('/etc/netmanager/netmanager.sock').is_socket():
-            # NodeEngine is required even if its previous attempt failed.
-            # Serialize with Stop so a retired helper cannot restart a peer.
-            with open('/run/oakestra-worker-debug.lock', 'w') as lock:
+    """Restore an abandoned worker launch even if VS Code skips postDebugTask."""
+    state = session_state(session_id)
+    if state is None:
+        return
+    component = state['component']
+    start_peer = component == 'NetManager'
+    deadline = time.monotonic() + ATTACH_TIMEOUT
+    while session_state(session_id) is not None:
+        if debug_target_alive(component):
+            # Delve can pause the target before its socket exists. A live
+            # process renews the deadline even during a long breakpoint.
+            deadline = time.monotonic() + EXIT_GRACE
+            if start_peer and NETMANAGER_SOCKET.is_socket():
+                with WORKER_LOCK.open('a') as lock:
+                    fcntl.flock(lock, fcntl.LOCK_EX)
+                    if session_state(session_id) is None:
+                        return
+                    if debug_target_alive(component):
+                        try:
+                            run('systemctl', '--no-block', 'start', 'nodeengine', timeout=10)
+                            print('NodeEngine start requested for the NetManager debugger', flush=True)
+                        except (OSError, subprocess.SubprocessError) as error:
+                            print(f'Could not start NodeEngine for the debugger: {error}', file=sys.stderr)
+                        start_peer = False
+        elif time.monotonic() >= deadline:
+            with WORKER_LOCK.open('a') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 if session_state(session_id) is None:
                     return
-                run('systemctl', 'start', 'nodeengine')
-            print('NodeEngine started for the prepared NetManager debugger', flush=True)
-            watch_debugger(session_id)
-            return
-        time.sleep(0.4)
-
-
-def watch_debugger(session_id):
-    """Recover the owned target when closing the editor skips postDebugTask."""
-    binary = str(ROOT / 'debug-guide/.runtime/NetManager')
-    last_seen = time.monotonic()
-    while session_state(session_id) is not None:
-        alive = False
-        for process in Path('/proc').glob('[0-9]*/exe'):
-            try:
-                if os.readlink(process).removesuffix(' (deleted)') == binary:
-                    alive = True
-                    break
-            except OSError:
-                pass
-        if alive:
-            last_seen = time.monotonic()
-        elif time.monotonic() - last_seen > 5:
-            with open('/run/oakestra-worker-debug.lock', 'w') as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX)
-                if session_state(session_id) is not None:
-                    print('Debugger target exited; restoring worker services', flush=True)
-                    # End the old task while its ownership is still locked.
-                    # A new run cannot have its console stopped by this helper.
+                if debug_target_alive(component):
+                    continue
+                print(f'{component}: debug target absent; restoring worker services', flush=True)
+                # Hold ownership until the old follower and services are handled.
+                try:
                     run(sys.executable, str(ROOT / 'debug-guide/helpers/linux/console.py'),
-                        'stop', 'NetManager')
-                    restore()
+                        'stop', component, timeout=20)
+                except (OSError, subprocess.SubprocessError) as error:
+                    print(f'{component}: could not stop the debug console: {error}', file=sys.stderr)
+                if debug_target_alive(component):
+                    continue
+                restore(component)
             return
         time.sleep(0.5)
 
@@ -125,6 +140,14 @@ def prepare(component):
     temporary.write_text(json.dumps(state) + '\n'); temporary.chmod(0o600)
     os.replace(temporary, STATE)
     try:
+        RELEASE_STATE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        logfile = RELEASE_STATE.parent / 'worker-resume.log'
+        with logfile.open('ab') as output:
+            logfile.chmod(0o600)
+            subprocess.Popen([sys.executable, str(Path(__file__).resolve()), 'resume',
+                              '--session', state['session_id']],
+                             start_new_session=True, stdin=subprocess.DEVNULL,
+                             stdout=output, stderr=output)
         run('systemctl', 'stop', 'nodeengine')
         if component == 'nodeengined' and state['netmanager']:
             run('systemctl', 'restart', 'netmanager')
@@ -136,15 +159,7 @@ def prepare(component):
             DROPIN.write_text('[Service]\nExecStart=\nExecStart=/bin/sleep infinity\nRestart=no\n')
             run('systemctl', 'daemon-reload')
             run('systemctl', 'start', 'netmanager')
-            Path('/etc/netmanager/netmanager.sock').unlink(missing_ok=True)
-            RELEASE_STATE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            logfile = RELEASE_STATE.parent / 'worker-resume.log'
-            with logfile.open('ab') as output:
-                logfile.chmod(0o600)
-                subprocess.Popen([sys.executable, str(Path(__file__).resolve()), 'resume',
-                                  '--session', state['session_id']],
-                                 start_new_session=True, stdin=subprocess.DEVNULL,
-                                 stdout=output, stderr=output)
+            NETMANAGER_SOCKET.unlink(missing_ok=True)
     except BaseException:
         restore()
         raise
@@ -219,7 +234,7 @@ def main():
         if not a.session:
             p.error('resume requires its prepared session identity')
         resume(a.session); return
-    with open('/run/oakestra-worker-debug.lock', 'w') as lock:
+    with WORKER_LOCK.open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if a.action == 'restore':
             try:

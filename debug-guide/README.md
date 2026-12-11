@@ -136,21 +136,27 @@ When editing one algorithm method, replace that method's body and preserve the o
 
 | Key or view | Use |
 |---|---|
+| F9 | Add or remove a breakpoint on the selected executable line. |
 | F10 | Step Over the current statement. |
 | F11 | Step Into your function. |
 | Shift+F11 | Step Out to its caller. |
 | F5 while paused | Continue until the next breakpoint. |
 | Ctrl+Shift+F5 | Save, stop, rebuild/redeploy and start the selected Debug or Release profile again. |
-| Shift+F5 | Stop Debug and restore source Release. |
+| Shift+F5 | Stop Debug and restore the saved service state. |
 | Variables / Watch / Call Stack | Inspect values and callers while paused. |
 | Debug Console | Python/Go stdout and stderr, including `print`. |
 | Terminal | Build output and the selected component's service/file logs. |
 
 Python uses `justMyCode`; ordinary third-party library internals are skipped. Go Debug disables optimization/inlining. Worker management CLI profiles are separate from daemon debugging and do not restart daemons. Pausing a real distributed process can delay requests that need it.
 
-For worker **NetManager** debugging, the message `waiting for NodeEngine registration` is expected during startup. The helper starts the required NodeEngine peer when the registration socket is ready, even if that peer was previously stopped. Waiting for the editor or an early breakpoint does not expire after one minute. NetManager installs policies and selects destinations; the separate Core NodeEngine collector sends telemetry after registration.
+For worker **NetManager** debugging, `waiting for NodeEngine registration` is expected during startup. The helper requests the NodeEngine start when the debug process has created its registration socket. NetManager installs policies and selects destinations; the separate Core NodeEngine collector sends telemetry after registration.
 
-If the NetManager debug target exits and closing the editor skipped `postDebugTask`, its worker helper restores the saved service states and ends the old background prelaunch task. A process paused at a breakpoint is still alive and is not restored. Helper errors are recorded in `~/.cache/oakestra-debug/<repository>/worker-resume.log`; use section 9 if an ownership record remains.
+The worker helper covers both NetManager and NodeEngine if VS Code skips
+`postDebugTask`. It starts restoring the saved services after three minutes
+with no debug process, or about five seconds after a running debug process
+exits. Service startup may take longer. A process paused at a breakpoint
+continues to own its session. The helper logs progress to
+`~/.cache/oakestra-debug/<repository>/worker-resume.log`.
 
 For Python runtime errors, enable **Raised Exceptions** in the Breakpoints pane
 when you need to stop before an exception handler catches the error; disable it
@@ -238,7 +244,14 @@ Inventory changes describe the debug/deployment topology; they do not change Nod
 
 ## 9. Recover and understand the files
 
-If a password changed, run the launcher and answer N. If a breakpoint is hollow, check the selected Debug profile, remote host, saved source and whether the handler ran. A stalled editor download should use the project launcher and its laptop-download setting; do not delete caches or reinstall the platform.
+| What you see | What to do |
+|---|---|
+| Unknown component or host role | Select a choice offered by the launcher. An invalid explicit profile is rejected before the rerun command stops the current session. |
+| Build or callback error | Open **Problems** or the failed task terminal. The preflight stops before deployment. Fix the reported file and run the selected profile again. |
+| Hollow breakpoint or pending request | Check the Debug profile, host and saved source. Press F5 to continue a paused process. Trigger the handler again or use a startup breakpoint. |
+| Another session already owns the component | Use that session's **Shift+F5** and wait for its recovery task. On one worker, choose either NodeEngine or NetManager at a time. |
+| SSH password changed or VS Code Server download is pending | Reopen through the launcher. Answer **N** to replace a saved password, or open **Output → Remote - SSH** to see the server download. |
+| The log viewer failed during cleanup | The restore command still attempts service recovery. Read its final status in the task terminal. |
 
 After an interrupted debugger, end its adapter/process, then use the owning project's remote terminal:
 
@@ -247,9 +260,22 @@ python3 debug-guide/helpers/linux/console.py restore cluster_service_manager
 ```
 
 On this project's worker, substitute `NetManager`. Recovery checks the selected
-component under the worker lock. If the other daemon owns Debug, the command
-reports its name and preserves that session. Recover it from the workspace for
-that component.
+component and whether its debug process is still alive. If another component
+owns the worker session, open that component's workspace and stop it there.
+
+For a compile-only check, run the command for your target from its remote
+checkout while its Debug session is closed.
+
+```bash
+python3 debug-guide/helpers/linux/manager.py build cluster_service_manager
+bash debug-guide/helpers/linux/build-worker.sh NetManager debug
+```
+
+A successful build checks syntax and imports covered by preflight. Use a
+test request to check runtime behavior before a measured Release run. A paused
+live service can delay requests. A source-based manager uses files from its
+checkout. If a broken edit affects startup, revert the edit before restoring
+or redeploying the manager.
 
 Backups and database resets use separate maintenance commands.
 
@@ -583,4 +609,6 @@ routing behavior. Latency improvement remains a separate measurement.
 The subsequent debugger stress entry in the verification record covers
 overlapping launches, workspace and log-viewer concurrency, Go and Python
 editor reruns, invalid-build rejection, and recovery after an interrupted
-worker debugger.
+worker debugger. The 11 December recovery recheck used temporary worker
+processes on the lab to exercise missing attach, a live pause beyond the
+attach window, termination, and an invalid console record.

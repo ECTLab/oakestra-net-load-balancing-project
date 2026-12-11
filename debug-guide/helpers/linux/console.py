@@ -41,6 +41,9 @@ def stop_current(name):
         record = json.loads(file.read_text())
     except FileNotFoundError:
         return
+    if (not isinstance(record, dict) or type(record.get('pid')) is not int
+            or record['pid'] <= 1 or not isinstance(record.get('birth'), str)):
+        raise RuntimeError('Invalid console ownership record; inspect it before removing it')
     pid = record['pid']
     if birth(pid) != record['birth']:
         file.unlink(missing_ok=True)
@@ -229,7 +232,12 @@ def main():
     p.add_argument('action',choices=('follow','stop','restore'));p.add_argument('component',choices=OWNED)
     a=p.parse_args()
     if a.action=='follow':follow(a.component);return
-    stop(a.component)
+    try:
+        stop(a.component)
+    except (RuntimeError, OSError, ValueError) as error:
+        if a.action != 'restore':
+            raise
+        print(f'OAK: could not stop the log viewer ({error}). Restoring the service.', file=sys.stderr)
     if a.action=='restore':
         helper = 'worker.py' if OWNED[a.component].get('worker') else 'manager.py'
         restored = subprocess.run(['python3', str(GUIDE/'helpers/linux'/helper), 'restore', a.component])
