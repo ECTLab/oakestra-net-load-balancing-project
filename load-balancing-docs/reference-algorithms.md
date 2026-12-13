@@ -2,10 +2,9 @@
 
 ## Scope and activation status
 
-This addition implements five comparison algorithms and retains the existing
-HALO implementation. It adds source files only. Existing factories, HALO files,
-Core telemetry, databases, DTOs, routes, ports and debug configurations are not
-edited. The active algorithm remains HALO.
+Net provides five comparison policies alongside HALO. Each policy uses the
+worker controller interface. HALO is the default worker selector and the
+active policy in the cluster and root managers.
 
 **Class implementation and production activation are different steps.** RR and
 WRR fit the current selection interface. Least Connections and C3 additionally
