@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import subprocess
 import sys
@@ -26,7 +27,7 @@ def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 def active(service):
     return subprocess.run(['systemctl', 'is-active', '--quiet', service]).returncode == 0
-def restore(component=None):
+def restore(component=None, session_id=None):
     """Restore the named target, or the current owner for internal recovery."""
     if not STATE.exists():
         print('No active worker debug session')
@@ -35,6 +36,9 @@ def restore(component=None):
     owner = state.get('component') if isinstance(state, dict) else None
     if owner not in ('NetManager', 'nodeengined'):
         raise RuntimeError('Invalid worker ownership record; inspect it before recovery')
+    if session_id is not None and state.get('session_id') != session_id:
+        print('Worker recovery request belongs to a different session')
+        return
     if component is not None and owner != component:
         raise RuntimeError(f'{component}: the active worker debugger belongs to {owner}; stop it from its own workspace')
     if debug_target_alive(owner):
@@ -120,7 +124,7 @@ def resume(session_id):
             return
         time.sleep(0.5)
 
-def prepare(component):
+def prepare(component, session_id=None):
     if STATE.exists():
         raise RuntimeError('Another worker debug session exists; stop it and run restore first')
     for config in ('/etc/oakestra/conf.json', '/etc/netmanager/netcfg.json'):
@@ -129,7 +133,7 @@ def prepare(component):
     if component=='nodeengined' and (ROOT/'debug-guide/helpers/linux/migrate-worker-config.py').exists():
         run(sys.executable,str(ROOT/'debug-guide/helpers/linux/migrate-worker-config.py'))
     state = {'component': component, 'nodeengine': active('nodeengine'), 'netmanager': active('netmanager'),
-             'session_id': uuid.uuid4().hex}
+             'session_id': session_id or uuid.uuid4().hex}
     if component == 'NetManager':
         status = subprocess.run(['systemctl', 'is-enabled', 'netmanager'], capture_output=True, text=True).stdout.strip()
         if status.startswith('masked'):
@@ -228,6 +232,8 @@ def main():
     p.add_argument('component', nargs='?', choices=['NetManager', 'nodeengined'])
     p.add_argument('--session', help=argparse.SUPPRESS)
     a = p.parse_args()
+    if a.session and (a.action not in ('prepare', 'restore', 'resume') or not re.fullmatch('[a-f0-9]{32}', a.session)):
+        p.error('A debug session must be a 32-character hexadecimal identifier')
     if os.geteuid() != 0:
         p.error('Run as root on a worker')
     if a.action == 'resume':
@@ -238,11 +244,11 @@ def main():
         fcntl.flock(lock, fcntl.LOCK_EX)
         if a.action == 'restore':
             try:
-                restore(a.component)
+                restore(a.component, session_id=a.session)
             except (RuntimeError, ValueError) as error:
                 p.exit(1, str(error) + '\n')
         elif a.action in ('release','ensure') and a.component: release(a.component,a.action=='ensure')
-        elif a.component: prepare(a.component)
+        elif a.component: prepare(a.component, session_id=a.session)
         else: p.error('prepare requires a component')
 if __name__ == '__main__':
     main()

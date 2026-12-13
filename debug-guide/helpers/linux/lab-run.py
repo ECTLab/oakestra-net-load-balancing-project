@@ -7,19 +7,37 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+import re
 import shlex
+import signal
 import socket
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
 GUIDE = ROOT / 'debug-guide'
 INVENTORY = load_servers()
 MY_HOST = next((h for h in INVENTORY if h['hostname'].lower() == socket.gethostname().lower()), None)
 PASSWORDS = {}
+STOP_REQUESTED = False
+
+
+class LaunchCancelled(Exception):
+    pass
+
+
+def request_stop(*_):
+    global STOP_REQUESTED
+    STOP_REQUESTED = True
+
+
+def check_cancelled():
+    if STOP_REQUESTED:
+        raise LaunchCancelled()
 
 def manifests():
     result = []
@@ -28,13 +46,37 @@ def manifests():
             result.append((file.parents[2], name, c))
     return sorted(result, key=lambda x: (x[2].get('order', 50), x[1]))
 
-def run(*cmd, **kwargs):
+def run(*cmd, abortable=False, **kwargs):
+    check_cancelled()
     if 'env' not in kwargs:
         env = dict(os.environ)
         env.pop('OAK_SSH_CREDENTIALS', None)
         env.pop('SSHPASS', None)
         kwargs['env'] = env
-    return subprocess.run(cmd, check=True, **kwargs)
+    # Keep an in-progress service replacement out of the editor task's
+    # signal group. Its owner checks for cancellation after the command ends.
+    if not abortable:
+        return subprocess.run(cmd, check=True, start_new_session=True, **kwargs)
+    with subprocess.Popen(cmd, start_new_session=True, **kwargs) as build:
+        while not STOP_REQUESTED:
+            try:
+                status = build.wait(timeout=.2)
+            except subprocess.TimeoutExpired:
+                continue
+            if status:
+                raise subprocess.CalledProcessError(status, cmd)
+            return
+        # Compilation precedes any service change and may be stopped promptly.
+        if build.poll() is None:
+            try:
+                os.killpg(build.pid, signal.SIGTERM)
+                build.wait(timeout=1.5)
+            except ProcessLookupError:
+                pass
+            except subprocess.TimeoutExpired:
+                os.killpg(build.pid, signal.SIGKILL)
+                build.wait(timeout=1.5)
+        check_cancelled()
 
 def read_passwords():
     """Task input comes from the Windows UI extension; nothing is saved remotely."""
@@ -56,6 +98,7 @@ def ready(name, c, repo=None):
     url = c.get('health_url')
     if not url: return
     for _ in range(120):
+        check_cancelled()
         # A peer can enter Debug after ensure_local's first ownership check.
         # Its API may be paused; preserve that session instead of waiting on it.
         if repo is not None and peer_debugger(repo, name, c):
@@ -109,6 +152,7 @@ def peer_debugger(repo, name, c):
 def ensure_local(skip=None):
     if not MY_HOST: raise RuntimeError('Hostname is absent from the private inventory')
     for repo, name, c in manifests():
+        check_cancelled()
         if c['role'] != MY_HOST['role']: continue
         if skip==name and repo==ROOT:
             print(name+': keep current release until the selected debugger starts',flush=True)
@@ -141,7 +185,13 @@ def main():
     p.add_argument('action',choices=['debug','release','ensure-local','plan'])
     p.add_argument('component',nargs='?')
     p.add_argument('--console',action='store_true',help='Follow program/service logs for the VS Code launch')
+    p.add_argument('--session', help=argparse.SUPPRESS)
     a=p.parse_args()
+    if a.session and (a.action != 'debug' or not re.fullmatch('[a-f0-9]{32}', a.session)):
+        p.error('A debug session must be a 32-character hexadecimal identifier')
+    if a.action != 'plan':
+        for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(signum, request_stop)
     if a.console:print('OAK_CONSOLE_STARTING',flush=True)
     if not MY_HOST: p.error('Open this workspace through Remote SSH on a listed server')
     if a.action=='ensure-local':ensure_local();return
@@ -161,36 +211,54 @@ def main():
     print('OAK: checking selected source before peer preparation', flush=True)
     if c.get('worker'):
         run('bash', str(GUIDE/'helpers/linux/build-worker.sh'), a.component,
-            'release' if a.action=='release' else 'debug')
+            'release' if a.action=='release' else 'debug', abortable=True)
     else:
         flags = ['--release'] if a.action=='release' else []
-        run('python3', str(GUIDE/'helpers/linux/manager.py'), 'build', a.component, *flags)
+        run('python3', str(GUIDE/'helpers/linux/manager.py'), 'build', a.component, *flags,
+            abortable=True)
     # Root first, then cluster controllers, then workers. A selected component
     # still runs in release during dependency preparation, before it is swapped
     # for its debugger. Already tracked peer debuggers retain their sessions.
     for role in ('root','cluster','worker'):
+        check_cancelled()
         hosts=[h for h in INVENTORY if h['role']==role]
         def deploy(host):
             if host['alias']==MY_HOST['alias']:ensure_local(a.component if a.action=='debug' else None)
             else:ssh(host,['python3',str(GUIDE/'helpers/linux/lab-run.py'),'ensure-local'])
         with ThreadPoolExecutor(max_workers=4) as pool:list(pool.map(deploy,hosts))
-    if c.get('worker'):
-        if a.action=='debug':
-            run('bash',str(GUIDE/'helpers/linux/build-worker.sh'),a.component)
-            run('python3',str(GUIDE/'helpers/linux/worker.py'),'prepare',a.component)
-        else:run('python3',str(GUIDE/'helpers/linux/worker.py'),'release',a.component)
-    else:
-        run('python3',str(GUIDE/'helpers/linux/manager.py'),'start' if a.action=='debug' else 'baseline',a.component)
-        if a.action=='release':ready(a.component,c)
-    print('OAK: '+a.component+' is ready in '+a.action+' mode',flush=True)
-    if a.console:
-        PASSWORDS.clear()
-        os.environ.pop('SSHPASS',None)
-        os.execv(sys.executable,[sys.executable,str(GUIDE/'helpers/linux/console.py'),'follow',a.component])
+    helper = GUIDE / 'helpers/linux' / ('worker.py' if c.get('worker') else 'manager.py')
+    session = ['--session', a.session or uuid.uuid4().hex] if a.action == 'debug' else []
+    needs_restore = False
+    try:
+        if session:
+            if c.get('worker'):
+                run('bash', str(GUIDE/'helpers/linux/build-worker.sh'), a.component, abortable=True)
+            needs_restore = True
+            run(sys.executable, str(helper), 'prepare' if c.get('worker') else 'start',
+                a.component, *session)
+        else:
+            run(sys.executable, str(helper), 'release' if c.get('worker') else 'baseline', a.component)
+            ready(a.component, c)
+        check_cancelled()
+        print('OAK: '+a.component+' is ready in '+a.action+' mode',flush=True)
+        if a.console:
+            PASSWORDS.clear()
+            os.environ.pop('SSHPASS',None)
+            check_cancelled()
+            os.execv(sys.executable, [sys.executable, str(GUIDE/'helpers/linux/console.py'),
+                                      'follow', a.component, *session])
+        needs_restore = False
+    finally:
+        if needs_restore:
+            subprocess.run([sys.executable, str(helper), 'restore', a.component, *session],
+                           check=True, start_new_session=True)
 
 if __name__=='__main__':
     try:
         main()
+    except LaunchCancelled:
+        print('OAK: launch cancelled.', file=sys.stderr)
+        sys.exit(130)
     except subprocess.CalledProcessError as exc:
         print('OAK: launch stopped; a build, validation or deployment command failed '
               '(exit '+str(exc.returncode)+'). See the error above.', file=sys.stderr)

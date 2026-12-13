@@ -8,6 +8,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -99,7 +100,7 @@ def console_lock(name):
         yield
 
 
-def stop_current(name):
+def stop_current(name, session_id=None):
     """Stop the recorded follower while holding this component's lock."""
     file = state_path(name)
     try:
@@ -109,6 +110,8 @@ def stop_current(name):
     if (not isinstance(record, dict) or type(record.get('pid')) is not int
             or record['pid'] <= 1 or not isinstance(record.get('birth'), str)):
         raise RuntimeError('Invalid console ownership record; inspect it before removing it')
+    if session_id is not None and record.get('session_id') != session_id:
+        return
     pid = record['pid']
     if birth(pid) != record['birth']:
         file.unlink(missing_ok=True)
@@ -141,9 +144,9 @@ def stop_current(name):
     raise RuntimeError('Previous console did not stop')
 
 
-def stop(name):
+def stop(name, session_id=None):
     with console_lock(name):
-        stop_current(name)
+        stop_current(name, session_id)
 
 
 def finish_reader(process):
@@ -202,7 +205,7 @@ while True:
 for f,_ in handles.values():f.close()
 """
 
-def follow(name):
+def follow(name, session_id=None):
     os.environ.pop('SSHPASS', None)
     os.environ.pop('OAK_SSH_CREDENTIALS', None)
     ended = threading.Event()
@@ -230,7 +233,7 @@ def follow(name):
         stop_current(name)
         temporary = file.with_name(f'.{file.name}.{pid}.tmp')
         try:
-            temporary.write_text(json.dumps({'pid': pid, 'birth': birth(pid)}))
+            temporary.write_text(json.dumps({'pid': pid, 'birth': birth(pid), 'session_id': session_id}))
             temporary.chmod(0o600)
             temporary.replace(file)
         finally:
@@ -329,17 +332,22 @@ def follow(name):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('action',choices=('follow','stop','restore'));p.add_argument('component',choices=OWNED)
+    p.add_argument('--session', help=argparse.SUPPRESS)
     a=p.parse_args()
-    if a.action=='follow':raise SystemExit(follow(a.component))
+    if a.session is not None and not re.fullmatch('[a-f0-9]{32}', a.session):
+        p.error('A console session must be a 32-character hexadecimal identifier')
+    if a.action=='follow':
+        raise SystemExit(follow(a.component, a.session))
     try:
-        stop(a.component)
+        stop(a.component, a.session)
     except (RuntimeError, OSError, ValueError) as error:
         if a.action != 'restore':
             raise
         print(f'OAK: could not stop the log viewer ({error}). Restoring the service.', file=sys.stderr)
     if a.action=='restore':
         helper = 'worker.py' if OWNED[a.component].get('worker') else 'manager.py'
-        restored = subprocess.run(['python3', str(GUIDE/'helpers/linux'/helper), 'restore', a.component])
+        session = ['--session', a.session] if a.session else []
+        restored = subprocess.run(['python3', str(GUIDE/'helpers/linux'/helper), 'restore', a.component, *session])
         if restored.returncode:
             raise SystemExit(restored.returncode)
 

@@ -261,6 +261,8 @@ Inventory changes describe the debug/deployment topology; they do not change Nod
 | SSH password changed or VS Code Server download is pending | Reopen through the launcher. Answer **N** to replace a saved password, or open **Output → Remote - SSH** to see the server download. |
 | The log viewer failed during cleanup | The restore command still attempts service recovery. Read its final status in the task terminal. |
 
+Cancelling a Debug launch during preflight stops the selected build. If cancellation arrives during replacement, the launcher finishes that operation and restores the Release owned by that session. One Window sends the same cancellation when its SSH input closes.
+
 After an interrupted debugger, end its adapter/process, then use the owning project's remote terminal:
 
 ```bash

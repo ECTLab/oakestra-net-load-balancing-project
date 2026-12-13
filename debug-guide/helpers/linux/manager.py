@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import socket
 import subprocess
 import sys
@@ -320,39 +321,46 @@ def build(name, release=False):
     validate_python(name, image)
     return image
 
-def restore(name):
+def restore(name, session_id=None):
     folder, statefile, file = paths(name)
     if not statefile.exists():
         print(name + ': no active replacement')
         return
     state = json.loads(statefile.read_text())
+    if session_id is not None and state.get('session_id') != session_id:
+        print(name + ': recovery request belongs to a different session')
+        return
     current = inspect(name)
+    backup = inspect(state['backup'])
+    if current and current['Id'] == state['id'] and not backup:
+        if state.get('restart'):
+            run('docker','update','--restart',state['restart'],name)
+        if state['was_running']:
+            run('docker', 'start', name)
+            if state.get('cache'):
+                for _ in range(60):
+                    if cache_ready(name): break
+                    time.sleep(.5)
+                else: raise RuntimeError('Original manager did not become ready; recovery state retained')
+                write_cache(name, state)
+        statefile.unlink()
+        file.unlink(missing_ok=True)
+        print(name + ': original container retained')
+        return
+    # Confirm the original can be restored before removing the replacement.
+    if not backup or backup['Id'] != state['id']:
+        raise RuntimeError('Original container is missing or changed; state was retained')
     if current:
-        if current['Id'] == state['id'] and not inspect(state['backup']):
-            if state.get('restart'):
-                run('docker','update','--restart',state['restart'],name)
-            if state['was_running']:
-                run('docker', 'start', name)
-                if state.get('cache'):
-                    for _ in range(60):
-                        if cache_ready(name): break
-                        time.sleep(.5)
-                    else: raise RuntimeError('Original manager did not become ready; recovery state retained')
-                    write_cache(name, state)
-            statefile.unlink()
-            file.unlink(missing_ok=True)
-            print(name + ': original container retained')
-            return
-        if current['Config'].get('Labels', {}).get('oak.debug') != 'true':
+        labels = current['Config'].get('Labels') or {}
+        if labels.get('oak.debug') != 'true':
             raise RuntimeError('Refusing to remove a container without the oak.debug label')
+        if state.get('session_id') and labels.get('oak.debug.session') != state['session_id']:
+            raise RuntimeError('The container belongs to a different debug session')
         logs = subprocess.run(['docker', 'logs', '--tail', '300', name], capture_output=True)
         logfile = folder / 'last-debug.log'
         logfile.write_bytes(logs.stdout + logs.stderr)
         logfile.chmod(0o600)
         run('docker', 'rm', '-f', name)
-    backup = inspect(state['backup'])
-    if not backup or backup['Id'] != state['id']:
-        raise RuntimeError('Original container is missing or changed; state was retained')
     run('docker', 'rename', state['backup'], name)
     if state.get('restart'):
         run('docker','update','--restart',state['restart'],name)
@@ -370,7 +378,7 @@ def restore(name):
     file.unlink(missing_ok=True)
     print(name + ': original container restored')
 
-def start(name, baseline=False):
+def start(name, baseline=False, session_id=None):
     c = COMPONENTS[name]
     folder, statefile, file = paths(name)
     # A second window must not take over an existing or interrupted session.
@@ -446,6 +454,8 @@ def start(name, baseline=False):
                'networks': {n: {'aliases': sorted(set([name] + (v.get('Aliases') or [])))} for n, v in nets.items()}}
     if isgo and not baseline:
         service.update({'cap_add':['SYS_PTRACE'],'security_opt':['seccomp=unconfined']})
+    if session_id:
+        service['labels']['oak.debug.session'] = session_id
     spec = {'services': {name: service}, 'networks': {n: {'external': True, 'name': n} for n in nets}}
     for mount in old.get('Mounts', []):
         if mount['Type'] == 'volume':
@@ -472,7 +482,7 @@ def start(name, baseline=False):
         raise RuntimeError('A backup container already exists; refusing to overwrite it')
     state = {'backup': backup, 'id': old['Id'], 'was_running': old['State']['Running'],
              'cache': snapshot_cache(name), 'restart': old['HostConfig'].get('RestartPolicy',{}).get('Name','no') or 'no',
-             'image': old['Image']}
+             'image': old['Image'], 'session_id': session_id}
     # Write recovery state before stopping anything. restore() can recover both
     # the renamed original and an interrupted replacement.
     private_json(statefile, state)
@@ -537,7 +547,10 @@ def main():
     parser.add_argument('action', choices=['start', 'restore', 'status', 'build', 'baseline', 'ensure', 'reseed-cache', 'refresh-auth'])
     parser.add_argument('component', choices=COMPONENTS)
     parser.add_argument('--release', action='store_true', help='Use optimized Go compilation with the build action')
+    parser.add_argument('--session', help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.session and (args.action not in ('start', 'restore') or not re.fullmatch('[a-f0-9]{32}', args.session)):
+        parser.error('A debug session must be a 32-character hexadecimal identifier')
     if args.release and args.action != 'build':
         parser.error('--release is only used with build')
     if os.geteuid() != 0:
@@ -556,7 +569,7 @@ def main():
                               'debug': bool(current and current['Config'].get('Labels', {}).get('oak.debug') == 'true'),
                               'recovery_state': statefile.exists()}))
         elif args.action == 'start':
-            start(args.component)
+            start(args.component, session_id=args.session)
         elif args.action == 'build':
             build(args.component, release=args.release)
         elif args.action == 'baseline':
@@ -577,7 +590,7 @@ def main():
             else:
                 start(args.component, baseline=True)
         else:
-            restore(args.component)
+            restore(args.component, session_id=args.session)
 
 if __name__ == '__main__':
     try:
