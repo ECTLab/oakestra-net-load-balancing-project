@@ -71,7 +71,7 @@ The existing production MQTT/factory path was not switched to L3.
   are listed in [the guide](reference-algorithms.md#primary-references).
 
 Retained evidence is beside the dissertation under
-`corrival/algorithm-verification`: `references` contains pinned sources;
+`04-Related-Work/algorithm-verification`: `references` contains pinned sources;
 `tests` contains `build_oracles.py`, the extracted private NGINX C oracle,
 `reference_algorithms_test.go`, `test_l3.py`, `live_l3_metrics.py`, `run_linux.py`,
 source hashes and execution logs. `run_linux.py` reads the existing private lab

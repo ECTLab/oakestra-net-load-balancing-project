@@ -390,7 +390,7 @@ The production adapters described above remain necessary before an integrated
 comparison can be reported.
 
 Tests and downloaded source oracles are retained outside both code repositories
-in the dissertation's `corrival/algorithm-verification` directory. The adjacent
+in the dissertation's `04-Related-Work/algorithm-verification` directory. The adjacent
 [verification record](reference-algorithm-verification.md) lists measured checks
 and protected source revisions.
 
