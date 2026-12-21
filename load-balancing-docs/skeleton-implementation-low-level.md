@@ -104,7 +104,7 @@ versions and empty upgrade messages may be ignored without changing the policy.
 | `local_plan` | Sources sorted by namespace, destinations by identity -> separate rows sharing remaining destination bounds for one service. No coupling between different services. |
 | `make_summary` | Active local plans -> reduced service spare/overflow snapshot. |
 | `compatible_external` | Root version basis and active published summary -> compatible service decision or `None`. Pending raw input does not by itself replace the active summary. |
-| `compose_row`, `equal_host_shares` | Local-first gate and optional root shares -> complete final row; temporary local excess is equal across physical hosts, then co-located instances. At zero demand, current eligible local capacities provide a standby row with zero assigned rates. |
+| `compose_row`, `equal_host_shares` | Local-first gate and optional root shares -> complete final row; temporary local excess is equal across physical hosts, then co-located instances. At zero demand, current eligible local capacities provide a standby row with zero assigned rates. A row whose sum passes the tolerance check is divided by that sum, so float rounding cannot publish a weight above one. |
 | `publish_weights` | Active plans -> full per-worker snapshots, including one empty snapshot when the last source disappears. |
 
 `build_plans` resolves identities through existing route/worker collections.

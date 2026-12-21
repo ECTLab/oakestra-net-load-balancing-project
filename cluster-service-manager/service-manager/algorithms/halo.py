@@ -279,9 +279,12 @@ class Halo:
                 result["status"] = "local_fallback"
         else:
             result["status"] = "local"
-        if not math.isclose(math.fsum(w["weight"] for w in weights), 1.0, abs_tol=1e-8):
+        total = math.fsum(w["weight"] for w in weights)
+        if not math.isclose(total, 1.0, abs_tol=1e-8):
             raise ArithmeticError("Final weight row does not sum to one")
-        result["weights"] = [item for item in weights if item["weight"] > 0]
+        # Removes float rounding only: workers reject a weight above one, such as 1 + 2e-16.
+        result["weights"] = [{**item, "weight": item["weight"] / total}
+                             for item in weights if item["weight"] > 0]
         return result
 
     def start(self) -> None:
