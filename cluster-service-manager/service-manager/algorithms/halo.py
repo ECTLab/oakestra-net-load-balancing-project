@@ -50,6 +50,8 @@ class Halo:
         self._estimates: dict[str, dict] = {}
         self._plans: dict[str, dict] = {}
         self._known_sources: dict[tuple[str, str], dict] = {}
+        # Last measured path failure ratio per (service, source) and destination.
+        self._failures: dict[tuple[str, str], dict[str, float]] = {}
         # A revision changes on worker input; a sequence identifies publication.
         self._revision = 0
         self._planned_revision = -1
@@ -507,7 +509,8 @@ class Halo:
         allocation = observation.get("allocation_id")
         if observation.get("ready") is not True or not isinstance(allocation, str) or not allocation:
             return None
-        if observation.get("processed", 0) > 0:
+        # Zero processing or zero CPU time forms no ratio; keep the last estimate.
+        if observation.get("processed", 0) > 0 and observation.get("cpu_seconds", 0) > 0:
             mu, usable = self.capacity(observation, duration)
             self._estimates[key] = {"allocation": allocation, "mu": mu, "usable": usable,
                                     "calibrated_at": now}
@@ -528,6 +531,8 @@ class Halo:
                           for job in jobs.values() for i in job.get("instance_list", [])}
         self._known_sources = {key: item for key, item in self._known_sources.items()
                                if key[0] in jobs and (item["worker_id"], item["source_ip"]) in active_sources}
+        self._failures = {key: value for key, value in self._failures.items()
+                          if key in self._known_sources}
         live = {key: report for key, report in self._reports.items()
                 if key[0] in workers and report.end + 15 > now}
         destinations: dict[str, list[dict]] = {}
@@ -580,9 +585,13 @@ class Halo:
             instances = destinations.get(service, [])
             sources = source_groups.get(service, [])
             # A previously observed caller with an expired or missing window is
-            # not evidence of zero demand. Withhold this service's spare capacity.
+            # not evidence of zero demand. Withhold new spare capacity, but keep
+            # the last complete plan until it expires so local rows stay routable.
             if any(key[0] == service and not any(s["source_ip"] == key[1] for s in sources)
                    for key in self._known_sources):
+                previous = self._plans.get(service)
+                if previous and previous["valid_until"] > now:
+                    plans[service] = previous
                 continue
             try:
                 for source in sources:
@@ -624,6 +633,10 @@ class Halo:
         outcomes = {(item.get("namespace_ip") or "", item.get("instance_ip") or ""): item
                     for item in source.get("outcomes", [])}
         result = {}
+        # With no completed outcome on a path, keep its last measured ratio.
+        memory_key = (source.get("service"), source.get("source_ip"))
+        remembered = self._failures.get(memory_key, {})
+        failures = {}
         source["path_valid_until"] = now + 15
         for instance in instances:
             ping = pings.get(instance["host_ip"])
@@ -638,13 +651,19 @@ class Halo:
             namespace, address = instance["namespace_ip"], instance["instance_ip"]
             outcome = (outcomes.get((namespace, address)) or outcomes.get((namespace, ""))
                        or outcomes.get(("", address)))
-            failure = self.unobserved_failure_rate  # An explicit assumption, not a measured zero.
+            failure = remembered.get(instance["id"])
             if outcome and source.get("path_coverage_complete") is True:
                 succeeded = self.number(outcome["succeeded"], "path successes")
                 failed = self.number(outcome["failed"], "path failures")
                 if succeeded + failed > 0:
                     failure = failed / (succeeded + failed)
+            if failure is not None:
+                failures[instance["id"]] = failure
+            else:
+                failure = self.unobserved_failure_rate  # An explicit assumption, not a measured zero.
             result[instance["id"]] = rtt + self.failure_penalty * failure + instance["queue_residual"]
+        if None not in memory_key:
+            self._failures[memory_key] = failures
         return result
 
     def validate_payload(self, report: WorkerReport, now: float) -> None:

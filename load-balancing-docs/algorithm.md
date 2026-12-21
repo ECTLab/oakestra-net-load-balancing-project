@@ -71,9 +71,11 @@ Do not add sender totals to an already complete destination counter. Completed s
 
 In open-attempt accounting, $C_k,F_k$ are whole-source terminal counts, mapped to `completed_succeeded` and `completed_failed`. The path-specific $C_{esi},F_{esi}$ used in the failure ratio are a separate breakdown. Unknown route attribution must not leave a completed attempt falsely open.
 
-With no usable completed path outcomes, this implementation uses the explicit
-`unobserved_failure_rate` assumption, default `0.0`, rather than claiming a
-measured zero. A complete observed path breakdown supplies the measured ratio.
+A complete observed path breakdown supplies the measured ratio. A window with
+no usable completed outcomes on a path forms no new observation: the last
+measured ratio for that source and destination is kept. A path never measured
+uses the explicit `unobserved_failure_rate` assumption, default `0.0`, rather
+than claiming a measured zero.
 The assumption is configurable on the cluster `Halo` object. Missing ping is not zero: a valid initial probe or still-valid prior observation is required. The API response does not need an internal processing-time field.
 
 ## Linear capacity of each container

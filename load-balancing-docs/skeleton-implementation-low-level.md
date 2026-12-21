@@ -97,9 +97,9 @@ versions and empty upgrade messages may be ignored without changing the policy.
 | Method | Inputs and output |
 |---|---|
 | `capacity` | Consistent destination observation and duration -> measured `mu`, usable `U`. Reject invalid allocation/count/CPU instead of inventing capacity. |
-| `estimate_instance` | Registered destination plus current observation -> identity, capacity, optional queue residual; only a fresh idle window with unchanged allocation can reuse a previous estimate. |
+| `estimate_instance` | Registered destination plus current observation -> identity, capacity, optional queue residual; only a fresh window with no processing or zero CPU time and an unchanged allocation can reuse a previous estimate. |
 | `queue_residual` | Actual enqueue-to-start cohort and reference arrival rate -> nonnegative fixed correction; absent instrumentation is distinct from measured zero. |
-| `source_delays` | Valid local host ping, completed path outcomes or explicit unobserved-failure assumption, destination residual -> complete fixed costs for the source's local eligible set. |
+| `source_delays` | Valid local host ping, completed path outcomes (else the last measured ratio, else the explicit unobserved-failure assumption), destination residual -> complete fixed costs for the source's local eligible set. |
 | `marginal`, `rate_at_multiplier`, `solve_rates` | Increasing marginal and nested bounded bisection -> rates and multiplier. The inverse always calls `marginal`, including zero fixed delay. Conservation is checked with numerical tolerance. |
 | `local_plan` | Sources sorted by namespace, destinations by identity -> separate rows sharing remaining destination bounds for one service. No coupling between different services. |
 | `make_summary` | Active local plans -> reduced service spare/overflow snapshot. |
