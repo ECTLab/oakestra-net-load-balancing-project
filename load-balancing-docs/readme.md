@@ -33,7 +33,7 @@ belong to its [own guide](https://github.com/ECTLab/oakestra-load-balancing-proj
 | Layer | Selected object | Class | Main responsibility |
 |---|---|---|---|
 | Worker | `balancing.Default` | [Go Halo](../node-net-manager/balancing/halo.go) | Atomic weight installation and source-specific smooth WRR |
-| Cluster | `algorithms.default` | [Cluster Halo](../cluster-service-manager/service-manager/algorithms/halo.py) | Capacity, queue correction, local allocation, overflow and final rows |
+| Cluster | `algorithms.default` | [Cluster Halo](../cluster-service-manager/service-manager/algorithms/halo.py), built on [HaloModel](../cluster-service-manager/service-manager/algorithms/halo_model.py) and [HaloChecks](../cluster-service-manager/service-manager/algorithms/halo_checks.py) | Capacity, queue correction, local allocation, overflow and final rows |
 | Root | `algorithms.default` | [Root Halo](../root-service-manager/service-manager/algorithms/halo.py) | Common external cluster and instance shares |
 
 The worker contract is in

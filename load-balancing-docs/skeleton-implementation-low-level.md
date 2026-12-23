@@ -13,6 +13,7 @@ collection is documented in the
 | Worker | [algorithm.go](../node-net-manager/balancing/algorithm.go): `Algorithm`, optional `SourceAlgorithm`, `Controller`, `Selector` | `Default = NewSelector(&Halo{})` is the startup binding for policy installation and route selection. HALO uses the original uniform fallback before a service obtains a policy. |
 | Worker | [halo.go](../node-net-manager/balancing/halo.go): `Apply`, `Install`, `PickForSource` | Complete policy validation, source/service WRR and expiry; no telemetry timer or publisher. |
 | Cluster | [halo.py](../cluster-service-manager/service-manager/algorithms/halo.py): `start`, `stop`, `tick`, `on_worker_report`, `on_root_update`, `process_root_update`, `send_to_root`, `send_to_worker` | Receive/coalesce, local solve, summaries, root compatibility and final worker snapshots. |
+| Cluster | [halo_model.py](../cluster-service-manager/service-manager/algorithms/halo_model.py): `capacity`, `solve_rates`, `local_plan`, `compose_row`; [halo_checks.py](../cluster-service-manager/service-manager/algorithms/halo_checks.py): `validate_payload`, `validate_decisions` | Cost model and rate solver; input checks. `Halo` inherits both, so the class above is still the one selected. |
 | Root | [halo.py](../root-service-manager/service-manager/algorithms/halo.py): `start`, `stop`, `tick`, `on_cluster_report`, `send_to_cluster` | Receive reduced summaries, allocate external shares, send compatible versions. |
 
 The Python selection points are the existing
@@ -198,6 +199,8 @@ lists the independent comparison classes added later.
 
 - [cluster-service-manager/service-manager/algorithms/__init__.py](../cluster-service-manager/service-manager/algorithms/__init__.py)
 - [cluster-service-manager/service-manager/algorithms/halo.py](../cluster-service-manager/service-manager/algorithms/halo.py)
+- [cluster-service-manager/service-manager/algorithms/halo_checks.py](../cluster-service-manager/service-manager/algorithms/halo_checks.py)
+- [cluster-service-manager/service-manager/algorithms/halo_model.py](../cluster-service-manager/service-manager/algorithms/halo_model.py)
 - [cluster-service-manager/service-manager/algorithms/types.py](../cluster-service-manager/service-manager/algorithms/types.py)
 - [node-net-manager/balancing/algorithm.go](../node-net-manager/balancing/algorithm.go)
 - [node-net-manager/balancing/halo.go](../node-net-manager/balancing/halo.go)

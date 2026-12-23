@@ -354,19 +354,19 @@ process; a receiver breakpoint in another window follows the network boundary.
 
 | Event | File and breakpoint | Inspect |
 |---|---|---|
-| Cluster receive / `on_worker_report` | [cluster-service-manager/service-manager/algorithms/halo.py:328](../cluster-service-manager/service-manager/algorithms/halo.py#L328) | `worker_id`, `report.kind`, `report.sequence`; one combined telemetry report; legacy paths accepted only for upgrades |
-| Cluster cycle / `tick` | [cluster-service-manager/service-manager/algorithms/halo.py:351](../cluster-service-manager/service-manager/algorithms/halo.py#L351) | `self._pending`, `self._revision`, `self._plans` |
-| Capacity / `capacity` | [cluster-service-manager/service-manager/algorithms/halo.py:98](../cluster-service-manager/service-manager/algorithms/halo.py#L98) | `observation`, `duration`, then `mu`, usable limit |
-| Local solve / `solve_rates` | [cluster-service-manager/service-manager/algorithms/halo.py:162](../cluster-service-manager/service-manager/algorithms/halo.py#L162) | `demand`, `capacities`, `limits`, `delays`, solved rates and multiplier |
-| Cluster upward send / `send_to_root` | [cluster-service-manager/service-manager/algorithms/halo.py:423](../cluster-service-manager/service-manager/algorithms/halo.py#L423) | `summary.services`: only spare capacity, identities and overflow |
+| Cluster receive / `on_worker_report` | [cluster-service-manager/service-manager/algorithms/halo.py:95](../cluster-service-manager/service-manager/algorithms/halo.py#L95) | `worker_id`, `report.kind`, `report.sequence`; one combined telemetry report; legacy paths accepted only for upgrades |
+| Cluster cycle / `tick` | [cluster-service-manager/service-manager/algorithms/halo.py:118](../cluster-service-manager/service-manager/algorithms/halo.py#L118) | `self._pending`, `self._revision`, `self._plans` |
+| Capacity / `capacity` | [cluster-service-manager/service-manager/algorithms/halo_model.py:36](../cluster-service-manager/service-manager/algorithms/halo_model.py#L36) | `observation`, `duration`, then `mu`, usable limit |
+| Local solve / `solve_rates` | [cluster-service-manager/service-manager/algorithms/halo_model.py:100](../cluster-service-manager/service-manager/algorithms/halo_model.py#L100) | `demand`, `capacities`, `limits`, `delays`, solved rates and multiplier |
+| Cluster upward send / `send_to_root` | [cluster-service-manager/service-manager/algorithms/halo.py:190](../cluster-service-manager/service-manager/algorithms/halo.py#L190) | `summary.services`: only spare capacity, identities and overflow |
 | Root receive / `on_cluster_report` | [root-service-manager/service-manager/algorithms/halo.py:141](../root-service-manager/service-manager/algorithms/halo.py#L141) | `cluster`, `report.services`, epoch/sequence |
 | Root allocation / `allocate` | [root-service-manager/service-manager/algorithms/halo.py:66](../root-service-manager/service-manager/algorithms/halo.py#L66) | `summaries`, receiver spare capacity, cluster/instance shares |
 | Root route recheck / `tick` | [root-service-manager/service-manager/algorithms/halo.py:214](../root-service-manager/service-manager/algorithms/halo.py#L214) | `basis`, `decisions`, `self._published_decisions` |
 | Root downward send / `send_to_cluster` | [root-service-manager/service-manager/algorithms/halo.py:257](../root-service-manager/service-manager/algorithms/halo.py#L257) | `cluster`, `update.basis`, `update.services` |
-| Cluster root receive / `on_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:384](../cluster-service-manager/service-manager/algorithms/halo.py#L384) | `update`, active `self._summary` basis |
-| Apply queued root decision / `process_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:408](../cluster-service-manager/service-manager/algorithms/halo.py#L408) | queued `update`, current published plan; execution is on the class thread |
-| Final row / `compose_row` | [cluster-service-manager/service-manager/algorithms/halo.py:246](../cluster-service-manager/service-manager/algorithms/halo.py#L246) | `plan`, `source`, `external`; local gate and final sum |
-| Worker snapshot send / `publish_weights` | [cluster-service-manager/service-manager/algorithms/halo.py:858](../cluster-service-manager/service-manager/algorithms/halo.py#L858) | `worker_id`, `grouped`, `expiries`, `probes` |
+| Cluster root receive / `on_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:151](../cluster-service-manager/service-manager/algorithms/halo.py#L151) | `update`, active `self._summary` basis |
+| Apply queued root decision / `process_root_update` | [cluster-service-manager/service-manager/algorithms/halo.py:175](../cluster-service-manager/service-manager/algorithms/halo.py#L175) | queued `update`, current published plan; execution is on the class thread |
+| Final row / `compose_row` | [cluster-service-manager/service-manager/algorithms/halo_model.py:184](../cluster-service-manager/service-manager/algorithms/halo_model.py#L184) | `plan`, `source`, `external`; local gate and final sum |
+| Worker snapshot send / `publish_weights` | [cluster-service-manager/service-manager/algorithms/halo.py:456](../cluster-service-manager/service-manager/algorithms/halo.py#L456) | `worker_id`, `grouped`, `expiries`, `probes` |
 | Worker downward receive / `balancingUpdateHandler` | [node-net-manager/mqtt/Balancing.go:13](../node-net-manager/mqtt/Balancing.go#L13) | `message.Payload()`, decoded `update` |
 | Atomic policy validation / `Install` | [node-net-manager/balancing/halo.go:78](../node-net-manager/balancing/halo.go#L78) | `update.Rows`, expiry, new maps; old policy is kept if invalid |
 | New-flow selection / `PickForSource` | [node-net-manager/balancing/halo.go:220](../node-net-manager/balancing/halo.go#L220) | source/service address, candidates, matching row and WRR scores |
@@ -548,7 +548,7 @@ Release use that reset; unrelated workers and the routing equations are unaffect
 | `balancing/halo.go`, `types.go`, `algorithm.go` under `node-net-manager` | Real policy state, policy DTOs and source-aware selection through the existing contract. Telemetry and pings belong to Core. |
 | `node-net-manager/proxy/Datapath.go` | Pass source namespace on cold selection; established flow behavior remains intact. |
 | `node-net-manager/mqtt/Balancing.go` | Decode an incoming policy and call the selected controller; reject invalid JSON without replacing the current selector. |
-| Each manager's `algorithms/halo.py`, `algorithms/types.py` | Actual cost/capacity calculations, reduced summaries, integration, bounded senders and validation. |
+| Each manager's `algorithms/halo.py`, `algorithms/types.py`; the cluster's `halo_model.py` and `halo_checks.py` | Actual cost/capacity calculations, reduced summaries, integration, bounded senders and validation. |
 | `root-service-manager/service-manager/service_manager.py` | Validate/coalesce in the existing report handler; avoid one extra thread per incoming report. |
 | Dedicated regression files, removed after verification | Mathematical, invalid-input, ordering, expiry, callback and concurrency cases are retained outside the code repositories. |
 | `debug-guide/helpers/linux/manager.py`, `lab-run.py`, `worker.py` in both projects | Predeployment callback/protocol validation, same-target ownership protection, run-specific recovery and local network reset on NodeEngine reruns. |

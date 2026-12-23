@@ -5,17 +5,17 @@ import time
 import uuid
 from copy import deepcopy
 from dataclasses import asdict
-from ipaddress import ip_address
 from threading import Event, Lock, Thread
 
+from algorithms.halo_model import HaloModel
 from algorithms.types import ClusterSummary, RootUpdate, WorkerReport, WorkerUpdate
 
 
-class Halo:
+class Halo(HaloModel):
     """Local base-cost solver; the root sees only capacity left after this plan.
 
-    Rates use requests/second, CPU time uses core-seconds, and every delay uses
-    seconds. A missing measurement is unavailable, never a measured zero.
+    One class thread joins worker windows to registered routes, solves local
+    rows with HaloModel and publishes worker snapshots and the root summary.
     """
 
     def __init__(self, interval_seconds: float = 5.0, *, safety_margin: float = 0.1,
@@ -23,19 +23,10 @@ class Halo:
                  unobserved_failure_rate: float = 0.0):
         if not math.isfinite(interval_seconds) or interval_seconds <= 0:
             raise ValueError("Algorithm interval must be a finite positive number")
+        super().__init__(safety_margin=safety_margin, queue_weight=queue_weight,
+                         failure_penalty=failure_penalty,
+                         unobserved_failure_rate=unobserved_failure_rate)
         self.interval_seconds = interval_seconds
-        if not 0 < safety_margin < 1:
-            raise ValueError("Safety margin must be between zero and one")
-        if not math.isfinite(queue_weight) or queue_weight <= 0:
-            raise ValueError("Queue weight must be finite and positive")
-        if not math.isfinite(failure_penalty) or failure_penalty < 0:
-            raise ValueError("Failure penalty must be finite and nonnegative")
-        self.safety_margin = safety_margin
-        self.queue_weight = queue_weight
-        self.failure_penalty = failure_penalty
-        if not math.isfinite(unobserved_failure_rate) or not 0 <= unobserved_failure_rate <= 1:
-            raise ValueError("Initial unobserved-path failure rate must be between zero and one")
-        self.unobserved_failure_rate = unobserved_failure_rate
         self._epoch = uuid.uuid4().hex
         self._sequence = 0
         self._stopped = Event()
@@ -62,230 +53,6 @@ class Halo:
         self._sending_root = False
         self._summary: ClusterSummary | None = None
         self._published_workers: set[str] = set()
-
-    @staticmethod
-    def number(value, name: str, *, positive: bool = False) -> float:
-        """Reject booleans, non-finite values and negative measured quantities."""
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError(name + " must be numeric")
-        try:
-            result = float(value)
-        except OverflowError:
-            raise ValueError(name + " is outside its valid range") from None
-        if not math.isfinite(result) or result < 0 or (positive and result == 0):
-            raise ValueError(name + " is outside its valid range")
-        return result
-
-    @staticmethod
-    def address(value, name: str) -> None:
-        """Require a usable IP string before it becomes a report or policy key."""
-        if not isinstance(value, str) or not value:
-            raise ValueError(name + " must be an IP address")
-        try:
-            address = ip_address(value)
-        except ValueError:
-            raise ValueError(name + " must be an IP address") from None
-        if address.is_unspecified or address.is_multicast:
-            raise ValueError(name + " must be a unicast address")
-
-    def capacity(self, observation: dict, duration: float) -> tuple[float, float]:
-        """Estimate mu=N*g/T_cpu from a whole-container measurement window.
-
-        `processed` counts requests that actually finished processing, including
-        executed failures. Rejections before execution must not enter that count.
-        The runtime must verify the allocated core budget before marking it valid.
-        """
-        duration = self.number(duration, "window duration", positive=True)
-        cores = self.number(observation["allocated_cores"], "allocated cores", positive=True)
-        cpu = self.number(observation["cpu_seconds"], "CPU seconds", positive=True)
-        processed = self.number(observation["processed"], "processed requests", positive=True)
-        if observation.get("allocation_valid") is not True or cpu > cores * duration * 1.02:
-            raise ValueError("Unverified or inconsistent container CPU allocation")
-        mu = processed * cores / cpu
-        if not math.isfinite(mu) or mu <= 0:
-            raise ValueError("Invalid capacity estimate")
-        return mu, (1.0 - self.safety_margin) * mu
-
-    def queue_residual(self, observation: dict, duration: float, mu: float,
-                       usable: float) -> tuple[float, bool]:
-        """Use only measured enqueue-to-start time; unavailable queue is omitted.
-
-        The M/M/1 term is a modelling approximation, especially for several cores.
-        Subtracting its reference value avoids adding the same queue delay twice.
-        """
-        starts = observation.get("service_starts")
-        queue_time = observation.get("queue_wait_seconds")
-        arrivals = observation.get("arrivals")
-        if starts is None or queue_time is None or arrivals is None or starts == 0:
-            return 0.0, False
-        starts = self.number(starts, "service starts", positive=True)
-        measured = self.number(queue_time, "queue wait seconds") / starts
-        rate = min(self.number(arrivals, "arrivals") / duration, usable)
-        reference = rate / (mu * (mu - rate))
-        return max(0.0, measured - reference), True
-
-    def marginal(self, rate: float, mu: float, fixed_delay: float) -> float:
-        """Extra cost of increasing a destination's assigned request rate.
-
-        This is the derivative of kappa*r^2/(mu-r) + d*r^2 for 0 <= r < mu.
-        mu is measured capacity; d is the fixed ping/error/queue correction.
-        """
-        return (self.queue_weight * rate * (2 * mu - rate) / (mu - rate) ** 2
-                + 2 * fixed_delay * rate)
-
-    def rate_at_multiplier(self, multiplier: float, mu: float, fixed_delay: float,
-                           limit: float) -> float:
-        """Invert the increasing marginal and apply this destination's bound."""
-        if limit == 0 or multiplier <= 0:
-            return 0.0
-        if multiplier >= self.marginal(limit, mu, fixed_delay):
-            return limit
-        lower, upper = 0.0, limit
-        # Always invert the declared marginal, including zero fixed delay. A
-        # separate closed form would silently retain an older cost derivative.
-        # A fixed iteration count bounds the numerical work of this inversion.
-        for _ in range(64):
-            middle = (lower + upper) / 2
-            if self.marginal(middle, mu, fixed_delay) < multiplier:
-                lower = middle
-            else:
-                upper = middle
-        return (lower + upper) / 2
-
-    def solve_rates(self, demand: float, capacities: list[float],
-                    limits: list[float], delays: list[float]) -> tuple[list[float], float]:
-        """Solve one bounded Lagrange row without an external numerical package.
-
-        Strictly increasing marginals give a unique row optimum. Source rows are
-        planned in a fixed order; this is not a claim of a joint global optimum.
-        """
-        demand = self.number(demand, "local demand")
-        if not len(capacities) == len(limits) == len(delays):
-            raise ValueError("Destination vectors must have the same length")
-        for mu, limit, delay in zip(capacities, limits, delays):
-            self.number(mu, "capacity", positive=True)
-            self.number(limit, "remaining capacity")
-            self.number(delay, "fixed delay")
-            if limit >= mu:
-                raise ValueError("A safe rate bound must be strictly below capacity")
-        total = math.fsum(limits)
-        tolerance = 1e-9 * max(1.0, total, demand)
-        if demand > total + tolerance:
-            raise ValueError("Local demand exceeds its reserved capacity")
-        if demand == 0:
-            return [0.0] * len(limits), 0.0
-        if abs(demand - total) <= tolerance:
-            multiplier = max((self.marginal(r, m, d)
-                              for r, m, d in zip(limits, capacities, delays)), default=0.0)
-            return list(limits), multiplier
-        lower = 0.0
-        upper = max(self.marginal(r, m, d) for r, m, d in zip(limits, capacities, delays))
-        rates = []
-        for _ in range(80):
-            multiplier = (lower + upper) / 2
-            rates = [self.rate_at_multiplier(multiplier, mu, delay, limit)
-                     for mu, delay, limit in zip(capacities, delays, limits)]
-            if math.fsum(rates) < demand:
-                lower = multiplier
-            else:
-                upper = multiplier
-        if abs(math.fsum(rates) - demand) > tolerance:
-            raise ArithmeticError("Lagrange solve did not conserve the request rate")
-        return rates, (lower + upper) / 2
-
-    def local_plan(self, service: str, sources: list[dict], instances: list[dict]) -> dict:
-        """Reserve shared destination capacity once across all sources of a service.
-
-        Each source supplies a complete cost for the same eligible destinations.
-        No cross-service background load or histogram objective is introduced.
-        """
-        instances = sorted(deepcopy(instances), key=lambda item: item["id"])
-        sources = sorted(deepcopy(sources), key=lambda item: item["source_ip"])
-        ids = [item["id"] for item in instances]
-        if len(set(ids)) != len(ids) or len({s["source_ip"] for s in sources}) != len(sources):
-            raise ValueError("Repeated source or destination identity")
-        usable = [self.number(item["usable"], "usable capacity", positive=True)
-                  for item in instances]
-        capacities = [self.number(item["mu"], "capacity", positive=True) for item in instances]
-        if any(bound >= mu for bound, mu in zip(usable, capacities)):
-            raise ValueError("Safety margin is missing")
-        total_demand = math.fsum(self.number(s["demand"], "source demand") for s in sources)
-        total_capacity = math.fsum(usable)
-        eta = 1.0 if total_demand == 0 else min(1.0, total_capacity / total_demand)
-        reserved = [0.0] * len(instances)
-        rows = []
-        for source in sources:
-            demand = source["demand"]
-            costs = source["delays"]
-            if set(costs) != set(ids):
-                raise ValueError("A source needs measured costs for every eligible destination")
-            limits = [max(0.0, cap - used) for cap, used in zip(usable, reserved)]
-            rates, multiplier = self.solve_rates(eta * demand, capacities, limits,
-                                                 [costs[key] for key in ids])
-            reserved = [used + rate for used, rate in zip(reserved, rates)]
-            rows.append({**source, "rates": dict(zip(ids, rates)), "multiplier": multiplier,
-                         "local_demand": eta * demand, "overflow": (1 - eta) * demand})
-        for instance, used in zip(instances, reserved):
-            instance["reserved"] = used
-            instance["spare"] = max(0.0, instance["usable"] - used)
-        return {"service": service, "eta": eta, "demand": total_demand,
-                "overflow": max(0.0, total_demand - total_capacity),
-                "instances": instances, "rows": rows}
-
-    @staticmethod
-    def equal_host_shares(instances: list[dict]) -> dict[str, float]:
-        """Spread temporary excess equally over hosts, then colocated instances."""
-        hosts: dict[str, list[str]] = {}
-        for instance in instances:
-            hosts.setdefault(instance["host_id"], []).append(instance["id"])
-        return {key: 1 / (len(hosts) * len(ids))
-                for ids in hosts.values() for key in ids}
-
-    def compose_row(self, plan: dict, source: dict, external: dict | None = None) -> dict:
-        """Apply local-first gating and multiply the two external capacity shares."""
-        demand = source["demand"]
-        result = {"service": plan["service"], "service_ip": source["service_ip"],
-                  "source_ip": source["source_ip"], "status": "unavailable", "weights": []}
-        if demand <= 0:
-            # Zero demand fixes every assigned rate at zero, but must not block
-            # the next request after an idle window. Keep a local standby row
-            # using only this fresh plan's eligible, calibrated capacities.
-            total = math.fsum(item["usable"] for item in plan["instances"])
-            if total > 0:
-                result["status"] = "local"
-                result["weights"] = [
-                    {**{k: item[k] for k in ("id", "namespace_ip", "instance_ip")},
-                     "weight": item["usable"] / total} for item in plan["instances"]]
-            return result
-        weights = []
-        for instance in plan["instances"]:
-            rate = source["rates"][instance["id"]]
-            weights.append({**{k: instance[k] for k in ("id", "namespace_ip", "instance_ip")},
-                            "weight": rate / demand})
-        overflow = source["overflow"]
-        if overflow > 0:
-            if external and external["mode"] in {"capacity", "overload"}:
-                for cluster in external["clusters"]:
-                    for instance in cluster["instances"]:
-                        weights.append({**{k: instance[k] for k in ("id", "namespace_ip", "instance_ip")},
-                                        "weight": overflow / demand * cluster["share"] * instance["share"]})
-                result["status"] = external["mode"]
-            else:
-                shares = self.equal_host_shares(plan["instances"])
-                if not shares:
-                    return result
-                for item in weights:
-                    item["weight"] += overflow / demand * shares[item["id"]]
-                result["status"] = "local_fallback"
-        else:
-            result["status"] = "local"
-        total = math.fsum(w["weight"] for w in weights)
-        if not math.isclose(total, 1.0, abs_tol=1e-8):
-            raise ArithmeticError("Final weight row does not sum to one")
-        # Removes float rounding only: workers reject a weight above one, such as 1 + 2e-16.
-        result["weights"] = [{**item, "weight": item["weight"] / total}
-                             for item in weights if item["weight"] > 0]
-        return result
 
     def start(self) -> None:
         """Start exactly one class-owned computation/publication thread."""
@@ -448,41 +215,6 @@ class Halo:
                 logging.getLogger("cluster_service_manager").exception("HALO root send failed")
 
     @staticmethod
-    def check_window(start: float, end: float, now: float, *, future_end: bool = False) -> None:
-        # Use the same numeric check as counters: even an oversized integer must
-        # be rejected as input, rather than overflowing during math.isfinite.
-        start = Halo.number(start, "window start", positive=True)
-        end = Halo.number(end, "window end", positive=True)
-        if (not 0 < end - start <= 3600
-                or start > now + 1 or (not future_end and end > now + 1)
-                or end < now - 15):
-            raise ValueError("Invalid, future or stale HALO window; check clock synchronization")
-
-    @staticmethod
-    def accept_stream(previous: dict | None, epoch: str, sequence: int, end: float) -> dict | None:
-        """Order one producer stream without sorting opaque epoch identifiers."""
-        if not isinstance(epoch, str) or not 1 <= len(epoch) <= 128:
-            raise ValueError("Invalid stream epoch")
-        if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 1:
-            raise ValueError("Invalid stream sequence")
-        previous = previous or {}
-        now = time.time()
-        retired = {key: expiry for key, expiry in previous.get("retired", {}).items() if expiry > now}
-        if epoch in retired:
-            return None
-        if previous.get("epoch") == epoch:
-            if sequence <= previous["sequence"] or end < previous["end"]:
-                return None
-        elif previous:
-            if end < previous["end"]:
-                return None
-            # A new startup epoch activates only with a fresh, non-older window.
-            retired[previous["epoch"]] = previous["end"] + 15
-            if len(retired) > 128:
-                raise ValueError("Too many stream restarts; inspect the producer")
-        return {"epoch": epoch, "sequence": sequence, "end": end, "retired": retired}
-
-    @staticmethod
     def catalog() -> tuple[dict, set[str]]:
         """Read identities from the existing route and worker collections."""
         from interfaces import mongodb_requests
@@ -608,17 +340,6 @@ class Halo:
                     "HALO cannot plan %s from the available measurements", service)
         return plans
 
-    def validate_attempts(self, observation: dict) -> None:
-        """Check terminal outcomes against started and still-open attempts."""
-        fields = ("attempts_started", "succeeded", "failed", "open_start", "open_end")
-        for key in fields:
-            value = self.number(observation[key], key)
-            if not value.is_integer():
-                raise ValueError("Request counts must be integers")
-        if (observation["open_end"] != observation["open_start"] + observation["attempts_started"]
-                - observation["succeeded"] - observation["failed"]):
-            raise ValueError("Request accounting does not conserve outstanding attempts")
-
     def source_delays(self, source: dict, instances: list[dict], reports: dict,
                       now: float) -> dict[str, float]:
         """Combine an independent host ping, attributed failures and queue residual."""
@@ -668,129 +389,6 @@ class Halo:
         if None not in memory_key:
             self._failures[memory_key] = failures
         return result
-
-    def validate_payload(self, report: WorkerReport, now: float) -> None:
-        """Reject malformed counters before they can replace a valid stream input."""
-        destinations, sources, hosts = set(), set(), set()
-        # Destination counts already include requests from every sender.
-        for item in report.instances:
-            if not isinstance(item, dict) or not isinstance(item.get("service"), str) or not item["service"]:
-                raise ValueError("Invalid destination record")
-            for key in ("instance_number", "processed", "arrivals"):
-                if not self.number(item[key], key).is_integer():
-                    raise ValueError("Destination counts must be integers")
-            self.number(item["cpu_seconds"], "CPU seconds")
-            self.number(item["allocated_cores"], "allocated cores", positive=True)
-            if not isinstance(item.get("ready"), bool) or not isinstance(item.get("allocation_valid"), bool):
-                raise ValueError("Readiness/allocation flags must be explicit booleans")
-            duration = item.get("window_seconds", report.end - report.start)
-            if not 0 < self.number(duration, "window duration") <= 3600:
-                raise ValueError("Invalid destination window")
-            identity = (item["service"], item["instance_number"])
-            if identity in destinations:
-                raise ValueError("Repeated destination measurement")
-            destinations.add(identity)
-            starts, wait = item.get("service_starts"), item.get("queue_wait_seconds")
-            if (starts is None) != (wait is None):
-                raise ValueError("Queue wait and its start count must be supplied together")
-            if starts is not None:
-                if not self.number(starts, "service starts").is_integer():
-                    raise ValueError("Service starts must be an integer")
-                self.number(wait, "queue wait seconds")
-        # Source counts describe starts, terminal outcomes and open attempts.
-        for item in report.sources:
-            if not isinstance(item, dict) or not all(isinstance(item.get(key), str) and item[key]
-                    for key in ("service", "service_ip", "source_ip")):
-                raise ValueError("Invalid source identity")
-            self.validate_attempts(item)
-            self.address(item["service_ip"], "service IP")
-            self.address(item["source_ip"], "source IP")
-            identity = (item["service"], item["service_ip"], item["source_ip"])
-            if identity in sources:
-                raise ValueError("Repeated source measurement")
-            sources.add(identity)
-            if not 0 < self.number(item.get("window_seconds", report.end - report.start), "source window") <= 3600:
-                raise ValueError("Invalid source duration")
-            outcomes = item.get("outcomes", [])
-            if not isinstance(outcomes, list) or len(outcomes) > 4096:
-                raise ValueError("Invalid path outcome collection")
-            identities = set()
-            for outcome in outcomes:
-                if not isinstance(outcome, dict):
-                    raise ValueError("Invalid path outcome record")
-                identity = outcome.get("namespace_ip") or outcome.get("instance_ip")
-                self.address(identity, "path destination")
-                if outcome.get("namespace_ip") and outcome.get("instance_ip"):
-                    self.address(outcome["instance_ip"], "path instance address")
-                if identity in identities:
-                    raise ValueError("Repeated path outcome")
-                identities.add(identity)
-                for key in ("succeeded", "failed"):
-                    if not self.number(outcome[key], key).is_integer():
-                        raise ValueError("Path outcomes must be integer counts")
-        # Host RTT keeps its own measurement time and lease.
-        for item in report.paths:
-            if not isinstance(item, dict):
-                raise ValueError("Invalid ping record")
-            self.address(item["host_ip"], "ping host")
-            if item["host_ip"] in hosts:
-                raise ValueError("Repeated ping host")
-            hosts.add(item["host_ip"])
-            self.number(item["rtt_seconds"], "RTT")
-            if not self.number(item["samples"], "probe samples", positive=True).is_integer():
-                raise ValueError("Probe samples must be an integer")
-            timestamp = self.number(item["measured_at"], "probe timestamp", positive=True)
-            if timestamp > now + 1:
-                raise ValueError("Future ping observation")
-            if "valid_until" in item and self.number(item["valid_until"], "ping expiry") <= timestamp:
-                raise ValueError("Invalid ping observation lease")
-
-    def validate_decisions(self, decisions: list[dict]) -> None:
-        """Reject incomplete external rows before replacing the current root input."""
-        seen = set()
-        for decision in decisions:
-            if not isinstance(decision, dict):
-                raise ValueError("Invalid root service decision")
-            service = decision["service"]
-            if not isinstance(service, str) or not service or service in seen:
-                raise ValueError("Invalid or repeated root service")
-            seen.add(service)
-            clusters = decision["clusters"]
-            if not isinstance(clusters, list) or len(clusters) > 4096:
-                raise ValueError("Invalid cluster-share collection")
-            if decision["mode"] not in {"capacity", "overload"}:
-                if decision["mode"] not in {"no_receiver", "no_overflow", "incomplete"} or clusters:
-                    raise ValueError("Invalid root decision mode")
-                continue
-            cluster_ids, instance_ids, namespaces = set(), set(), set()
-            for cluster in clusters:
-                if not isinstance(cluster, dict):
-                    raise ValueError("Invalid receiving cluster record")
-                cluster_id = cluster["cluster_id"]
-                if not isinstance(cluster_id, str) or not cluster_id or cluster_id in cluster_ids:
-                    raise ValueError("Repeated receiving cluster")
-                cluster_ids.add(cluster_id)
-                self.number(cluster["share"], "cluster share", positive=True)
-                instances = cluster["instances"]
-                if not isinstance(instances, list) or not 1 <= len(instances) <= 4096:
-                    raise ValueError("Invalid external instance collection")
-                for item in instances:
-                    if not isinstance(item, dict):
-                        raise ValueError("Invalid external instance record")
-                    identity = item["id"]
-                    if not isinstance(identity, str) or not identity or identity in instance_ids:
-                        raise ValueError("Repeated external instance")
-                    instance_ids.add(identity)
-                    self.address(item["instance_ip"], "external instance IP")
-                    self.address(item["namespace_ip"], "external namespace IP")
-                    if item["namespace_ip"] in namespaces:
-                        raise ValueError("External instances reuse a namespace IP")
-                    namespaces.add(item["namespace_ip"])
-                    self.number(item["share"], "instance share", positive=True)
-                if not math.isclose(math.fsum(i["share"] for i in instances), 1, abs_tol=1e-8):
-                    raise ValueError("External instance shares do not sum to one")
-            if not math.isclose(math.fsum(c["share"] for c in clusters), 1, abs_tol=1e-8):
-                raise ValueError("Root cluster shares do not sum to one")
 
     def make_summary(self, now: float) -> ClusterSummary:
         """Drop CPU, queue, per-source costs and raw windows at the cluster boundary."""
