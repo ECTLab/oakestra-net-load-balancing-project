@@ -166,12 +166,12 @@ detector. Actual loopback ICMP is tested in the Core telemetry class. The
 [development manual](../debug-guide/README.md) describes the live call sites
 and retrieving the archived HTTP workload outside the checkout.
 
-Exact academic references: [system-model.tex](latex-reference/system-model.tex)
+Exact academic references: [chapter3-1-system-model.tex](latex-reference/chapters/chapter3-1-system-model.tex)
 `eq:source-demand`, `eq:ping-mean`, `eq:failure-observation`;
-[method-cluster.tex](latex-reference/method-cluster.tex)
+[chapter3-2-cluster-manager.tex](latex-reference/chapters/chapter3-2-cluster-manager.tex)
 `eq:cpu-linear-capacity`, `eq:allocation-problem`, `eq:optimality-conditions`;
-[method-root.tex](latex-reference/method-root.tex) `eq:root-normal-weights`,
-`eq:root-temporary-instance`; [method-integration.tex](latex-reference/method-integration.tex)
+[chapter3-3-root.tex](latex-reference/chapters/chapter3-3-root.tex) `eq:root-normal-weights`,
+`eq:root-temporary-instance`; [chapter3-4-integration.tex](latex-reference/chapters/chapter3-4-integration.tex)
 `eq:integrated-final`, `eq:wrr`. Wire validation and leases are implementation
 details rather than additional thesis equations.
 

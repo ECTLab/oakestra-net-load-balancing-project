@@ -11,7 +11,7 @@ The implemented variant is the **base cost model with the common capacity-based
 root**. It has no histogram objective, tail-cost fusion or cross-service
 background-load term. The equations are described completely in
 [algorithm.md](algorithm.md); reading LaTeX is optional for implementing this
-revision. The bundled [LaTeX source](latex-reference/chapter3.tex) provides the
+revision. The bundled [LaTeX source](latex-reference/chapters/chapter3-method.tex) provides the
 authoritative academic notation.
 
 ## Start with the right document
@@ -121,11 +121,11 @@ function. The low-level guide lists the exact contracts and factory locations.
 
 | Concern | Source and exact labels |
 |---|---|
-| System, attempts, ping and errors | [system-model.tex](latex-reference/system-model.tex): `sec:system-model`, `eq:source-demand`, `eq:ping-mean`, `eq:failure-observation` |
-| CPU capacity, queue and local solve | [method-cluster.tex](latex-reference/method-cluster.tex): `eq:cpu-linear-capacity`, `eq:queue-residual`, `eq:allocation-problem`, `eq:rate-system` |
-| Root | [method-root.tex](latex-reference/method-root.tex): `eq:receiver-set`, `eq:root-normal-weights`, `eq:foreign-conditional`, `eq:root-temporary-instance` |
-| Gate, composition and WRR | [method-integration.tex](latex-reference/method-integration.tex): `eq:local-gate`, `eq:integrated-final`, `eq:local-temporary`, `eq:wrr` |
-| Reproducible numerical fixture | [method-example.tex](latex-reference/method-example.tex) |
+| System, attempts, ping and errors | [chapter3-1-system-model.tex](latex-reference/chapters/chapter3-1-system-model.tex): `sec:system-model`, `eq:source-demand`, `eq:ping-mean`, `eq:failure-observation` |
+| CPU capacity, queue and local solve | [chapter3-2-cluster-manager.tex](latex-reference/chapters/chapter3-2-cluster-manager.tex): `eq:cpu-linear-capacity`, `eq:queue-residual`, `eq:allocation-problem`, `eq:rate-system` |
+| Root | [chapter3-3-root.tex](latex-reference/chapters/chapter3-3-root.tex): `eq:receiver-set`, `eq:root-normal-weights`, `eq:foreign-conditional`, `eq:root-temporary-instance` |
+| Gate, composition and WRR | [chapter3-4-integration.tex](latex-reference/chapters/chapter3-4-integration.tex): `eq:local-gate`, `eq:integrated-final`, `eq:local-temporary`, `eq:wrr` |
+| Reproducible numerical fixture | [chapter3-5-example.tex](latex-reference/chapters/chapter3-5-example.tex) |
 
 The snapshot is retained with its manifest. Historical scaffold revisions and
 their verification records remain in Git; they are not current claims that

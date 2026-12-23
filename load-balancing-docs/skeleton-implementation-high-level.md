@@ -148,7 +148,7 @@ Additional fields require matching sender and receiver contracts. No change to
 the original packet loop, Core placement scheduler or database schema is needed
 for a different policy that consumes these measurements and produces these rows.
 
-Academic references: [system model](latex-reference/system-model.tex),
-`sec:system-model`; [cluster](latex-reference/method-cluster.tex),
-`sec:cluster-manager`; [root](latex-reference/method-root.tex), `sec:root`;
-[integration](latex-reference/method-integration.tex), `sec:integration`.
+Academic references: [system model](latex-reference/chapters/chapter3-1-system-model.tex),
+`sec:system-model`; [cluster](latex-reference/chapters/chapter3-2-cluster-manager.tex),
+`sec:cluster-manager`; [root](latex-reference/chapters/chapter3-3-root.tex), `sec:root`;
+[integration](latex-reference/chapters/chapter3-4-integration.tex), `sec:integration`.

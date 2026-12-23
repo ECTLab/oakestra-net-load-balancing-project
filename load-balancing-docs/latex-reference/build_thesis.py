@@ -1,7 +1,7 @@
 """Build the Persian AUT thesis with isolated auxiliary files.
 
 Requirements: XeLaTeX and the fonts named in commands.tex.
-BibTeX/plain-fa is used only if a bibliography is enabled in the manuscript.
+BibTeX/plain-fa builds the bibliography from references.bib.
 Use --no-publish while reviewing a draft in _build.
 """
 from pathlib import Path
@@ -24,6 +24,9 @@ def main():
     parser.add_argument('--no-publish', action='store_true')
     args = parser.parse_args()
     BUILD.mkdir(exist_ok=True)
+    # \include writes each part's .aux beside the output, so mirror the source folders.
+    for folder in ('front', 'chapters', 'back'):
+        (BUILD/folder).mkdir(exist_ok=True)
     env = os.environ.copy()
     # The build directory MUST precede the template's old generated files.
     env['TEXINPUTS'] = os.pathsep.join([str(BUILD), str(ROOT), ''])
@@ -51,14 +54,14 @@ def main():
     pdf = BUILD/'AUTthesis.pdf'
     if not args.no_publish:
         shutil.copy2(pdf, ROOT/pdf.name)
-    sources = {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest()
-               for p in sorted(ROOT.glob('*.tex'))}
+    sources = {p.relative_to(ROOT).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
+               for p in sorted(ROOT.rglob('*.tex')) if BUILD not in p.parents}
     sources.update({p.name:hashlib.sha256(p.read_bytes()).hexdigest()
                     for p in [ROOT/'AUTthesis.cls', ROOT/'references.bib']})
     sources['build_thesis.py']=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     record = {'pdf_sha256':hashlib.sha256(pdf.read_bytes()).hexdigest(),
               'sources':sources, 'published':not args.no_publish,
-              'scope':'algorithm-only, base cost; other headings intentionally empty'}
+              'scope':'full thesis; section 4.5 results intentionally empty'}
     (BUILD/'build-manifest.json').write_text(json.dumps(record, indent=2,
                                                 ensure_ascii=False), encoding='utf8')
     print('Built successfully:', pdf.name)

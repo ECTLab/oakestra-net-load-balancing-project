@@ -1,13 +1,16 @@
 HALO LaTeX reference snapshot
-Snapshot date: 2026-11-25
+Snapshot date: 2026-12-22
 
 This is a byte-for-byte copy of the latest working LaTeX sources at delivery time,
-matching the existing AUTthesis-revised-v11.pdf build. AUTthesis.pdf is the matching
-compiled reference, not a new rendering. Source-manifest hashes identify this copy.
+matching thesis revision v14. AUTthesis.pdf is the compiled PDF of these sources. Source-manifest hashes identify this copy.
 
 Main file: AUTthesis.tex
-Algorithm chapter: chapter3.tex, which includes system-model.tex, method-cluster.tex,
-method-root.tex, method-integration.tex, and method-example.tex.
+Layout: front/ (title, abstract page, contents, symbols), chapters/ (chapter1 to chapter5),
+back/ (references, appendix, glossaries, English abstract and title), images/, and figures/
+(the three figure PDFs; their editable Visio drawings stay with the thesis).
+Algorithm chapter: chapters/chapter3-method.tex, which includes chapter3-1-system-model.tex,
+chapter3-2-cluster-manager.tex, chapter3-3-root.tex, chapter3-4-integration.tex and
+chapter3-5-example.tex.
 
 The original Persian source text is preserved. The surrounding implementation guides
 are English and are the implementation specification for their respective repositories.

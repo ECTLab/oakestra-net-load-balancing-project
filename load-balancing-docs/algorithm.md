@@ -14,11 +14,11 @@ contracts. This document gives the mathematics without requiring LaTeX.
 
 | Bundled thesis source | Covered details |
 |---|---|
-| [system-model.tex](latex-reference/system-model.tex) | Data boundaries, identities, observations, and counters |
-| [method-cluster.tex](latex-reference/method-cluster.tex) | Linear capacity, queue correction, cost, convexity, Lagrange conditions, and parameter effects |
-| [method-root.tex](latex-reference/method-root.tex) | Spare capacity, cluster/instance shares, and insufficient capacity |
-| [method-integration.tex](latex-reference/method-integration.tex) | Local-first gate, integration, temporary behavior, and WRR |
-| [method-example.tex](latex-reference/method-example.tex) | Six-source, five-destination worked example |
+| [chapter3-1-system-model.tex](latex-reference/chapters/chapter3-1-system-model.tex) | Data boundaries, identities, observations, and counters |
+| [chapter3-2-cluster-manager.tex](latex-reference/chapters/chapter3-2-cluster-manager.tex) | Linear capacity, queue correction, cost, convexity, Lagrange conditions, and parameter effects |
+| [chapter3-3-root.tex](latex-reference/chapters/chapter3-3-root.tex) | Spare capacity, cluster/instance shares, and insufficient capacity |
+| [chapter3-4-integration.tex](latex-reference/chapters/chapter3-4-integration.tex) | Local-first gate, integration, temporary behavior, and WRR |
+| [chapter3-5-example.tex](latex-reference/chapters/chapter3-5-example.tex) | Six-source, five-destination worked example |
 
 The calculation and execution sequence is:
 
@@ -340,24 +340,24 @@ Section names below are English translations of the bundled headings. Labels are
 
 | Subject in this document | Exact bundled section | Source labels |
 |---|---|---|
-| Demand and observations | [Demand, capacity, and observed load](latex-reference/system-model.tex#L33) (system-model.tex:33) | `eq:source-demand` |
-| Demand and observations | [Path, failure, and queue observations](latex-reference/system-model.tex#L53) (system-model.tex:53) | `eq:ping-mean`, `eq:failure-observation` |
-| Linear container capacity | [Linear capacity estimation from CPU consumption](latex-reference/method-cluster.tex#L8) (method-cluster.tex:8) | `eq:container-utilization`, `eq:processed-throughput`, `eq:cpu-linear-capacity` |
-| All-source destination counters | [Request counts from all sources](latex-reference/method-cluster.tex#L33) (method-cluster.tex:33) | `eq:all-source-observation` |
-| Margin and shared source limits | [Weights, safety margin, and shared destination limits](latex-reference/method-cluster.tex#L48) (method-cluster.tex:48) | `eq:global-cap`, `eq:remaining`, `eq:row-feasibility` |
-| Fixed path cost and queue correction | [Fixed path cost and container queue observation](latex-reference/method-cluster.tex#L92) (method-cluster.tex:92) | `eq:fixed-cost`, `eq:queue-measurement`, `eq:queue-residual` |
-| Weighted objective and rate substitution | [Cost function and allocation problem](latex-reference/method-cluster.tex#L143) (method-cluster.tex:143) | `eq:route-cost`, `eq:weighted-objective`, `eq:allocation-problem` |
-| Strict convexity | [Convexity of the objective](latex-reference/method-cluster.tex#L197) (method-cluster.tex:197) | `eq:first-derivative`, `eq:second-derivative`, `eq:third-derivative` |
-| Lagrange equations and constrained solution | [Lagrange solution and equation system](latex-reference/method-cluster.tex#L224) (method-cluster.tex:224) | `sec:lagrange-system`, `eq:lagrangian`, `eq:rate-system`, `eq:optimality-conditions` |
-| Parameter effects and reservation update | [Effects of parameters on weights](latex-reference/method-cluster.tex#L328) (method-cluster.tex:328) | `sec:parameter-effects` |
-| Parameter effects and reservation update | [Recording the new allocation and completing the local calculation](latex-reference/method-cluster.tex#L366) (method-cluster.tex:366) | `eq:planned-update`, `eq:aggregate-plan` |
-| Spare capacities and normal root shares | [Reporting spare capacity of each instance](latex-reference/method-root.tex#L6) (method-root.tex:6) | `eq:root-available` |
-| Spare capacities and normal root shares | [Shares of receiving clusters](latex-reference/method-root.tex#L36) (method-root.tex:36) | `eq:receiver-set`, `eq:root-normal-weights` |
-| Spare capacities and normal root shares | [Conditional external-instance shares](latex-reference/method-root.tex#L58) (method-root.tex:58) | `eq:foreign-conditional` |
-| Root overload shares | [Insufficient receiver capacity](latex-reference/method-root.tex#L80) (method-root.tex:80) | `eq:root-temporary-weights`, `eq:root-temporary-instance` |
-| Gate and final weights | [Determining the local share and overflow](latex-reference/method-integration.tex#L6) (method-integration.tex:6) | `eq:local-gate` |
-| Gate and final weights | [Constructing the final table for each source](latex-reference/method-integration.tex#L43) (method-integration.tex:43) | `eq:integrated-final`, `eq:all-sources-external-bound` |
-| Temporary local fallback | [Temporary behavior under total capacity shortage](latex-reference/method-integration.tex#L77) (method-integration.tex:77) | `sec:overload`, `eq:local-temporary` |
-| WRR and event-driven publication | [WRR and event-driven updates](latex-reference/method-integration.tex#L96) (method-integration.tex:96) | `eq:wrr` |
-| Example inputs, variants, and final matrix | [Inputs and calculation order](latex-reference/method-example.tex#L15) (method-example.tex:15) | `tab:example-input-hosts`, `tab:example-input-sources` |
-| Example inputs, variants, and final matrix | [Final weight matrix](latex-reference/method-example.tex#L190) (method-example.tex:190) | `eq:example-weight-matrix` |
+| Demand and observations | [Demand, capacity, and observed load](latex-reference/chapters/chapter3-1-system-model.tex#L33) (chapter3-1-system-model.tex:31) | `eq:source-demand` |
+| Demand and observations | [Path, failure, and queue observations](latex-reference/chapters/chapter3-1-system-model.tex#L53) (chapter3-1-system-model.tex:51) | `eq:ping-mean`, `eq:failure-observation` |
+| Linear container capacity | [Linear capacity estimation from CPU consumption](latex-reference/chapters/chapter3-2-cluster-manager.tex#L8) (chapter3-2-cluster-manager.tex:8) | `eq:container-utilization`, `eq:processed-throughput`, `eq:cpu-linear-capacity` |
+| All-source destination counters | [Request counts from all sources](latex-reference/chapters/chapter3-2-cluster-manager.tex#L33) (chapter3-2-cluster-manager.tex:33) | `eq:all-source-observation` |
+| Margin and shared source limits | [Weights, safety margin, and shared destination limits](latex-reference/chapters/chapter3-2-cluster-manager.tex#L48) (chapter3-2-cluster-manager.tex:48) | `eq:global-cap`, `eq:remaining`, `eq:row-feasibility` |
+| Fixed path cost and queue correction | [Fixed path cost and container queue observation](latex-reference/chapters/chapter3-2-cluster-manager.tex#L92) (chapter3-2-cluster-manager.tex:92) | `eq:fixed-cost`, `eq:queue-measurement`, `eq:queue-residual` |
+| Weighted objective and rate substitution | [Cost function and allocation problem](latex-reference/chapters/chapter3-2-cluster-manager.tex#L143) (chapter3-2-cluster-manager.tex:143) | `eq:route-cost`, `eq:weighted-objective`, `eq:allocation-problem` |
+| Strict convexity | [Convexity of the objective](latex-reference/chapters/chapter3-2-cluster-manager.tex#L197) (chapter3-2-cluster-manager.tex:197) | `eq:first-derivative`, `eq:second-derivative`, `eq:third-derivative` |
+| Lagrange equations and constrained solution | [Lagrange solution and equation system](latex-reference/chapters/chapter3-2-cluster-manager.tex#L224) (chapter3-2-cluster-manager.tex:224) | `sec:lagrange-system`, `eq:lagrangian`, `eq:rate-system`, `eq:optimality-conditions` |
+| Parameter effects and reservation update | [Effects of parameters on weights](latex-reference/chapters/chapter3-2-cluster-manager.tex#L328) (chapter3-2-cluster-manager.tex:328) | `sec:parameter-effects` |
+| Parameter effects and reservation update | [Recording the new allocation and completing the local calculation](latex-reference/chapters/chapter3-2-cluster-manager.tex#L366) (chapter3-2-cluster-manager.tex:366) | `eq:planned-update`, `eq:aggregate-plan` |
+| Spare capacities and normal root shares | [Reporting spare capacity of each instance](latex-reference/chapters/chapter3-3-root.tex#L6) (chapter3-3-root.tex:6) | `eq:root-available` |
+| Spare capacities and normal root shares | [Shares of receiving clusters](latex-reference/chapters/chapter3-3-root.tex#L36) (chapter3-3-root.tex:36) | `eq:receiver-set`, `eq:root-normal-weights` |
+| Spare capacities and normal root shares | [Conditional external-instance shares](latex-reference/chapters/chapter3-3-root.tex#L58) (chapter3-3-root.tex:58) | `eq:foreign-conditional` |
+| Root overload shares | [Insufficient receiver capacity](latex-reference/chapters/chapter3-3-root.tex#L80) (chapter3-3-root.tex:80) | `eq:root-temporary-weights`, `eq:root-temporary-instance` |
+| Gate and final weights | [Determining the local share and overflow](latex-reference/chapters/chapter3-4-integration.tex#L6) (chapter3-4-integration.tex:6) | `eq:local-gate` |
+| Gate and final weights | [Constructing the final table for each source](latex-reference/chapters/chapter3-4-integration.tex#L43) (chapter3-4-integration.tex:43) | `eq:integrated-final`, `eq:all-sources-external-bound` |
+| Temporary local fallback | [Temporary behavior under total capacity shortage](latex-reference/chapters/chapter3-4-integration.tex#L77) (chapter3-4-integration.tex:77) | `sec:overload`, `eq:local-temporary` |
+| WRR and event-driven publication | [WRR and event-driven updates](latex-reference/chapters/chapter3-4-integration.tex#L96) (chapter3-4-integration.tex:96) | `eq:wrr` |
+| Example inputs, variants, and final matrix | [Inputs and calculation order](latex-reference/chapters/chapter3-5-example.tex#L19) (chapter3-5-example.tex:15) | `tab:example-input-hosts`, `tab:example-input-sources` |
+| Example inputs, variants, and final matrix | [Final weight matrix](latex-reference/chapters/chapter3-5-example.tex#L239) (chapter3-5-example.tex:235) | `eq:example-weight-matrix` |

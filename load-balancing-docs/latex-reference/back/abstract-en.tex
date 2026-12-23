@@ -1,0 +1,21 @@
+\cleardoublepage
+\begingroup
+\pagestyle{empty}
+\begin{latin}
+\setstretch{1.2}
+\section*{\LARGE\centering Abstract}
+
+Edge computing brings processing close to users, but each edge server has limited capacity. When requests for a service exceed the capacity of the local instance, queues grow and responses slow down, even if a neighbouring cluster has spare capacity. This thesis presents a heuristic load balancing algorithm for the hierarchical orchestrator Oakestra. The algorithm keeps load in the source cluster whenever possible and sends only the overflow to other clusters.
+
+Each cluster manager estimates the capacity of its service instances from CPU usage. It then splits each source's load among the local instances by minimising a cost built from network delay, failure ratio and queueing. This subproblem is strictly convex and is solved with Lagrange conditions and a simple bisection. When a cluster's demand exceeds its capacity, it reports only the overflow and the spare capacity of its instances to the root. The root divides the overflow among the other clusters in proportion to their spare capacity.
+
+The cluster manager combines the local weights and the root shares into one table per source, and the edge applies this table with weighted round robin. Tables are published as complete, versioned snapshots with a validity period. Request forwarding therefore never waits for a computation, and an incomplete table is never installed.
+
+The algorithm is implemented in Oakestra, and automated tests check it against the relations and the worked example of the thesis. The evaluation compares it with five common policies on a real deployment of eight hosts.
+% Add the main evaluation result here once the results section is complete.
+
+\vspace{.5cm}
+\noindent\textbf{Keywords:} Edge computing; load balancing; hierarchical orchestration; Oakestra; convex optimization; weighted round robin.
+\end{latin}
+\clearpage
+\endgroup

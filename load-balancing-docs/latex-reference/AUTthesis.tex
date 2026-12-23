@@ -1,31 +1,33 @@
 % !TEX program = xelatex
-% Algorithm-only draft. Other chapter headings intentionally have no body.
+% Build: python build_thesis.py (XeLaTeX, BibTeX, XeLaTeX x3).
+% Section 4.5 (performance results) is intentionally empty until the experiments are complete.
 \documentclass[oneside,msc,12pt]{AUTthesis}
 \input{commands}
 \begin{document}
 \baselineskip=.75cm
 \linespread{1.75}
-\input{fa_title}
+\input{front/title-fa}
 % The signed university approval forms must be inserted from the official file.
-% The original taid.tex is retained; its instructional placeholder pages are not printed.
-\input{Chant}
-\input{acknowledgement}
-\input{TOC-TOF-LOT}
-\input{list-of-symbols}
+% front/approval-form.tex is the template's placeholder and is not printed.
+\input{front/dedication}
+\input{front/acknowledgement}
+\input{front/contents}
+\input{front/symbols}
 \mainmatter
 \pagestyle{style1}
-\include{chapter1}
-\include{chapter2}
-\include{chapter3}
-\include{chapter4}
-\include{chapter5}
-\include{references-section}
+\include{chapters/chapter1-introduction}
+\include{chapters/chapter2-background}
+\include{chapters/chapter3-method}
+\include{chapters/chapter4-evaluation}
+\include{chapters/chapter5-conclusion}
+\input{back/references}
 \cleardoublepage
 \pagestyle{style1}
 \appendix
-\include{appendix1}
-\include{dicfa2en}
-\include{dicen2fa}
-\include{en-abstract}
-\input{en_title}
+\renewcommand{\chaptermark}[1]{\markboth{پیوست~\thechapter: #1}{}}
+\include{back/appendix-a-implementation}
+\include{back/glossary-fa-en}
+\include{back/glossary-en-fa}
+\include{back/abstract-en}
+\input{back/title-en}
 \end{document}
