@@ -551,7 +551,7 @@ Release use that reset; unrelated workers and the routing equations are unaffect
 | Each manager's `algorithms/halo.py`, `algorithms/types.py`; the cluster's `halo_model.py` and `halo_checks.py` | Actual cost/capacity calculations, reduced summaries, integration, bounded senders and validation. |
 | `root-service-manager/service-manager/service_manager.py` | Validate/coalesce in the existing report handler; avoid one extra thread per incoming report. |
 | Dedicated regression files, removed after verification | Mathematical, invalid-input, ordering, expiry, callback and concurrency cases are retained outside the code repositories. |
-| `debug-guide/helpers/linux/manager.py`, `lab-run.py`, `worker.py` in both projects | Predeployment callback/protocol validation, same-target ownership protection, run-specific recovery and local network reset on NodeEngine reruns. |
+| `debug-guide/helpers/linux/manager.py`, `preflight.py`, `lab-run.py`, `worker.py` in both projects | Predeployment callback/protocol validation, same-target ownership protection, run-specific recovery and local network reset on NodeEngine reruns. |
 | Debug-helper regression sources, removed after verification | The external regression copy still checks the guards; the actual predeployment checks remain in the helpers. |
 | HTTP test application, removed from the current code tree | Retrieve its historical source into a private directory using section 11. |
 | This manual, the algorithm/reference guides and the dated report | Match actual code, units, limits and reproducible use. |

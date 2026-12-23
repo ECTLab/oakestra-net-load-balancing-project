@@ -1,25 +1,26 @@
 #!/usr/bin/env python3
 """Stream a selected component's container/file/systemd logs into a VS Code task."""
+
 import argparse
 import codecs
-from collections import deque
-from contextlib import contextmanager
 import fcntl
 import json
 import os
-from pathlib import Path
 import re
 import signal
 import subprocess
 import sys
 import threading
 import time
+from collections import deque
+from contextlib import contextmanager
+from pathlib import Path
 
-ROOT=Path(__file__).resolve().parents[3]
-GUIDE=ROOT/'debug-guide'
-CACHE=Path.home()/'.cache/oakestra-debug'/ROOT.name/'consoles'
-OWNED=json.loads((GUIDE/'config/components.json').read_text())
-OWNED.update(json.loads((GUIDE/'config/worker-components.json').read_text()))
+ROOT = Path(__file__).resolve().parents[3]
+GUIDE = ROOT / "debug-guide"
+CACHE = Path.home() / ".cache/oakestra-debug" / ROOT.name / "consoles"
+OWNED = json.loads((GUIDE / "config/components.json").read_text())
+OWNED.update(json.loads((GUIDE / "config/worker-components.json").read_text()))
 LOG_CHUNK_BYTES = 16384
 QUEUED_CHUNKS = 128
 
@@ -41,7 +42,7 @@ class LogOutput:
         self._thread.start()
 
     def write(self, message, *, control=False):
-        data = message.encode('utf-8', errors='replace')
+        data = message.encode("utf-8", errors="replace")
         with self._changed:
             if self._closing:
                 return
@@ -59,7 +60,7 @@ class LogOutput:
             self._closing = True
             self._changed.notify()
         if self._thread.ident is not None:
-            self._thread.join(timeout=.5)
+            self._thread.join(timeout=0.5)
 
     def _send(self):
         try:
@@ -71,8 +72,8 @@ class LogOutput:
                     elif self._logs:
                         data = self._logs.popleft()
                         if self._skipped:
-                            notice = f'[OAK] {self._skipped} log chunks skipped while the terminal was busy.\n'
-                            data = notice.encode('utf-8') + data
+                            notice = f"[OAK] {self._skipped} log chunks skipped while the terminal was busy.\n"
+                            data = notice.encode("utf-8") + data
                             self._skipped = 0
                     else:
                         return
@@ -80,22 +81,26 @@ class LogOutput:
                 # writes to its fd, so Stop and service recovery can still run.
                 remaining = memoryview(data)
                 while remaining:
-                    remaining = remaining[os.write(self._fd, remaining):]
+                    remaining = remaining[os.write(self._fd, remaining) :]
         except OSError:
             self._disconnected.set()
 
+
 def birth(pid):
-    try:return Path('/proc',str(pid),'stat').read_text().split(') ',1)[1].split()[19]
-    except (OSError,IndexError):return None
+    try:
+        return Path("/proc", str(pid), "stat").read_text().split(") ", 1)[1].split()[19]
+    except (OSError, IndexError):
+        return None
+
 
 def state_path(name):
-    return CACHE / (name + '.json')
+    return CACHE / (name + ".json")
 
 
 @contextmanager
 def console_lock(name):
     CACHE.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with (CACHE / (name + '.lock')).open('a') as lock:
+    with (CACHE / (name + ".lock")).open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         yield
 
@@ -107,29 +112,36 @@ def stop_current(name, session_id=None):
         record = json.loads(file.read_text())
     except FileNotFoundError:
         return
-    if (not isinstance(record, dict) or type(record.get('pid')) is not int
-            or record['pid'] <= 1 or not isinstance(record.get('birth'), str)):
-        raise RuntimeError('Invalid console ownership record; inspect it before removing it')
-    if session_id is not None and record.get('session_id') != session_id:
+    if (
+        not isinstance(record, dict)
+        or type(record.get("pid")) is not int
+        or record["pid"] <= 1
+        or not isinstance(record.get("birth"), str)
+    ):
+        raise RuntimeError("Invalid console ownership record; inspect it before removing it")
+    if session_id is not None and record.get("session_id") != session_id:
         return
-    pid = record['pid']
-    if birth(pid) != record['birth']:
+    pid = record["pid"]
+    if birth(pid) != record["birth"]:
         file.unlink(missing_ok=True)
         return
     try:
-        args = Path('/proc', str(pid), 'cmdline').read_bytes().split(b'\0')
-        cwd = Path('/proc', str(pid), 'cwd').resolve(strict=True)
+        args = Path("/proc", str(pid), "cmdline").read_bytes().split(b"\0")
+        cwd = Path("/proc", str(pid), "cwd").resolve(strict=True)
         script = Path(__file__).resolve()
-        if not any(arg and (cwd / os.fsdecode(arg)).resolve() == script
-                   and args[index+1:index+3] == [b'follow', os.fsencode(name)]
-                   for index, arg in enumerate(args)):
-            raise RuntimeError('Console PID identity changed; left untouched')
-        if birth(pid) == record['birth']:
+        if not any(
+            arg
+            and (cwd / os.fsdecode(arg)).resolve() == script
+            and args[index + 1 : index + 3] == [b"follow", os.fsencode(name)]
+            for index, arg in enumerate(args)
+        ):
+            raise RuntimeError("Console PID identity changed; left untouched")
+        if birth(pid) == record["birth"]:
             os.kill(pid, signal.SIGTERM)
             # A stopped log viewer must run its cleanup handler. This signal
             # is sent to the verified follower, outside the debugger process.
-            proc = Path('/proc', str(pid), 'stat').read_text().partition(') ')[2]
-            if proc.startswith('T ') and birth(pid) == record['birth']:
+            proc = Path("/proc", str(pid), "stat").read_text().partition(") ")[2]
+            if proc.startswith("T ") and birth(pid) == record["birth"]:
                 os.kill(pid, signal.SIGCONT)
     except (FileNotFoundError, ProcessLookupError):
         file.unlink(missing_ok=True)
@@ -137,11 +149,11 @@ def stop_current(name, session_id=None):
     for _ in range(150):
         if not file.exists():
             return
-        if birth(pid) != record['birth']:
+        if birth(pid) != record["birth"]:
             file.unlink(missing_ok=True)
             return
-        time.sleep(.1)
-    raise RuntimeError('Previous console did not stop')
+        time.sleep(0.1)
+    raise RuntimeError("Previous console did not stop")
 
 
 def stop(name, session_id=None):
@@ -165,7 +177,8 @@ def finish_reader(process):
             process.kill()
             process.wait()
 
-FILE_READER=r"""
+
+FILE_READER = r"""
 import os,select,stat,sys,time
 paths=sys.argv[1:];handles={};lastscan=0
 def open_log(path, flags):
@@ -205,9 +218,10 @@ while True:
 for f,_ in handles.values():f.close()
 """
 
+
 def follow(name, session_id=None):
-    os.environ.pop('SSHPASS', None)
-    os.environ.pop('OAK_SSH_CREDENTIALS', None)
+    os.environ.pop("SSHPASS", None)
+    os.environ.pop("OAK_SSH_CREDENTIALS", None)
     ended = threading.Event()
     children = set()
     threads = []
@@ -231,9 +245,11 @@ def follow(name, session_id=None):
         if stop_requested:
             return
         stop_current(name)
-        temporary = file.with_name(f'.{file.name}.{pid}.tmp')
+        temporary = file.with_name(f".{file.name}.{pid}.tmp")
         try:
-            temporary.write_text(json.dumps({'pid': pid, 'birth': birth(pid), 'session_id': session_id}))
+            temporary.write_text(
+                json.dumps({"pid": pid, "birth": birth(pid), "session_id": session_id})
+            )
             temporary.chmod(0o600)
             temporary.replace(file)
         finally:
@@ -250,30 +266,36 @@ def follow(name, session_id=None):
                         return
                     try:
                         reader = subprocess.Popen(
-                            args, stdin=subprocess.PIPE if input_pipe else subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0,
+                            args,
+                            stdin=subprocess.PIPE if input_pipe else subprocess.DEVNULL,
+                            stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT,
+                            bufsize=0,
                         )
                     except OSError as error:
-                        output.write(f'[{name}/{label}] {error}\n')
+                        output.write(f"[{name}/{label}] {error}\n")
                         return
                     children.add(reader)
                     if not input_pipe:
                         connected.set()
                 try:
                     with reader.stdout:
-                        decoder = codecs.getincrementaldecoder('utf-8')(errors='replace')
+                        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
                         if input_pipe:
                             handshake = reader.stdout.readline(LOG_CHUNK_BYTES)
-                            if handshake == b'OAK_FILE_STREAM_READY\n':
+                            if handshake == b"OAK_FILE_STREAM_READY\n":
                                 connected.set()
                             elif handshake:
-                                output.write(f'[{name}/{label}] {decoder.decode(handshake)}\n')
+                                output.write(f"[{name}/{label}] {decoder.decode(handshake)}\n")
                         while not ended.is_set():
                             chunk = reader.stdout.read(LOG_CHUNK_BYTES)
                             text = decoder.decode(chunk, final=not chunk)
                             if text:
-                                output.write(''.join(f'[{name}/{label}] {line}\n'
-                                                     for line in text.splitlines()))
+                                output.write(
+                                    "".join(
+                                        f"[{name}/{label}] {line}\n" for line in text.splitlines()
+                                    )
+                                )
                             if not chunk:
                                 break
                 finally:
@@ -285,33 +307,69 @@ def follow(name, session_id=None):
         thread = threading.Thread(target=read, daemon=True)
         thread.start()
         threads.append(thread)
+
     try:
-        c=OWNED[name]
-        if c.get('worker'):
-            unit='netmanager' if name=='NetManager' else 'nodeengine'
-            debug=Path('/run/oakestra-worker-debug.json')
-            selected=debug.exists() and json.loads(debug.read_text()).get('component')==name
+        c = OWNED[name]
+        if c.get("worker"):
+            unit = "netmanager" if name == "NetManager" else "nodeengine"
+            debug = Path("/run/oakestra-worker-debug.json")
+            selected = debug.exists() and json.loads(debug.read_text()).get("component") == name
             if selected:
-                output.write('Debug stdout/stderr (including Go logger output) appears in DEBUG CONSOLE.\n')
+                output.write(
+                    "Debug stdout/stderr (including Go logger output) appears in DEBUG CONSOLE.\n"
+                )
             else:
-                stream('journal',['journalctl','--follow','--no-pager','--output=short-iso','-n','30','-u',unit])
+                stream(
+                    "journal",
+                    [
+                        "journalctl",
+                        "--follow",
+                        "--no-pager",
+                        "--output=short-iso",
+                        "-n",
+                        "30",
+                        "-u",
+                        unit,
+                    ],
+                )
                 # The lab's installed units append their stdout/stderr to these files.
-                paths=[p for p in ('/var/log/oakestra/'+unit+'.log',) if Path(p).exists()]
-                if paths:stream('file',['tail','-n','30','-F',*paths])
+                paths = [p for p in ("/var/log/oakestra/" + unit + ".log",) if Path(p).exists()]
+                if paths:
+                    stream("file", ["tail", "-n", "30", "-F", *paths])
         else:
-            stream('container',['docker','logs','--follow','--timestamps','--tail','40',name])
-            if c.get('log_files'):
-                stream('file',['docker','exec','-i',name,'/usr/local/bin/python','-u','-c',FILE_READER,*c['log_files']],True)
+            stream(
+                "container", ["docker", "logs", "--follow", "--timestamps", "--tail", "40", name]
+            )
+            if c.get("log_files"):
+                stream(
+                    "file",
+                    [
+                        "docker",
+                        "exec",
+                        "-i",
+                        name,
+                        "/usr/local/bin/python",
+                        "-u",
+                        "-c",
+                        FILE_READER,
+                        *c["log_files"],
+                    ],
+                    True,
+                )
         deadline = time.monotonic() + 15
-        while not stop_requested and not all(event.is_set() for event in readiness) and not ended.wait(.1):
+        while (
+            not stop_requested
+            and not all(event.is_set() for event in readiness)
+            and not ended.wait(0.1)
+        ):
             if time.monotonic() >= deadline:
-                output.write('OAK: Log reader did not become ready\n', control=True)
+                output.write("OAK: Log reader did not become ready\n", control=True)
                 output.start()
                 return 1
         if not stop_requested and not ended.is_set():
-            output.write('OAK_CONSOLE_READY '+name+'\n', control=True)
+            output.write("OAK_CONSOLE_READY " + name + "\n", control=True)
             output.start()
-            while not stop_requested and not ended.wait(.1):
+            while not stop_requested and not ended.wait(0.1):
                 pass
     finally:
         ended.set()
@@ -322,33 +380,41 @@ def follow(name, session_id=None):
         for thread in threads:
             thread.join(timeout=1)
         try:
-            if json.loads(file.read_text()).get('pid') == pid:
+            if json.loads(file.read_text()).get("pid") == pid:
                 file.unlink(missing_ok=True)
         except FileNotFoundError:
             pass
-        output.write('OAK_CONSOLE_STOPPED '+name+'\n', control=True)
+        output.write("OAK_CONSOLE_STOPPED " + name + "\n", control=True)
         output.close()
 
+
 def main():
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action',choices=('follow','stop','restore'));p.add_argument('component',choices=OWNED)
-    p.add_argument('--session', help=argparse.SUPPRESS)
-    a=p.parse_args()
-    if a.session is not None and not re.fullmatch('[a-f0-9]{32}', a.session):
-        p.error('A console session must be a 32-character hexadecimal identifier')
-    if a.action=='follow':
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("action", choices=("follow", "stop", "restore"))
+    p.add_argument("component", choices=OWNED)
+    p.add_argument("--session", help=argparse.SUPPRESS)
+    a = p.parse_args()
+    if a.session is not None and not re.fullmatch("[a-f0-9]{32}", a.session):
+        p.error("A console session must be a 32-character hexadecimal identifier")
+    if a.action == "follow":
         raise SystemExit(follow(a.component, a.session))
     try:
         stop(a.component, a.session)
     except (RuntimeError, OSError, ValueError) as error:
-        if a.action != 'restore':
+        if a.action != "restore":
             raise
-        print(f'OAK: could not stop the log viewer ({error}). Restoring the service.', file=sys.stderr)
-    if a.action=='restore':
-        helper = 'worker.py' if OWNED[a.component].get('worker') else 'manager.py'
-        session = ['--session', a.session] if a.session else []
-        restored = subprocess.run(['python3', str(GUIDE/'helpers/linux'/helper), 'restore', a.component, *session])
+        print(
+            f"OAK: could not stop the log viewer ({error}). Restoring the service.", file=sys.stderr
+        )
+    if a.action == "restore":
+        helper = "worker.py" if OWNED[a.component].get("worker") else "manager.py"
+        session = ["--session", a.session] if a.session else []
+        restored = subprocess.run(
+            ["python3", str(GUIDE / "helpers/linux" / helper), "restore", a.component, *session]
+        )
         if restored.returncode:
             raise SystemExit(restored.returncode)
 
-if __name__=='__main__':main()
+
+if __name__ == "__main__":
+    main()
