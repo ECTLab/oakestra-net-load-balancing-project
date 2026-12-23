@@ -1,6 +1,6 @@
 {
   "snapshot_date": "2026-12-22",
-  "source_revision": "Latest working sources matching thesis revision v14 (AUTthesis.pdf)",
+  "source_revision": "Latest working sources matching thesis revision v15 (AUTthesis.pdf)",
   "scope": "Full thesis draft; section 4.5 (performance results) is intentionally empty.",
   "files": {
     "AUTthesis.cls": {
@@ -9,8 +9,8 @@
       "sha256_lf": "c7162dc106784592c1132b720c2ca1aea2136ace32e4ddd40d5cc09d4728afa5"
     },
     "AUTthesis.pdf": {
-      "sha256_original": "b5cddfc01f6dee351aa17c8382aafee716d98fe0c551d72c829ed33f40604164",
-      "bytes": 644436
+      "sha256_original": "5d8c6839e90db58fc5b3ef6ab27e3a046985183383fbf2c80c15e48af83819f7",
+      "bytes": 647655
     },
     "AUTthesis.tex": {
       "sha256_original": "07a812ea2ecebfe07f8cbfb674c11036aa3a30728f4354a6fa822bba9473f2e1",
@@ -48,19 +48,19 @@
       "sha256_lf": "fe204740ea584889916cdb5d6d5a7fb0fae2b2e1d63c4027daa57d2a2a13b267"
     },
     "build_thesis.py": {
-      "sha256_original": "997abf0e1ebad2b49dcb20ad2271668b75c88c2ca7bad352250cc0b2567488a6",
-      "bytes": 3600,
-      "sha256_lf": "997abf0e1ebad2b49dcb20ad2271668b75c88c2ca7bad352250cc0b2567488a6"
+      "sha256_original": "ad1bce101b98dce0364b79911bbcd5bff8a7f20486c9249ef8a0713afc19abad",
+      "bytes": 3839,
+      "sha256_lf": "ad1bce101b98dce0364b79911bbcd5bff8a7f20486c9249ef8a0713afc19abad"
     },
     "chapters/chapter1-introduction.tex": {
-      "sha256_original": "a36b183d40a84848daa91bb5379de36e926231d7d8cba8339d37b815cb9aac4f",
-      "bytes": 9882,
-      "sha256_lf": "7112504e33b3be5dbc95700106e60966acde1fce93e80581011d07410d70dcdb"
+      "sha256_original": "b03cce5bc1114145f12e34099d0c0dfed190255c003039829d45f893817e88fe",
+      "bytes": 9888,
+      "sha256_lf": "73d7ed9727d85a3d93bbc277d92f6a11dd56f7fa8244ca4b3f9552317137b9cf"
     },
     "chapters/chapter2-background.tex": {
-      "sha256_original": "3baaa3364dc601e7cbcbaf869072f69f86bc8bc76fc35b78234cc3e21d830c46",
-      "bytes": 18674,
-      "sha256_lf": "0c1bf28d1d1dd180bacbae8eb813ee422a36c8a2cbf183bb7b2ccbbe62a5eea3"
+      "sha256_original": "dafa1f31ad83d8fad8424553e07ae0bffe4747124c661161ed9a8caa9b775d47",
+      "bytes": 19073,
+      "sha256_lf": "a1cb2fe09aaa7f5f28ef806a851676e03f50afb4306efa793dc49e49b3404765"
     },
     "chapters/chapter3-1-system-model.tex": {
       "sha256_original": "94e80ecfeadb60990416428de4316d715f224f89f9e466e22d9997f213d0800b",
@@ -68,19 +68,19 @@
       "sha256_lf": "66f825f2a9d7cd2c2fc57d962193fcd6fa47fd8a0da2880d244f1b34831be4ab"
     },
     "chapters/chapter3-2-cluster-manager.tex": {
-      "sha256_original": "d6579cac5f1ded9d9b2e98eda06105ceeb341c83d61cd37f57a5c580d23dceb8",
-      "bytes": 32080,
-      "sha256_lf": "8d82ce3e351eec798916d20319a4da3ef6cd23e22993e0ead10734f1c48231a1"
+      "sha256_original": "f8570cfde0744be23b8f2f489ef0538616642551b90bbcd951535d204af0bb51",
+      "bytes": 34609,
+      "sha256_lf": "5b3918d64aaf529ff7a654ef81f8664e69901dcda9b2785eefb97d45de103329"
     },
     "chapters/chapter3-3-root.tex": {
-      "sha256_original": "509c8789670bfffaa5f5453aeb600c5d51bbeae668c0b00d44fa685a5d686215",
-      "bytes": 9360,
-      "sha256_lf": "d46df9088d8b2e62740787bdab93a345e19c8296d8e77fbfe2195ccc7bb04ab0"
+      "sha256_original": "cc07a1ebb1b5048929133b9bc2e4105b4b4481388e0946741e47fcaf0eca6911",
+      "bytes": 9611,
+      "sha256_lf": "cbb35db1f2e5a71ead000b6379cd06b79ac4281080f4c16b095ae38b33df4abf"
     },
     "chapters/chapter3-4-integration.tex": {
-      "sha256_original": "30d067fc2eb3b1452ea8d113289c1af731b76885bf308afa14d4984c5bd17c1c",
-      "bytes": 13128,
-      "sha256_lf": "1de55c4f2e8122b2317eaa0e18573c0b62b3284a21b114725619a8949ba1928d"
+      "sha256_original": "3c081f0510f65999d01047f7b7a85d89fa77aaccdc90aaf34f1418a2f14771a8",
+      "bytes": 13767,
+      "sha256_lf": "a34d37953b8a5864a3af1a1e46873c266d5f27c1a31089a8a284bb67a1e94c02"
     },
     "chapters/chapter3-5-example.tex": {
       "sha256_original": "7323c968b220ef742b4caa6e3721a4a1f2cd1618d3f082880588a6b2b87fa37a",
@@ -93,14 +93,14 @@
       "sha256_lf": "1925b66600bfc4584c9cebd867c3d4c67be6d28d16817f22235a9ba3f3affd59"
     },
     "chapters/chapter4-evaluation.tex": {
-      "sha256_original": "cf32ee66deef70f12d5ad5942beb377c66d7dcf157cda3d5530c85f534537184",
-      "bytes": 18318,
-      "sha256_lf": "c15c584e92227f271db794279e9041f6096c3ee636c5b488f6a95015a516f04b"
+      "sha256_original": "7743a0f7cfe9e29bfd2f0d0bc57fc76f4fb3eca7290ddd2e42c5602771e2aa3f",
+      "bytes": 18414,
+      "sha256_lf": "0f0df98eb69c110abe6fd81e62b76f6504f18f47425bf117f113a92c1f879fd3"
     },
     "chapters/chapter5-conclusion.tex": {
-      "sha256_original": "f48a442bd77f6e5ee8a247e712ba69ca05ab660b18e3cc9bfdfe667b4f515f2f",
-      "bytes": 9209,
-      "sha256_lf": "6389378c2c6b03a06cbf12727b0869f7aeb5a7c7c9f98db81db5d70741b90bfb"
+      "sha256_original": "b85cd151242aede6f6c8e885454f945c483d9e17aeff91da11f66fe633f26d71",
+      "bytes": 9231,
+      "sha256_lf": "41afca00cf2d4a9593ca17572eac58c6256007d4355ad8a3bf3f714c6855e63c"
     },
     "commands.tex": {
       "sha256_original": "0a9cc57858d2de5843a6f5ee362455338d6bd349e362329c35f304bc811799f1",
