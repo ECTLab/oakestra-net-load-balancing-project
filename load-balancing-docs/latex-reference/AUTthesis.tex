@@ -4,11 +4,10 @@
 \documentclass[oneside,msc,12pt]{AUTthesis}
 \input{commands}
 \begin{document}
-\baselineskip=.75cm
-\linespread{1.75}
 \input{front/title-fa}
-% The signed university approval forms must be inserted from the official file.
-% front/approval-form.tex is the template's placeholder and is not printed.
+% The signed defence committee form must be inserted here from the official file.
+% front/approval-form.tex is the template's placeholder for it and is not printed.
+\input{front/originality-pledge}
 \input{front/dedication}
 \input{front/acknowledgement}
 \input{front/contents}
@@ -24,7 +23,10 @@
 \cleardoublepage
 \pagestyle{style1}
 \appendix
-\renewcommand{\chaptermark}[1]{\markboth{پیوست~\thechapter: #1}{}}
+\renewcommand{\chaptermark}[1]{\markboth{پیوست~\tartibi{chapter}: #1}{}}
+% AUT guide: tables and relations of the appendix are numbered «پ-۱».
+\renewcommand{\thechapter}{پ}
+\labelformat{chapter}{\tartibi{chapter}}
 \include{back/appendix-a-implementation}
 \include{back/glossary-fa-en}
 \include{back/glossary-en-fa}

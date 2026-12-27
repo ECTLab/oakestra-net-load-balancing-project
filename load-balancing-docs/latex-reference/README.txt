@@ -1,13 +1,13 @@
 HALO LaTeX reference snapshot
-Snapshot date: 2026-12-22
+Snapshot date: 2026-12-27
 
 This is a byte-for-byte copy of the latest working LaTeX sources at delivery time,
-matching thesis revision v15. AUTthesis.pdf is the compiled PDF of these sources. Source-manifest hashes identify this copy.
+matching thesis revision v21. AUTthesis.pdf is the compiled PDF of these sources. Source-manifest hashes identify this copy.
 
-Main file: AUTthesis.tex
-Layout: front/ (title, abstract page, contents, symbols), chapters/ (chapter1 to chapter5),
+Main file: AUTthesis.tex (reference style: aut-fa.bst)
+Layout: front/ (title, originality pledge, abstract page, contents, symbols), chapters/ (chapter1 to chapter5),
 back/ (references, appendix, glossaries, English abstract and title), images/, and figures/
-(the three figure PDFs; their editable Visio drawings stay with the thesis).
+(the four figure PDFs; their editable Visio drawings stay with the thesis).
 Algorithm chapter: chapters/chapter3-method.tex, which includes chapter3-1-system-model.tex,
 chapter3-2-cluster-manager.tex, chapter3-3-root.tex, chapter3-4-integration.tex and
 chapter3-5-example.tex.

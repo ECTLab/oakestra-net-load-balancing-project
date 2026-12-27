@@ -1,7 +1,7 @@
 """Build the Persian AUT thesis with isolated auxiliary files.
 
 Requirements: XeLaTeX and the fonts named in commands.tex.
-BibTeX/plain-fa builds the bibliography from references.bib.
+BibTeX builds the bibliography from references.bib with aut-fa.bst.
 Use --no-publish while reviewing a draft in _build.
 """
 
@@ -47,6 +47,7 @@ def main():
     # The build directory MUST precede the template's old generated files.
     env["TEXINPUTS"] = os.pathsep.join([str(BUILD), str(ROOT), ""])
     env["BIBINPUTS"] = os.pathsep.join([str(BUILD), str(ROOT), ""])
+    env["BSTINPUTS"] = os.pathsep.join([str(ROOT), ""])
     xelatex = shutil.which("xelatex")
     bibtex = shutil.which("bibtex")
     if not xelatex:
@@ -91,7 +92,7 @@ def main():
     sources.update(
         {
             p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in [ROOT / "AUTthesis.cls", ROOT / "references.bib"]
+            for p in [ROOT / "AUTthesis.cls", ROOT / "aut-fa.bst", ROOT / "references.bib"]
         }
     )
     sources["build_thesis.py"] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()

@@ -101,7 +101,7 @@
   \by}\par
 \par
 \vspace*{-0.8cm}
-{\fontsize{18pt}{19pt}\selectfont\bfseries{\fname \lname}}\par
+{\fontsize{18pt}{19pt}\selectfont\bfseries{\fname\ \lname}}\par
 \fontsize{16pt}{17pt}\selectfont\bfseries
 {\ifx\ffirstsupervisor\undefined%
 \ifx\fsecondsupervisor\undefined%
@@ -145,7 +145,7 @@
 \end{titlepage}%
 \newpage
 \thispagestyle{empty}
-\baselineskip=.7cm
+\normalsize
 \if@bscthesis \relax
 \else
 %-----------------------------------------------------------------------------------table of thesis
@@ -159,9 +159,9 @@
 \newcommand{\exam}[2]{\makebox[12cm]
 {\makebox[2cm][c]{\hfill}\makebox[4cm][r]{#1} \ \  \makebox[6cm][r]{#2}}\newline}
 % دستوری برای تعریف واژه‌نامه انگلیسی به فارسی
-\newcommand{\englishTOfarsi}[2]{\par\bigskip\rl{#2}\dotfill\lr{#1}\par} 
+\newcommand{\englishTOfarsi}[2]{\par\rl{#2}\dotfill\lr{#1}\par} 
 % دستوری برای تعریف واژه‌نامه فارسی به انگلیسی 
-\newcommand{\farsiTOenglish}[2]{\par\bigskip#1\dotfill\lr{#2}\par}
+\newcommand{\farsiTOenglish}[2]{\par#1\dotfill\lr{#2}\par}
 %-----------------------------------------------
 \def\frame{\newpage
 \thispagestyle{empty}
@@ -244,7 +244,7 @@ Ph. D Thesis\par
 \vskip 1.5cm
 {\bfseries\latinby}\par
 {\fontsize{18pt}{19pt}\selectfont\bfseries
-\@latinname \; \@latinsurname}\par
+\@latinname\ \@latinsurname}\par
 \vskip 1cm
 
 \fontsize{16pt}{17pt}\selectfont\bfseries

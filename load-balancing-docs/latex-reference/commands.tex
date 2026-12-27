@@ -1,7 +1,14 @@
 % در این فایل، دستورها و تنظیمات مورد نیاز، آورده شده است.
 %-------------------------------------------------------------------------------------------------------------------
+% «فصل اول» instead of a bare number in the table of contents; must come before hyperref wraps \@chapter.
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd{\@chapter}{\numberline{\thechapter}}{\numberline{\@chapapp\space\tartibi{chapter}}}{}{\ClassError{AUTthesis}{chapter toc patch failed}{}}
+\makeatother
 % در ورژن جدید زی‌پرشین برای تایپ متن‌های ریاضی، این سه بسته، حتماً باید فراخوانی شود.
 \usepackage{amsthm,amssymb,amsmath,amsfonts}
+% AUT guide: formulas in Times New Roman.
+\usepackage{newtxmath}
 % بسته‌ای برای تنطیم حاشیه‌های بالا، پایین، چپ و راست صفحه
 \usepackage[top=30mm, bottom=30mm, left=25mm, right=30mm]{geometry}
 % بسته‌‌ای برای ظاهر شدن شکل‌ها و تصاویر متن
@@ -57,23 +64,54 @@
 \usepackage{booktabs,longtable,array,needspace,mathtools}
 \usepackage{tikz,float,caption}
 \usetikzlibrary{arrows.meta,positioning,fit,calc}
-\captionsetup{justification=centering,singlelinecheck=false,labelsep=colon}
+% AUT guide: bold 13pt caption, two spaces after the number, closing period.
+\DeclareCaptionLabelSeparator{aut}{\enskip}
+\captionsetup{justification=centering,singlelinecheck=false,labelsep=aut,font={small,bf},textformat=period}
+% AUT guide: 13pt table text; values centred (C), words and sentences justified like the body (J).
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{J}[1]{p{#1}}
+\AtBeginEnvironment{longtable}{\small\linespread{1.2}\selectfont}
+% Pseudocode in the L3 layout: ruled box, numbered lines, block lines with an end keyword.
+\usepackage[ruled,lined,linesnumbered,algochapter]{algorithm2e}
 \usepackage{xepersian}%[extrafootnotefeatures]
 \SepMark{-}
+% Footnote numbers restart on every page.
+\usepackage{perpage}
+\MakePerPage{footnote}
+% Keep footnotes at the page bottom although \raggedbottom is used.
+\AssignSocketPlug{build/column/outputbox}{floats-space-footnotes}
 %حتماً از تک لایو 2014 استفاده کنید.
-\settextfont[Scale=1.2]{B Nazanin}
-\setlatintextfont{Times New Roman}
+% 14pt B Nazanin for the 12pt nominal size. Latin text is 2pt smaller than the Persian text
+% around it: 14/12, 13/11, 16/14, 18/16, 12/10. The sizes below are nominal, not printed, sizes.
+\settextfont[Scale=1.1667]{B Nazanin}
+\begingroup
+\def\AUTlatin{SizeFeatures={{Size=-9.2,Scale=.9444},{Size=9.2-10,Scale=.9544},{Size=10-11,Scale=.9718},%
+ {Size=11-11.6,Scale=.9865},{Size=11.6-13.5,Scale=1},{Size=13.5-14.2,Scale=1.0204},{Size=14.2-15.1,Scale=1},%
+ {Size=15.1-15.6,Scale=1.037},{Size=15.6-,Scale=1}}}
+\edef\AUTset{\endgroup\noexpand\setlatintextfont[UprightFeatures={\AUTlatin},BoldFeatures={\AUTlatin},%
+ ItalicFeatures={\AUTlatin},BoldItalicFeatures={\AUTlatin}]{Times New Roman}}
+\AUTset
+\setlatinmonofont{Courier New}
+\urlstyle{same}
 \renewcommand{\labelitemi}{$\bullet$}
 %%%%%%%%%%%%%%%%%%%%%%%%%%
 % چنانچه می‌خواهید اعداد در فرمول‌ها، انگلیسی باشد، خط زیر را غیرفعال کنید.
 %در غیر اینصورت حتماً فونت PGaramond را نصب کنید.
 % Latin digits in all mathematical expressions, including subscripts.
 \DefaultMathDigits
+% AUT guide: digits and upright letters in Times, and 12, 7 and 5pt for text, scripts and second-level scripts.
+\AtBeginDocument{%
+ \DeclareSymbolFont{operators}{OT1}{ntxtlf}{m}{n}%
+ \SetSymbolFont{operators}{bold}{OT1}{ntxtlf}{b}{n}%
+ \DeclareSymbolFont{legacymaths}{OT1}{ntxtlf}{m}{n}%
+ \SetSymbolFont{legacymaths}{bold}{OT1}{ntxtlf}{b}{n}%
+ \DeclareMathAlphabet{\mathbf}{OT1}{ntxtlf}{b}{n}}
+\DeclareMathSizes{12}{12}{7}{5}
+\DeclareMathSizes{11.15}{11}{7}{5}
+\DeclareMathSizes{10.29}{10}{7}{5}
 %%%%%%%%%%%%%%%%%%%%%%%%%%
 % تعریف قلم‌های فارسی اضافی برای استفاده در بعضی از قسمت‌های متن
 \defpersianfont\nastaliq[Scale=2]{IranNastaliq}
-\defpersianfont\chapternumber[Scale=3]{B Nazanin}
-%\chapterfont{\centering}%
 %%%%%%%%%%%%%%%%%%%%%%%%%%
 % دستوری برای تغییر نام کلمه «اثبات» به «برهان»
 \renewcommand\proofname{\textbf{برهان}}
@@ -97,16 +135,25 @@
 %%%%\makeatother
 
 
-\newcommand\tocheading{\par عنوان\hfill صفحه \par}
-\newcommand\lofheading{\hspace*{.5cm}\figurename\hfill صفحه \par}
-\newcommand\lotheading{\hspace*{.5cm}\tablename\hfill صفحه \par}
+% AUT template: 16pt list titles, «صفحه» above the page numbers, entries in 14pt bold, 13 and 12pt.
+\newcommand\tocheading{\par\null\hfill\textbf{صفحه}\par}
+\let\lofheading\tocheading
+\let\lotheading\tocheading
+\newcommand\AUTentry{\fontsize{11.15}{21.5}\selectfont}
+\renewcommand{\cftsecfont}{\AUTentry}\renewcommand{\cftsecpagefont}{\AUTentry}
+\renewcommand{\cftsubsecfont}{\fontsize{10.29}{21.5}\selectfont}\renewcommand{\cftsubsecpagefont}{\cftsubsecfont}
+\renewcommand{\cftsubsubsecfont}{\cftsubsecfont}\renewcommand{\cftsubsubsecpagefont}{\cftsubsecfont}
+\renewcommand{\cftfigfont}{\AUTentry}\renewcommand{\cftfigpagefont}{\AUTentry}
+\renewcommand{\cfttabfont}{\AUTentry}\renewcommand{\cfttabpagefont}{\AUTentry}
+\renewcommand{\cftfigpresnum}{شکل~}\renewcommand{\cftfigaftersnum}{-}\setlength{\cftfignumwidth}{5em}
+\renewcommand{\cfttabpresnum}{جدول~}\renewcommand{\cfttabaftersnum}{-}\setlength{\cfttabnumwidth}{5em}
 
 \renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
-\renewcommand{\cfttoctitlefont}{\hspace*{\fill}\LARGE\bfseries}%\Large
+\renewcommand{\cfttoctitlefont}{\hspace*{\fill}\AUTsectionfont}
 \renewcommand{\cftaftertoctitle}{\hspace*{\fill}}
-\renewcommand{\cftlottitlefont}{\hspace*{\fill}\LARGE\bfseries}%\Large
+\renewcommand{\cftlottitlefont}{\hspace*{\fill}\AUTsectionfont}
 \renewcommand{\cftafterlottitle}{\hspace*{\fill}}
-\renewcommand{\cftloftitlefont}{\hspace*{\fill}\LARGE\bfseries}
+\renewcommand{\cftloftitlefont}{\hspace*{\fill}\AUTsectionfont}
 \renewcommand{\cftafterloftitle}{\hspace*{\fill}}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -144,28 +191,36 @@
  \if@RTL\raggedleft%
  \else\raggedright%
  \fi}
+% AUT guide: a page with the chapter number and title, then the title again above the text.
 \def\@makechapterhead#1{%
-\thispagestyle{style1}
-\vspace*{20\p@}%
-{\parindent \z@ \mycustomraggedright
-\ifnum \c@secnumdepth >\m@ne
-\if@mainmatter
-
-\bfseries{\Huge \@chapapp}\small\space {\chapternumber\thechapter}
-\par\nobreak
-\vskip 0\p@
-\fi
-\fi
-\interlinepenalty\@M 
-\Huge \bfseries #1\par\nobreak
-\vskip 120\p@
-
-}
-
-%\thispagestyle{empty}
-\newpage}
-\bidi@patchcmd{\@makechapterhead}{\thechapter}{\tartibi{chapter}}{}{}
-\bidi@patchcmd{\chaptermark}{\thechapter}{\tartibi{chapter}}{}{}
+\thispagestyle{style1}%
+\vspace*{85\p@}%
+{\parindent \z@ \mycustomraggedright \AUTchapterfont
+\@chapapp\space\tartibi{chapter}\par\nobreak
+\interlinepenalty\@M #1\par}%
+\newpage
+\@makeschapterhead{#1}}
+\def\@makeschapterhead#1{%
+{\parindent \z@ \mycustomraggedright \AUTchapterfont
+\interlinepenalty\@M #1\par\nobreak}%
+\vskip 2.5\p@}
+% The first page of the contents, references and glossaries keeps its header.
+\patchcmd{\chapter}{\thispagestyle{plain}}{}{}{\ClassError{AUTthesis}{chapter page style patch failed}{}}
+% AUT guide: bold 16, 14 and 14pt headings with 27, 20 and 15pt above them (6pt of it is \parskip).
+\renewcommand\section{\@startsection{section}{1}{\z@}{-21\p@ \@plus -4\p@}{2.5\p@}{\AUTsectionfont}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-14\p@ \@plus -3\p@}{2.5\p@}{\normalfont\normalsize\bfseries}}
+\renewcommand\subsubsection{\@startsection{subsubsection}{3}{\z@}{-9\p@ \@plus -2\p@}{2.5\p@}{\normalfont\normalsize\bfseries}}
+\renewcommand\@seccntformat[1]{\csname the#1\endcsname\@SepMark\enskip}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{3}
+% «فصل اول» and «۱-۱-» in the table of contents.
+\renewcommand{\cftchapnumwidth}{4.7em}
+\setlength{\cftsecnumwidth}{2.9em}
+\setlength{\cftsubsecnumwidth}{3.8em}
+\setlength{\cftsubsubsecnumwidth}{4.7em}
+\renewcommand{\cftsecaftersnum}{\@SepMark\enskip}
+\renewcommand{\cftsubsecaftersnum}{\@SepMark\enskip}
+\renewcommand{\cftsubsubsecaftersnum}{\@SepMark\enskip}
 \makeatother
 
 \pagestyle{fancy}
@@ -173,74 +228,78 @@
 
 \fancypagestyle{style1}{
 \fancyhf{} 
-\fancyfoot[c]{\thepage}
-\fancyhead[R]{\leftmark}%
-\renewcommand{\headrulewidth}{1.2pt}
+\fancyfoot[c]{\AUTfootfont \thepage}
+\fancyhead[R]{\AUTheadfont \leftmark}%
+\renewcommand{\headrulewidth}{1.5pt}
 }
 
 
 \fancypagestyle{style2}{
 \fancyhf{}
-\fancyhead[R]{چکیده}
-\fancyfoot[C]{\thepage{}}
-\renewcommand{\headrulewidth}{1.2pt}
+\fancyhead[R]{\AUTheadfont چکیده}
+\fancyfoot[C]{\AUTfootfont \thepage{}}
+\renewcommand{\headrulewidth}{1.5pt}
 }
 
 \fancypagestyle{style3}{%
   \fancyhf{}%
-  \fancyhead[R]{فهرست نمادها}
-  \fancyfoot[C]{\thepage}%
-  \renewcommand{\headrulewidth}{1.2pt}%
+  \fancyhead[R]{\AUTheadfont فهرست علائم}
+  \fancyfoot[C]{\AUTfootfont \thepage}%
+  \renewcommand{\headrulewidth}{1.5pt}%
 }
 
 \fancypagestyle{style4}{%
   \fancyhf{}%
-  \fancyhead[R]{فهرست جداول}
-  \fancyfoot[C]{\thepage}%
-  \renewcommand{\headrulewidth}{1.2pt}%
+  \fancyhead[R]{\AUTheadfont فهرست جداول}
+  \fancyfoot[C]{\AUTfootfont \thepage}%
+  \renewcommand{\headrulewidth}{1.5pt}%
 }
 
 \fancypagestyle{style5}{%
   \fancyhf{}%
-  \fancyhead[R]{فهرست اشکال}
-  \fancyfoot[C]{\thepage}%
-  \renewcommand{\headrulewidth}{1.2pt}%
+  \fancyhead[R]{\AUTheadfont فهرست اشکال}
+  \fancyfoot[C]{\AUTfootfont \thepage}%
+  \renewcommand{\headrulewidth}{1.5pt}%
 }
 
 \fancypagestyle{style6}{%
   \fancyhf{}%
-  \fancyhead[R]{فهرست مطالب}
-  \fancyfoot[C]{\thepage}%
-  \renewcommand{\headrulewidth}{1.2pt}%
+  \fancyhead[R]{\AUTheadfont فهرست مطالب}
+  \fancyfoot[C]{\AUTfootfont \thepage}%
+  \renewcommand{\headrulewidth}{1.5pt}%
 }
 
 \fancypagestyle{style7}{%
   \fancyhf{}%
-  \fancyhead[R]{نمایه}
-  \fancyfoot[C]{\thepage}%
-  \renewcommand{\headrulewidth}{1.2pt}%
+  \fancyhead[R]{\AUTheadfont نمایه}
+  \fancyfoot[C]{\AUTfootfont \thepage}%
+  \renewcommand{\headrulewidth}{1.5pt}%
 }
 
 \fancypagestyle{style8}{%
   \fancyhf{}%
-  \fancyhead[R]{منابع و مراجع}
-  \fancyfoot[C]{\thepage}%
-  \renewcommand{\headrulewidth}{1.2pt}%
+  \fancyhead[R]{\AUTheadfont منابع و مراجع}
+  \fancyfoot[C]{\AUTfootfont \thepage}%
+  \renewcommand{\headrulewidth}{1.5pt}%
 }
 \fancypagestyle{style9}{%
   \fancyhf{}%
-  \fancyhead[R]{واژه‌نامه‌ی فارسی به انگلیسی}
-  \fancyfoot[C]{\thepage}%
-  \renewcommand{\headrulewidth}{1.2pt}%
+  \fancyhead[R]{\AUTheadfont واژه‌نامه فارسی به انگلیسی}
+  \fancyfoot[C]{\AUTfootfont \thepage}%
+  \renewcommand{\headrulewidth}{1.5pt}%
 }
 \fancypagestyle{style10}{%
   \fancyhf{}%
-  \fancyhead[R]{واژه‌نامه انگلیسی به فارسی}
-  \fancyfoot[C]{\thepage}%
-  \renewcommand{\headrulewidth}{1.2pt}%
+  \fancyhead[R]{\AUTheadfont واژه‌نامه انگلیسی به فارسی}
+  \fancyfoot[C]{\AUTfootfont \thepage}%
+  \renewcommand{\headrulewidth}{1.5pt}%
 }
-%
-
+\fancypagestyle{style11}{%
+  \fancyhf{}%
+  \fancyhead[L]{\AUTheadfont \lr{Abstract}}
+  \fancyfoot[C]{\AUTfootfont \thepage}%
+  \renewcommand{\headrulewidth}{1.5pt}%
+}
 
 %دستور حذف نام لیست تصاویر و لیست جداول از فهرست مطالب
 \newcommand*{\BeginNoToc}{%
@@ -257,32 +316,101 @@
   }%
 }
 \newcounter{savepage}
-\renewcommand{\listfigurename}{فهرست اشکال}
-\renewcommand{\listtablename}{فهرست جداول}
+% xepersian sets its own list names at the start of the document; these come after them.
+\AtBeginDocument{\renewcommand{\listfigurename}{فهرست اشکال}\renewcommand{\listtablename}{فهرست جداول}}
 %\renewcommand\cftsecleader{\cftdotfill{\cftdotsep}}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% HALO additions. The AUT 2018 class, page geometry and chapter-title pages are retained.
+% AUT guide: 14pt body with Word's 1.2 line spacing, which is 25pt for B Nazanin; 13pt tables and captions.
+\makeatletter
+\newcommand\AUTdisplayskips{\abovedisplayskip 6\p@ \@plus 2\p@ \@minus 2\p@
+ \abovedisplayshortskip 3\p@ \@plus 2\p@ \belowdisplayskip \abovedisplayskip \belowdisplayshortskip 4\p@ \@plus 2\p@}
+\renewcommand\normalsize{\@setfontsize\normalsize{12}{25}\AUTdisplayskips \let\@listi\@listI}
+\renewcommand\small{\@setfontsize\small{11.15}{14}\AUTdisplayskips}
+\renewcommand\footnotesize{\@setfontsize\footnotesize{10.29}{13.5}}
+\newcommand\AUTchapterfont{\normalfont\@setfontsize\Large{15.43}{33}\bfseries}
+\newcommand\AUTsectionfont{\normalfont\@setfontsize\large{13.72}{28}\bfseries}
+% AUT guide: 11pt header, 12pt page number and 10pt Courier New code.
+\newcommand\AUTheadfont{\normalfont\fontsize{9.43}{14}\selectfont}
+\newcommand\AUTfootfont{\normalfont\fontsize{10.29}{14}\selectfont}
+\renewcommand\verbatim@font{\ttfamily\fontsize{10}{14}\selectfont}
+% AUT template: title pages with 16, 14 and 18pt Persian and 15, 13, 17 and 19pt English text.
+% The class asks for real sizes, so they are converted to nominal ones here.
+\let\AUTfontsize\fontsize
+\newcommand\AUTtitlesizes[1]{\def\@setfontsize##1##2##3{\AUTfontsize{##2}{##3}\selectfont}%
+ \def\fontsize##1##2{\@defaultunits\@tempdima##1pt\relax\@nnil\AUTfontsize{#1}{##2}}}
+\newcommand\AUTpatch[3]{\patchcmd{#1}{#2}{#3}{}{\ClassError{AUTthesis}{title page patch failed}{}}}
+\AUTpatch\AUTtitle{\fontsize{20pt}}{\fontsize{18pt}}
+\AUTpatch\AUTtitle{\fontsize{16pt}{17pt}\selectfont \datethesis}{\fontsize{14pt}{17pt}\selectfont\bfseries \datethesis}
+\AUTpatch\latinvtitle{\fontsize{18pt}{19pt}\selectfont\bf Amirkabir}{\fontsize{17pt}{19pt}\selectfont\bf Amirkabir}
+\AUTpatch\latinvtitle{\Huge}{\fontsize{20pt}{24pt}\selectfont}
+\AUTpatch\latinvtitle{\fontsize{16pt}{17pt}\selectfont\bfseries\@latinthesisdate}{\fontsize{14pt}{17pt}\selectfont\bfseries\@latinthesisdate}
+\pretocmd\AUTtitle{\begingroup\AUTtitlesizes{.857143\@tempdima}}{}{}\apptocmd\AUTtitle{\endgroup}{}{}
+\pretocmd\latinvtitle{\begingroup\AUTtitlesizes{\dimexpr\@tempdima-1pt\relax}}{}{}\apptocmd\latinvtitle{\endgroup}{}{}
+% AUT guide: the paragraph after a figure or a table starts without an indent.
+\newcommand\AUTnoindentnext{\par\global\everypar{{\setbox\z@\lastbox}\global\everypar{}}}
+% Only an [H] figure stands right before that paragraph; a floating one does not.
+\apptocmd{\float@endH}{\aftergroup\AUTnoindentnext}{}{\PackageError{commands}{float patch failed}{}}
+\makeatother
+\AfterEndEnvironment{longtable}{\AUTnoindentnext}
+% bidi mirrors the page above a longtable, which pushes lists into the margin; a left-to-right box prevents it.
+\makeatletter
+\newtoks\AUToutput
+\newcommand\AUTguardpage{\par\begingroup\AUToutput\expandafter{\the\output}%
+ \output{\ifnum\outputpenalty=-10009
+   \setbox\z@\vbox{\unvbox\@cclv}\hb@xt@\textwidth{\beginL\box\z@\hss\endL}%
+   \ifvoid\footins\else\insert\footins{\unvbox\footins}\fi
+  \else\the\AUToutput\fi}%
+ \penalty-10009 \endgroup}
+\makeatother
+\AtBeginEnvironment{longtable}{\AUTguardpage}
+\normalsize
 \setlength{\headheight}{24pt}
 \setlength{\emergencystretch}{2em}
-\setlength{\parskip}{3pt}
+% AUT guide: 6pt above each paragraph and an indent of five spaces.
+\setlength{\parskip}{6pt plus 1pt}
+\setlength{\parindent}{22pt}
 \clubpenalty=10000
 \widowpenalty=10000
 \displaywidowpenalty=10000
-\interlinepenalty=10000
 \predisplaypenalty=10000
 \raggedbottom
-\setlength{\LTpre}{8pt}
-\setlength{\LTpost}{8pt}
+\setlength{\LTpre}{20pt}
+\setlength{\LTpost}{6pt}
 \setlist[enumerate]{itemsep=2pt,topsep=5pt}
+\setlist[itemize]{itemsep=2pt,topsep=5pt}
+% Glossary entries start at the margin.
+\renewcommand{\farsiTOenglish}[2]{\par\noindent#1\dotfill\lr{#2}\par}
+\renewcommand{\englishTOfarsi}[2]{\par\noindent\rl{#2}\dotfill\lr{#1}\par}
 \newcommand{\cI}{\mathcal I}
 \newcommand{\cE}{\mathcal E}
 \newcommand{\cK}{\mathcal K}
 \DeclareMathOperator*{\argmin}{arg\,min}
 \DeclareMathOperator*{\argmax}{arg\,max}
-\newfloat{algorithm}{tbp}{loa}
-\floatname{algorithm}{الگوریتم}
+% Persian keywords and AUT caption style for algorithm2e (L3 layout).
+\SetAlgorithmName{الگوریتم}{الگوریتم}{فهرست الگوریتم‌ها}
+\makeatletter\renewcommand{\thealgocf}{\thechapter\@SepMark\@arabic\c@algocf}\makeatother
+\SetAlgoCaptionSeparator{\enskip}
+\SetAlCapFnt{\small\bfseries}
+\SetAlCapNameFnt{\small\bfseries}
+\SetAlFnt{\small\linespread{1.2}\selectfont}
+\DontPrintSemicolon
+\newcommand{\algcomment}[1]{\textnormal{#1}}
+\SetCommentSty{algcomment}
+\SetFuncSty{algcomment}
+\SetKwComment{tcp}{$\triangleleft$\ }{}
+\SetKwInput{Input}{ورودی}
+\SetKwInput{Output}{خروجی}
+\SetKwFor{ForEach}{برای هر}{انجام بده}{پایان}
+\SetKwFor{While}{تا وقتی}{انجام بده}{پایان}
+\SetKwIF{If}{ElseIf}{Else}{اگر}{آنگاه}{وگرنه اگر}{وگرنه}{پایان}
+\SetKwProg{Fn}{تابع}{}{پایان}
+\SetKwProg{Event}{هنگام}{}{پایان}
+\SetKwFunction{SolveRow}{حل‌سطر}
+\SetKw{Return}{برگردان}
+\SetKw{Continue}{ادامه بده}
 \renewenvironment{proof}[1][برهان]
  {\par\noindent\textbf{#1. }\ignorespaces}
  {\hfill\(\square\)\par}
+\pdfstringdefDisableCommands{\def\lr#1{#1}}
 \hypersetup{pdftitle={ارائه الگوریتم اکتشافی توزیع بار برای چهارچوب سلسله‌مراتبی در محیط‌های رایانش لبه‌ای},pdfauthor={علی راحمی نوش‌آبادی},pdfsubject={نوع پروژه: کاربردی}}

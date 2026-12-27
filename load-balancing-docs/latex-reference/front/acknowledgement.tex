@@ -5,9 +5,11 @@
 \cleardoublepage
 \pagenumbering{alph}
 \pagestyle{style2}
-\section*{\centering چکیده}
+\addtocontents{toc}{\tocheading}% first line of the table of contents
+\phantomsection\addcontentsline{toc}{chapter}{چکیده}
+\section*{\AUTchapterfont چکیده}
 \ffa-abstract\par
-\vspace{1cm}
-\noindent\textbf{واژه‌های کلیدی:} \fkeywords\par
+\section*{واژه‌های کلیدی:}
+\fkeywords\par
 \null\vfill
 \cleardoublepage
