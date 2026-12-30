@@ -1,4 +1,11 @@
-"""Paper L3 (Middleware 2024), Algorithms 1 and 2, using existing worker DTOs.
+"""L3, cluster level: a comparison algorithm, not active by default.
+
+Where it runs: on a cluster host, in comparison tests only. The
+cluster_service_manager container runs HALO (see algorithms/__init__.py).
+Used for: calculating a weight for each backend every five seconds from its P99,
+success rate and load. balancing/l3.go then picks with these weights.
+
+Paper L3 (Middleware 2024), Algorithms 1 and 2, using existing worker DTOs.
 
 This is the paper's P99 algorithm, not the authors' log-normal-mean variant.
 No HALO cost or capacity term is mixed into the comparison algorithm.

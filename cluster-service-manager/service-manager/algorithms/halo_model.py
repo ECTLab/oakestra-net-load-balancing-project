@@ -1,3 +1,10 @@
+"""HALO, cluster level: the formulas.
+
+Where it runs: in the cluster_service_manager container, called by halo.py.
+Used for: estimating the capacity of each instance, finding the lowest-cost
+split of each source's load, and adding the root's decision to that split.
+"""
+
 import math
 from copy import deepcopy
 

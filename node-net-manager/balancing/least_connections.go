@@ -1,3 +1,10 @@
+// Least connections (LC), edge level: a comparison algorithm, not active by
+// default.
+//
+// Where it runs: in the calling service of the comparison tests, which reports
+// when each connection ends. NetManager cannot use it without that report.
+// Used for: sending a new connection to the instance with the fewest open ones.
+
 package balancing
 
 // Reference: NGINX release-1.28.0, ngx_http_upstream_get_least_conn_peer.

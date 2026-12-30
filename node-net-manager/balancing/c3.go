@@ -1,3 +1,10 @@
+// C3, edge level: a comparison algorithm, not active by default.
+//
+// Where it runs: in the calling service of the comparison tests, which reports the
+// result of each request. NetManager cannot use it without that report.
+// Used for: sending a request to the instance with the best score from response
+// time and queue size, and limiting the request rate to each instance.
+
 package balancing
 
 // References: C3, NSDI 2015, Sections 3-4 and Algorithms 1/2; authors' absim

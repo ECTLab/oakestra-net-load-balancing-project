@@ -1,3 +1,10 @@
+// Weighted round robin (WRR), edge level: a comparison algorithm, not active by
+// default.
+//
+// Where it runs: in the calling service of the comparison tests. NetManager uses
+// it only if it is set as Default in algorithm.go.
+// Used for: giving instances turns in proportion to fixed weights (Configure).
+
 package balancing
 
 // Reference: NGINX release-1.28.0, ngx_http_upstream_get_round_robin_peer.

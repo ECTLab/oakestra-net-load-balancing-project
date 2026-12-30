@@ -1,3 +1,9 @@
+// Round robin (RR), edge level: a comparison algorithm, not active by default.
+//
+// Where it runs: in the calling service of the comparison tests. NetManager uses
+// it only if it is set as Default in algorithm.go.
+// Used for: giving every instance its turn, without looking at load or delay.
+
 package balancing
 
 // Reference: the equal round-robin policy described by NGINX. This class uses

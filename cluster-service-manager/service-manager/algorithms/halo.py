@@ -1,3 +1,12 @@
+"""HALO, cluster level: the control loop.
+
+Where it runs: in the cluster_service_manager container, on one background
+thread that plans every five seconds.
+Used for: turning worker measurements into routing weights. It plans the local
+load with halo_model.py, reports overflow and spare capacity to the root, and
+sends the weights to the workers over MQTT.
+"""
+
 import atexit
 import logging
 import math

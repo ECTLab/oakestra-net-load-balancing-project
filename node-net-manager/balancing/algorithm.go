@@ -1,3 +1,10 @@
+// The switch between algorithms, edge level.
+//
+// Where it runs: in the NetManager process on every worker node.
+// Used for: holding the one algorithm that the worker uses (Default, now HALO).
+// mqtt/Balancing.go gives it the new weights, and proxy/Datapath.go asks it for
+// the destination of each new flow.
+
 // Package balancing keeps destination selection behind a small class contract.
 package balancing
 

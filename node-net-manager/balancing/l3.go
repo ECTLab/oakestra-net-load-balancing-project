@@ -1,3 +1,9 @@
+// L3, edge level: a comparison algorithm, not active by default.
+//
+// Where it runs: in the calling service of the comparison tests. NetManager can
+// use it only together with algorithms/l3.py, which calculates the weights.
+// Used for: picking a random instance, in proportion to those weights.
+
 package balancing
 
 // Reference: L3, Middleware 2024, weighted backend routing; the paper's

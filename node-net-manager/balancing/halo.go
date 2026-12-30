@@ -1,3 +1,9 @@
+// HALO, edge level: the active algorithm.
+//
+// Where it runs: in the NetManager process on every worker node.
+// Used for: choosing an instance for each new flow, in proportion to the weights
+// that the cluster manager sent. The flow then stays on that instance.
+
 package balancing
 
 import (

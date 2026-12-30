@@ -1,3 +1,11 @@
+"""HALO, root level.
+
+Where it runs: in the root_service_manager container, on one background thread.
+A cycle starts when a cluster reports, or after five seconds.
+Used for: sharing the load that a cluster cannot serve itself (its overflow)
+among the clusters with spare capacity, and sending them the decision.
+"""
+
 import atexit
 import logging
 import math
