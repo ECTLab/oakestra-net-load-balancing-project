@@ -17,6 +17,7 @@ from dataclasses import asdict
 from threading import Event, Lock, Thread
 
 from algorithms.halo_model import HaloModel
+from algorithms.halo_trace import HaloTrace
 from algorithms.types import ClusterSummary, RootUpdate, WorkerReport, WorkerUpdate
 
 
@@ -62,6 +63,7 @@ class Halo(HaloModel):
         self._sending_root = False
         self._summary: ClusterSummary | None = None
         self._published_workers: set[str] = set()
+        self._trace = HaloTrace()
 
     def start(self) -> None:
         """Start exactly one class-owned computation/publication thread."""
@@ -147,6 +149,7 @@ class Halo(HaloModel):
                     self._sequence += 1
                     self._summary = self.make_summary(now)
                 self.send_to_root(self._summary)
+                self._trace.plans(now, self._summary.sequence, plans)
             self.publish_weights(now)
         finally:
             self._cycle_lock.release()
@@ -266,7 +269,8 @@ class Halo(HaloModel):
                                                         estimate["usable"])
         return {**identity, "mu": estimate["mu"], "usable": estimate["usable"],
                 "queue_residual": residual, "queue_available": queue_available,
-                "estimate_expires": now + 15, "calibrated_at": estimate["calibrated_at"]}
+                "estimate_expires": now + 15, "calibrated_at": estimate["calibrated_at"],
+                "observation": observation, "window_seconds": duration}
 
     def build_plans(self, now: float) -> dict[str, dict]:
         """Join measured windows to registered identities before any calculation."""
@@ -371,6 +375,7 @@ class Halo(HaloModel):
         remembered = self._failures.get(memory_key, {})
         failures = {}
         source["path_valid_until"] = now + 15
+        source["rtts"], source["failures"] = {}, {}  # Kept for the calculation log.
         for instance in instances:
             ping = pings.get(instance["host_ip"])
             if ping is None:
@@ -394,6 +399,7 @@ class Halo(HaloModel):
                 failures[instance["id"]] = failure
             else:
                 failure = self.unobserved_failure_rate  # An explicit assumption, not a measured zero.
+            source["rtts"][instance["id"]], source["failures"][instance["id"]] = rtt, failure
             result[instance["id"]] = rtt + self.failure_penalty * failure + instance["queue_residual"]
         if None not in memory_key:
             self._failures[memory_key] = failures
@@ -467,6 +473,8 @@ class Halo(HaloModel):
                 valid_until=expiries.get(worker_id, now + 15), rows=grouped.get(worker_id, []),
                 probes=list(probes.get(worker_id, {}).values())))
         self._published_workers = set(grouped)
+        self._trace.weights(now, self._sequence, self._summary.sequence if self._summary else 0,
+                            [row for rows in grouped.values() for row in rows])
 
     def send_to_worker(self, worker_id: str, update: WorkerUpdate) -> None:
         # Resolve the existing adapter after MQTT initialization, without an

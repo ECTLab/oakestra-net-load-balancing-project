@@ -471,6 +471,11 @@ def start(name, baseline=False, session_id=None):
             }
         )
     volumes.append({"type": "bind", "source": str(ROOT), "target": "/workspace", "read_only": True})
+    # HALO writes its calculation log only while this folder exists on the server.
+    trace = "/var/log/oakestra/halo"
+    volumes = [v for v in volumes if v["target"] != trace]
+    if Path(trace).is_dir():
+        volumes.append({"type": "bind", "source": trace, "target": trace, "read_only": False})
     if isgo:
         volumes += [
             {"type": "bind", "source": str(ROOT), "target": str(ROOT), "read_only": True},

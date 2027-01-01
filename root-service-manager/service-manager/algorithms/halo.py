@@ -15,6 +15,7 @@ from copy import deepcopy
 from dataclasses import asdict
 from threading import Event, Lock, Thread
 
+from algorithms.halo_trace import HaloTrace
 from algorithms.types import ClusterSummary, ClusterUpdate
 
 
@@ -40,6 +41,7 @@ class Halo:
         self._cycle_lock = Lock()
         self._outbox: dict[str, tuple[dict, ClusterUpdate]] = {}
         self._senders: set[str] = set()
+        self._trace = HaloTrace()
 
     @staticmethod
     def number(value, name: str) -> float:
@@ -232,6 +234,7 @@ class Halo:
                                    valid_until=expiry, basis=basis, services=decisions)
             for cluster, _ in self._reports.values():
                 self.send_to_cluster(cluster, update)
+            self._trace.decisions(now, self._sequence, basis, services, decisions)
         finally:
             self._cycle_lock.release()
 

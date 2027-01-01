@@ -43,6 +43,7 @@ type Halo struct {
 	generatedAt float64
 	validUntil  float64
 	retired     map[string]float64
+	trace       weightTrace
 }
 
 func unixSeconds(now time.Time) float64    { return float64(now.UnixNano()) / 1e9 }
@@ -74,9 +75,11 @@ func (h *Halo) Apply(update Update) {
 	if update.Epoch == "" {
 		return
 	} // Empty rolling-upgrade messages contain no policy.
-	if err := h.Install(update); err != nil {
+	err := h.Install(update)
+	if err != nil {
 		log.Printf("HALO rejected policy: %v", err)
 	}
+	h.trace.record(traceDir, update, err)
 }
 
 // Install checks a complete snapshot before replacing active rows or WRR scores.
