@@ -18,7 +18,7 @@ class HaloModel(HaloChecks):
     seconds. A missing measurement is unavailable, never a measured zero.
     """
 
-    def __init__(self, *, safety_margin: float = 0.1, queue_weight: float = 1.0,
+    def __init__(self, *, safety_margin: float = 0.2, queue_weight: float = 1.0,
                  failure_penalty: float = 1.0, unobserved_failure_rate: float = 0.0):
         if not 0 < safety_margin < 1:
             raise ValueError("Safety margin must be between zero and one")

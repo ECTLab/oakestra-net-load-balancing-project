@@ -27,7 +27,7 @@ class Halo(HaloModel):
     rows with HaloModel and publishes worker snapshots and the root summary.
     """
 
-    def __init__(self, interval_seconds: float = 5.0, *, safety_margin: float = 0.1,
+    def __init__(self, interval_seconds: float = 5.0, *, safety_margin: float = 0.2,
                  queue_weight: float = 1.0, failure_penalty: float = 1.0,
                  unobserved_failure_rate: float = 0.0):
         if not math.isfinite(interval_seconds) or interval_seconds <= 0:
