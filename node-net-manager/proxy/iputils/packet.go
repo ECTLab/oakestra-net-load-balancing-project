@@ -216,6 +216,17 @@ func (p Packet) DstPort() uint16 {
 	return readUint16(p.buf[int(p.l4Start)+2 : int(p.l4Start)+4])
 }
 
+// OpensConnection reports whether this is the first packet of a TCP connection
+// (SYN without ACK) and returns its sequence number, which a retransmission
+// repeats and a later connection does not. Only valid when HasTransport is true.
+func (p Packet) OpensConnection() (sequence uint32, ok bool) {
+	tcp := p.buf[p.l4Start:]
+	if p.protocol != ProtoTCP || tcp[13]&0x12 != 0x02 {
+		return 0, false
+	}
+	return readUint32(tcp[4:8]), true
+}
+
 // Bytes returns the (possibly Rewrite-mutated) backing buffer.
 func (p Packet) Bytes() []byte { return p.buf }
 

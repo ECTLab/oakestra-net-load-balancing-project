@@ -388,6 +388,7 @@ func (d *Datapath) outgoingProxy(pkt *iputils.Packet) (dstHost netip.Addr, dstPo
 		SrcPort:      int(pkt.SrcPort()),
 		DstPort:      int(pkt.DstPort()),
 	}
+	key.SynSequence, key.OpensConnection = pkt.OpensConnection()
 
 	// Steady state: the flow is cached and the translation table has not been
 	// rebuilt since its route was chosen, so the route is known current and

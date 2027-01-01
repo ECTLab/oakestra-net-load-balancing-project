@@ -29,6 +29,9 @@ type ConversionEntry struct {
 	srcport       int
 	dstport       int
 	protocol      uint8
+	// synSequence tells the TCP connection this route was chosen for from a
+	// later one that reuses the same local port.
+	synSequence uint32
 	// dstNode/dstNodePort cache which node dstip actually lives on, so the
 	// packet path doesn't need a second table lookup by namespace IP.
 	dstNode     netip.Addr
@@ -167,14 +170,19 @@ type FlowKey struct {
 	Protocol            uint8
 	SrcIP, DstServiceIP netip.Addr
 	SrcPort, DstPort    int
+	// OpensConnection and SynSequence are set only on a TCP connection's first packet.
+	OpensConnection bool
+	SynSequence     uint32
 }
 
-// matchesFlow reports whether e is the flow that key identifies.
+// matchesFlow reports whether e is the flow that key identifies. A new TCP
+// connection on a reused port is another flow and has to get its own route.
 func (e *ConversionEntry) matchesFlow(key *FlowKey) bool {
 	return e.protocol == key.Protocol &&
 		e.dstport == key.DstPort &&
 		e.dstServiceIp == key.DstServiceIP &&
-		e.srcip == key.SrcIP
+		e.srcip == key.SrcIP &&
+		(!key.OpensConnection || e.synSequence == key.SynSequence)
 }
 
 // Lookup resolves the cached route for key, but only when that route was
@@ -284,6 +292,7 @@ func (cache *ProxyCache) Install(key FlowKey, r Route, src *TableEntryCache.Tabl
 		srcport:       key.SrcPort,
 		dstport:       key.DstPort,
 		protocol:      key.Protocol,
+		synSequence:   key.SynSequence,
 		dstNode:       r.DstNode,
 		dstNodePort:   r.DstNodePort,
 		activity:      src.Activity(),

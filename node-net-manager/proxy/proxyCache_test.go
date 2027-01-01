@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"NetManager/balancing"
 	"NetManager/clock"
 	"NetManager/proxy/iputils"
 	"net/netip"
@@ -278,4 +279,37 @@ func TestFlowCacheCapacityRecyclesLeastRecentlyUsed(t *testing.T) {
 	if !foundReplacement {
 		t.Error("new flow was not inserted into the full bucket")
 	}
+}
+
+// TestReusedPortGetsItsOwnRoute checks that a new TCP connection is balanced
+// even when its local port still has a cached route, while a retransmitted SYN
+// and the connection's later packets stay on the replica already chosen.
+func TestReusedPortGetsItsOwnRoute(t *testing.T) {
+	previous := balancing.Default
+	balancing.Default = balancing.NewSelector(&balancing.RoundRobin{})
+	t.Cleanup(func() { balancing.Default = previous })
+	dp := fakeDatapathOn(nodeAIP, newFakeEnv(replicatedFixture(t, 2)...))
+
+	send := func(sequence, flags byte) string {
+		wire := buildTestPacketV4(t, clientNsIP, serverVIP, 40000, 443)
+		wire[27], wire[33] = sequence, flags // Low byte of the sequence number, and the TCP flags.
+		return translate(t, dp, wire)
+	}
+	const syn, ack = 0x02, 0x10
+
+	first := send(1, syn)
+	if node := send(1, syn); node != first {
+		t.Errorf("retransmitted SYN moved from %s to %s", first, node)
+	}
+	if node := send(2, ack); node != first {
+		t.Errorf("open connection moved from %s to %s", first, node)
+	}
+	second := send(9, syn)
+	if second == first {
+		t.Error("new connection on a reused port kept the old route")
+	}
+	if node := send(10, ack); node != second {
+		t.Errorf("new connection moved from %s to %s", second, node)
+	}
+	cachedEntry(t, dp, 40000) // The new route replaces the old one.
 }
