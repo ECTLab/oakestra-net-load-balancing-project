@@ -1,8 +1,8 @@
 HALO LaTeX reference snapshot
-Snapshot date: 2026-12-27
+Snapshot date: 2027-01-01
 
 This is a byte-for-byte copy of the latest working LaTeX sources at delivery time,
-matching thesis revision v21. AUTthesis.pdf is the compiled PDF of these sources. Source-manifest hashes identify this copy.
+matching thesis revision v22. AUTthesis.pdf is the compiled PDF of these sources. Source-manifest hashes identify this copy.
 
 Main file: AUTthesis.tex (reference style: aut-fa.bst)
 Layout: front/ (title, originality pledge, abstract page, contents, symbols), chapters/ (chapter1 to chapter5),

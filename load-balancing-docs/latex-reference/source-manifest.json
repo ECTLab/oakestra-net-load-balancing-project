@@ -1,6 +1,6 @@
 {
-  "snapshot_date": "2026-12-27",
-  "source_revision": "Latest working sources matching thesis revision v21 (AUTthesis.pdf)",
+  "snapshot_date": "2027-01-01",
+  "source_revision": "Latest working sources matching thesis revision v22 (AUTthesis.pdf)",
   "scope": "Full thesis draft; section 4.5 (performance results) is intentionally empty.",
   "files": {
     "aut-fa.bst": {
@@ -14,8 +14,8 @@
       "sha256_lf": "e17626af1ca44a6bf6bec694f143270e435387d878c7af9e5c162264d4c2e0f7"
     },
     "AUTthesis.pdf": {
-      "sha256_original": "df714d85af0bbe79990f1e1c8bb30bb5eed47d452f7ca516bff1abf160d51b74",
-      "bytes": 741926
+      "sha256_original": "738e54a1f40af2724a5fcd37da086f8242175ed0948104af76f5c9b13aebe8af",
+      "bytes": 742120
     },
     "AUTthesis.tex": {
       "sha256_original": "ba223e02719adcb4b30d5b6978c1d4bf034436b60d47e1708f8bf9dea92bf8a2",
@@ -88,9 +88,9 @@
       "sha256_lf": "ffb55c83470175bd9e3840f5815f29ee065da3c4b3803015b8a85b64ab70dadd"
     },
     "chapters/chapter3-5-example.tex": {
-      "sha256_original": "3ab8b2255b978a9985e54e8fe9fc2a4aaae25f3f39f9ff9359ab8cfca1cfd7b9",
-      "bytes": 25145,
-      "sha256_lf": "7d9c4d4dba63c64dc7160998f16c0a23876ede7470ff99efe911583a6491e471"
+      "sha256_original": "e5ed3c789b8ebc9455f2e765c49bf0166d1224325bbd52cccc1b64f23f1ce472",
+      "bytes": 25171,
+      "sha256_lf": "126367241cc20c4568ea8823b2257275d128ad418d74651fd241bfaf6ae8334a"
     },
     "chapters/chapter3-method.tex": {
       "sha256_original": "f49c948dbd376b10f5f786761215bd151663a82614f3dd445ce7f0223c5be6e5",
@@ -98,9 +98,9 @@
       "sha256_lf": "16acb074919f30986ea5d52580701cc20e6a71cfb7db4a221dd9f828f288b360"
     },
     "chapters/chapter4-evaluation.tex": {
-      "sha256_original": "dd2f23b0977f96b2ca3dafa49245be45112ab6451a6ca05bf557c77d52e285f5",
-      "bytes": 22651,
-      "sha256_lf": "c4c462aa6f6b668eeadb6fd3bb0e12e961c71b93f7b1764cb7fa304d387f8218"
+      "sha256_original": "2bd299d37963fcd43133479c3f7d33f15af40cf24593e7b04d6b1aec0edc5f84",
+      "bytes": 22778,
+      "sha256_lf": "7ece516c724d2ac30736c2d751a4d4cc4ef6ccf013dfdc367841fec4a58b5455"
     },
     "chapters/chapter5-conclusion.tex": {
       "sha256_original": "7b685b6d8b53e08eef5646479987f355b1269fc29209eca4945cfa46e2dba2dd",

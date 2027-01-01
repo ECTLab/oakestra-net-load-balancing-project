@@ -285,15 +285,15 @@ separate performance experiments.
 
 ## Reference example for verification
 
-The thesis example is hypothetical: three clusters representing MCI, Irancell, and Rightel, with two edges each. All six edges originate requests, but `B2` has no target-service instance. These are illustrative inputs, not measurements of real operator networks. Set $\Delta=5$, $\varepsilon=0.1$, $\kappa=1$, and $P=1$.
+The thesis example is hypothetical: three clusters representing MCI, Irancell, and Rightel, with two edges each. All six edges originate requests, but `B2` has no target-service instance. These are illustrative inputs, not measurements of real operator networks. Set $\Delta=5$, $\varepsilon=0.2$, $\kappa=1$, and $P=1$.
 
 | Destination | $g$ | $N^{proc}$ | $T^{CPU}$ | $\mu$ | $U$ |
 |---|---:|---:|---:|---:|---:|
-| A1 | 2 | 450 | 9 | 100 | 90 |
-| A2 | 1 | 270 | 4.5 | 60 | 54 |
-| B1 | 2 | 285 | 5.7 | 100 | 90 |
-| C1 | 2 | 352 | 7.04 | 100 | 90 |
-| C2 | 1 | 237 | 3.95 | 60 | 54 |
+| A1 | 2 | 450 | 8 | 112.5 | 90 |
+| A2 | 1 | 270 | 4 | 67.5 | 54 |
+| B1 | 2 | 270 | 4.8 | 112.5 | 90 |
+| C1 | 2 | 360 | 6.4 | 112.5 | 90 |
+| C2 | 1 | 243 | 3.6 | 67.5 | 54 |
 
 | Source | Started attempts | $D$ | First/second local ping, `ms` | $\ell$ | $z$ |
 |---|---:|---:|---|---:|---:|
@@ -308,31 +308,31 @@ Failures and measured queue residuals are zero. Each cluster solves source 1 bef
 
 | Row | Solved local rates | Solution condition |
 |---|---|---|
-| A1 | `(54.504863,31.895137)` | Interior; `nu=3.940377` |
-| A2 | `(35.495137,22.104863)` | Both at remaining limits; for example, `nu=2` is valid |
-| B1 | `(36)` | Single destination; `nu=1.513406` |
-| B2 | `(24)` | Single destination; `nu=1.019302` |
-| C1 | `(36.871360,20.728640)` | Interior; `nu=1.583011` |
-| C2 | `(22.132591,16.267409)` | Interior; `nu=0.914849` |
+| A1 | `(54.809781,31.590219)` | Interior; `nu=2.912395` |
+| A2 | `(35.190219,22.409781)` | Both at remaining limits; for example, `nu=2` is valid |
+| B1 | `(36)` | Single destination; `nu=1.234630` |
+| B2 | `(24)` | Single destination; `nu=0.903915` |
+| C1 | `(37.150979,20.449021)` | Interior; `nu=1.303506` |
+| C2 | `(21.729521,16.670479)` | Interior; `nu=0.796841` |
 
-Spare rates in destination order are `(0,0,30,30.996050,17.003950)`. With $O=60,V=78$, the root returns cluster shares `(0,5/13,8/13)` and conditional shares `(0.645751,0.354249)` in the last cluster. The first cluster scales local weights by `12/17` and external shares by `5/17`.
+Spare rates in destination order are `(0,0,30,31.119500,16.880500)`. With $O=60,V=78$, the root returns cluster shares `(0,5/13,8/13)` and conditional shares `(0.648323,0.351677)` in the last cluster. The first cluster scales local weights by `12/17` and external shares by `5/17`.
 
 | Source / destination | A1 | A2 | B1 | C1 | C2 |
 |---|---:|---:|---:|---:|---:|
-| A1 | 0.445301 | 0.260581 | 0.113122 | 0.116878 | 0.064117 |
-| A2 | 0.434989 | 0.270893 | 0.113122 | 0.116878 | 0.064117 |
+| A1 | 0.447792 | 0.258090 | 0.113122 | 0.117344 | 0.063652 |
+| A2 | 0.431253 | 0.274630 | 0.113122 | 0.117344 | 0.063652 |
 | B1 | 0 | 0 | 1 | 0 | 0 |
 | B2 | 0 | 0 | 1 | 0 | 0 |
-| C1 | 0 | 0 | 0 | 0.640128 | 0.359872 |
-| C2 | 0 | 0 | 0 | 0.576370 | 0.423630 |
+| C1 | 0 | 0 | 0 | 0.644982 | 0.355018 |
+| C2 | 0 | 0 | 0 | 0.565873 | 0.434127 |
 
-Displayed values are rounded. With full precision, destination rates are `(90,54,83.076923,82.847065,50.076011)` and total `360`. Validate row sums and limits with full-precision values; display rounding is not a reason to renormalize the execution policy.
+Displayed values are rounded. With full precision, destination rates are `(90,54,83.076923,82.818577,50.104500)` and total `360`. Validate row sums and limits with full-precision values; display rounding is not a reason to renormalize the execution policy.
 
 Also verify the thesis variants: entirely local demand `(100,60,96)`; first-cluster demand equal to `144`; global shortage `(330,75,120)`; no receiver `(200,100,170)`; failed `A2`; zero demand; and a path failure increase from `0` to `0.1`.
 
 In global shortage, overflow is `186`, receiver spare capacities are `(15,24)`, and foreign rates become `(88.5,97.5)`. The only host in the second cluster reaches `163.5`; the two hosts in the third reach `(126.75,90.75)`. With no receiver, the first cluster's host rates are `(118,82)`.
 
-With failed `A2` and first-cluster demand `100`, foreign rate is `10`. In the local failure variant, increasing the path failure ratio changes its fixed cost from `0.001` to `0.101` seconds and reduces the `A1` destination weight from `0.639152` to `0.402205`. The complete derivation remains linked in the thesis example.
+With failed `A2` and first-cluster demand `100`, foreign rate is `10`. In the local failure variant, increasing the path failure ratio changes its fixed cost from `0.001` to `0.101` seconds and reduces the `A1` destination weight from `0.643925` to `0.358556`. The complete derivation remains linked in the thesis example.
 
 ## Exact LaTeX references
 
